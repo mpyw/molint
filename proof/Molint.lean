@@ -6,3 +6,6 @@ import Molint.Pairing.Sound
 import Molint.Pairing.Silent
 import Molint.Pairing.Counter
 import Molint.Pairing.Complete
+import Molint.ReturnStore.Rule
+import Molint.ReturnStore.Run
+import Molint.ReturnStore.Theorems

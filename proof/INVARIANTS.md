@@ -56,3 +56,19 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | The former specs `pairing_load`, `pairing_load_whole`, `pairing_stores` and `pairing_bare_return` covered it. Not proved yet (roadmap #53); a later slice |
 | G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
 | G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |
+
+## The return store
+
+A `return V` in a function with a defer stores `V` into the result variable, runs the deferred calls, and loads it. This section covers `flow.Returns` and `returnStored` in `internal/flow/return.go`, and `proof/Molint/ReturnStore/`. `Prog.reports` reads the stored operand and nothing else. The run stores it, applies each deferred literal in order, and loads the variable.
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| R1 | A return with operands is judged on the value it stores, whatever a deferred literal does afterwards | Lean + diff | `Prog.reports`. `TestReturnStoreAgreesWithLean` reads the real SSA of every function of the shape, `defer ...; return V` with up to two literals, and holds the analyzer to the model |
+| R2 | With no literal that writes the result variable, a report is exact: some run returns the nil constant if and only if the rule reports | Lean | `reports_iff_returns_nil` |
+| R3 | The verdict and the returned nil agree for every stored operand exactly when no literal writes the variable. Where one writes, the run no longer depends on what the return stored | Lean | `agree_iff_no_writes`, `returns_independent`. The test asks the model's own run for each function and holds it to R3 |
+| R4 | Accepted gap, a false report: `defer func() { p = &T{} }(); return nil` is reported and the caller gets a non-nil pointer | Lean | `report_not_returned` |
+| R5 | Accepted gap, a miss: `defer func() { p = nil }(); return &T{}` is not reported and the caller gets nil | Lean | `nil_not_reported` |
+| RS1 | The stored value is the nil constant, an allocation or a call's result. A literal stores one value into the result, or only loads it. The code is straight-line | Diff | `leanRSProgOf` fails or skips a function outside it. The generator is exhaustive over the shape, and the test fails when it compares fewer than all |
+| RS2 | A stored value that is a φ, a load or a checked value is judged as a nil value | Out of scope | The nil value rule judges it (roadmap #53) |
+| RS3 | A bare return, which stores nothing and loads the variable | Out of scope | A literal that stores into the variable keeps it from being followed. The loads of a local that is not lifted are a later slice (roadmap #53) |
+
