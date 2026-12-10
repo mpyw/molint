@@ -69,6 +69,7 @@ import Molint
 #print axioms Molint.Pairing.Prog.wf_facts
 #print axioms Molint.Pairing.Prog.wf_reach
 #print axioms Molint.Pairing.reaches_of_run
+#print axioms Molint.Pairing.reported_settle
 #print axioms Molint.Pairing.sat_of_step
 #print axioms Molint.Pairing.settle_absent
 #print axioms Molint.Pairing.settle_cases
@@ -76,7 +77,6 @@ import Molint
 #print axioms Molint.Pairing.settle_of_run
 #print axioms Molint.Pairing.settle_ref
 #print axioms Molint.Pairing.settle_reported
-#print axioms Molint.Pairing.settle_reported'
 #print axioms Molint.Pairing.settle_stop
 #print axioms Molint.Pairing.silent_no_bad
 #print axioms Molint.Pairing.silent_no_nil

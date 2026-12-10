@@ -24,6 +24,7 @@ if ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt
 fi
 shard_k=${BASH_REMATCH[1]} shard_n=${BASH_REMATCH[2]}
 place=0 ran=0
+baselined=""
 
 # control [--lean] <name> <file> <perl substitution> <command that must fail>
 #
@@ -48,6 +49,16 @@ control() {
         echo "BROKEN $name: no file $file"
         failed=1
         return
+    fi
+    # A command that fails on the unmodified tree would catch every bug, so
+    # each distinct command must first pass with none seeded.
+    if ! grep -qxF -- "$*" <<<"$baselined"; then
+        if ! "$@" >/dev/null 2>&1; then
+            echo "BROKEN $name: the check fails with no bug seeded"
+            failed=1
+            return
+        fi
+        baselined+="$*"$'\n'
     fi
     local backup
     backup=$(mktemp)
