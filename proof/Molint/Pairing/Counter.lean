@@ -10,12 +10,15 @@ here that passes every other check and breaks it. Each rule that
 `design/rules.md` rejects has a program that it reports and that no run
 returns.
 
-| Spec                          | Theorem                    |
-| ----------------------------- | -------------------------- |
-| `spec/pairing_naive.fsl`      | `naive_unsound`            |
-| `spec/pairing_nonrecursive.fsl` | `nonrecursive_unsound`   |
-| `spec/nil_value_dead_check.fsl` | `dead_check_unsound`     |
-| (the coherence clause of `Prog.wf`) | `incoherent_unsound` |
+| Rejected rule, or gap                                  | Theorem                |
+| ------------------------------------------------------ | ---------------------- |
+| pointer and second result judged apart                 | `naive_unsound`        |
+| an earlier block judged whole                          | `nonrecursive_unsound` |
+| `u == nil` on `&T{}` counted (a dead check)            | `dead_check_unsound`   |
+| (the coherence clause of `Prog.wf`)                    | `incoherent_unsound`   |
+
+These theorems replace the former specs `pairing_naive`, `pairing_nonrecursive`
+and `nil_value_dead_check`, written in FSL and removed from the repository.
 -/
 
 namespace Molint.Pairing
@@ -38,12 +41,12 @@ def SRef.badFrom (prog : Prog) : Nat → SRef → Bool
 
 /-- The rule that judges the pointer and the second result apart: a report
 when the pointer may be nil and the second result may be bad, along
-any edges at all (`spec/pairing_naive.fsl`). -/
+any edges at all. -/
 def Prog.naiveReports (prog : Prog) : Bool :=
   prog.retP.nilFrom prog (prog.n + 1) && prog.retS.badFrom prog (prog.n + 1)
 
 /-- The rule that pairs the two along the edges of the return's φ-node
-block, and judges what an edge brings whole (`spec/pairing_nonrecursive.fsl`). -/
+block, and judges what an edge brings whole. -/
 def Prog.nonrecReports (prog : Prog) : Bool :=
   if prog.retP == .phi prog.ret && prog.retS == .phi prog.ret then
     (prog.edges prog.ret).any fun e =>

@@ -9,7 +9,7 @@ description: "Write or change the Lean proofs in molint's proof/ directory, or p
 
 ## What is proved, and what is not
 
-The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.Pair` in `internal/flow/pair.go`, specified in `design/rules.md` and `spec/pairing*.fsl`).
+The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.Pair` in `internal/flow/pair.go`, specified in `design/rules.md`).
 
 | File | Holds |
 | --- | --- |
@@ -25,7 +25,7 @@ The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.
 
 The rule reads SSA, which `go/ssa` builds. This project does not prove the builder. The model states what it assumes of the builder in `Model.lean`'s header, and `internal/pair_lean_test.go` reads each generated function's real SSA into the model, so the assumptions are held to the real SSA on every generated program.
 
-Not in the slice: the loads and stores of the specs `pairing_load`, `pairing_load_whole`, `pairing_stores`, `pairing_bare_return`, and the rules other than the pairing of `return-nil`. A spec with no theorem is still checked by `spec/verify.sh`.
+Not in the slice: the loads and stores of a variable SSA does not lift, and the rules other than the pairing of `return-nil`. The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
 
 ## Do not hide the risk in a hypothesis
 
@@ -35,11 +35,11 @@ A theorem is only as good as its hypotheses. `Prog.wf` has three clauses that co
 * no `u == nil` check is on `&T{}`;
 * a φ operand names a φ that some run visits first.
 
-Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `dead_check_unsound` is the accepted gap of `spec/nil_value_dead_check.fsl`. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
+Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `dead_check_unsound` is the accepted gap of the dead check. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
 
 ## Pair a guard with its counterexample
 
-When the rule has a guard, such as the recursion into an earlier block or pairing along one edge, also prove that the guard is needed, with a concrete program that the unguarded rule reports and that no run returns. `naive_unsound` and `nonrecursive_unsound` do this for the rules that `spec/pairing_naive.fsl` and `spec/pairing_nonrecursive.fsl` reject. A new guard gets its counterexample, and a new spec gets a theorem that says what it covers.
+When the rule has a guard, such as the recursion into an earlier block or pairing along one edge, also prove that the guard is needed, with a concrete program that the unguarded rule reports and that no run returns. `naive_unsound` and `nonrecursive_unsound` do this for the rules that `design/rules.md` rejects. A new guard gets its counterexample, and a new rule gets a theorem that says what it covers.
 
 ## State the strongest true statement
 

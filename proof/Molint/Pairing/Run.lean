@@ -24,7 +24,7 @@ check is applied to the value it is about, when that value is read:
 
 So only a check on the value the return gives narrows the run. A check on
 another value is free: branches are independent, as design/rules.md says,
-and `spec/nil_value_correlated.fsl` is the gap.
+and that is a gap: the model cannot say that a check on one value decides another (not proved, https://github.com/mpyw/molint/issues/53).
 -/
 
 namespace Molint.Pairing

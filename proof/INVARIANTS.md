@@ -40,9 +40,9 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | P3 | A second result that is a good value, or from outside, is never reported | Lean | `Prog.silent_second_outside` |
 | P4 | A program with no nil constant and no `u == nil`, or with no bad second value, is never reported | Lean | `Prog.silent_no_nil`, `Prog.silent_no_bad` |
 | P5 | A loop that needs two rounds is reported and returns the pair | Lean | `two_rounds` |
-| P6 | The rule that judges the pointer and the second result apart is unsound | Lean | `naive_unsound`, `spec/pairing_naive.fsl` |
-| P7 | The rule that judges an earlier block whole is unsound | Lean | `nonrecursive_unsound`, `spec/pairing_nonrecursive.fsl` |
-| P8 | `u == nil` on `&T{}` is reported, and no run takes the branch (`ASSUME-2`) | Lean | `dead_check_unsound`, `spec/nil_value_dead_check.fsl` |
+| P6 | The rule that judges the pointer and the second result apart is unsound | Lean | `naive_unsound` |
+| P7 | The rule that judges an earlier block whole is unsound | Lean | `nonrecursive_unsound` |
+| P8 | `u == nil` on `&T{}` is reported, and no run takes the branch (`ASSUME-2`) | Lean | `dead_check_unsound` |
 | P9 | The Lean port is the Go rule | Diff | `TestPairingAgreesWithLean` compares the verdict for each return. `scripts/controls.sh` seeds six bugs in the port and ten in the Go code |
 
 ## Gaps
@@ -50,8 +50,8 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | id | statement | status | evidence |
 | --- | --- | --- | --- |
 | G1 | Two φs of different blocks are reported although no run returns the pair | Lean + diff | `incoherent_unsound` proves it. The test holds the analyzer to it with `Mismatched`, and a floor. The Go code is not fixed |
-| G2 | A report is complete: every run that returns the pair is reported | Open | `spec/pairing.fsl` says it for one shape. The Lean model has no theorem. It would need the `seen` set shown equal to reachability |
-| G3 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`) | Out of scope | `spec/nil_value_correlated.fsl`. The run model applies a check only to the value it is about |
-| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | `spec/pairing_load.fsl`, `pairing_load_whole.fsl`, `pairing_stores.fsl`, `pairing_bare_return.fsl`. A later slice |
+| G2 | A report is complete: every run that returns the pair is reported | Open | The former FSL spec `pairing.fsl` said it for one shape. The Lean model has no theorem yet (roadmap #53). It would need the `seen` set shown equal to reachability |
+| G3 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`) | Out of scope | The former spec `nil_value_correlated.fsl` was the gap. The run model applies a check only to the value it is about |
+| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | The former specs `pairing_load`, `pairing_load_whole`, `pairing_stores` and `pairing_bare_return` covered it. Not proved yet (roadmap #53); a later slice |
 | G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
 | G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |

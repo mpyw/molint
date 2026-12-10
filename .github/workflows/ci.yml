@@ -70,30 +70,6 @@ jobs:
           use_oidc: true
         continue-on-error: true
 
-  spec:
-    name: Spec
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # The formal specs are documentation that cannot drift only if something
-      # re-runs them. fslc is the FSL verifier: https://github.com/ymm-oss/fsl
-      # Its version is pinned in mise.toml, so CI and a local checkout verify
-      # with the same fslc. spec/README.md measures its numbers on that
-      # version, and a new release may change a verdict, so raise it on
-      # purpose. This job installs only fslc, not the other tools.
-      - name: Install fslc
-        uses: jdx/mise-action@v4
-        with:
-          install_args: packslip:github.com/ymm-oss/fsl/fslc
-
-      # verify.sh holds the specs that must be proved by induction and the
-      # ones checked by BMC, and fails when a spec is in neither.
-      - name: Verify the specs
-        run: ./spec/verify.sh
-
   # The proofs, the differential test that holds the Go rule to their Lean
   # port, and the controls, as parallel jobs, since each needs only the Lean
   # model, which builds in a few minutes. Each control edits a file in

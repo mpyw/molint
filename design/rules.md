@@ -1,6 +1,6 @@
 # Rules
 
-This file specifies what molint reports. It is the source of truth for the fixtures under `testdata/src/` and the formal specs under `spec/`. When a rule changes, change this file first, then its spec and its fixtures, then the code. The decisions behind it are in [#1](https://github.com/mpyw/molint/issues/1).
+This file specifies what molint reports. It is the source of truth for the fixtures under `testdata/src/` and the Lean proofs under `proof/`. When a rule changes, change this file first, then its proof and its fixtures, then the code. The decisions behind it are in [#1](https://github.com/mpyw/molint/issues/1).
 
 ## Scope
 

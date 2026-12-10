@@ -146,7 +146,7 @@ def PRef.coh : PRef → SRef → Bool
   | _, _ => true
 
 /-- A check that `u == nil` held on a value that is never nil cannot pass.
-The rule does not read that (gap: `spec/nil_value_dead_check.fsl`). -/
+The rule does not read that (the gap `dead_check_unsound` shows). -/
 def PRef.deadFree : PRef → Check → Bool
   | .lit, .isNil => false
   | _, _ => true
