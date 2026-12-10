@@ -80,6 +80,7 @@ A case for "maybe" or "can't tell", such as a value from outside, must make the 
 | The rule (`Rule.lean`) | `flow.Pair` | `TestPairingAgreesWithLean`, build tag `leanmodel`, through `proof/Main.lean` |
 | The model of the SSA (`Model.lean`) | The SSA that `go/ssa` builds | The same test: it extracts the model from each generated function |
 | The nil value rule (`NilValue/Rule.lean`) | `flow.Tracer.Is` | `TestNilValueAgreesWithLean`: each return of each generated function, one tracer shared by the returns of a function |
+| The nil value rule, for `result-zero` | `checkResultZero` | `TestResultZeroAgreesWithLean`: the same generator and extractor in the dialect of `mo.Result` (`leanNilDialect`, `internal/resultzero_lean_test.go`) |
 
 The generator varies every input the rule branches on: the shape of the graph, loops, nest depth, each check, each constant, and operands from outside. It has a floor that fails the test when a shape is never generated. Without the floor, a branch no input reaches passes every run.
 
@@ -87,7 +88,7 @@ Seed a bug in `scripts/controls.sh` that each check must catch. A bug in `Rule.l
 
 ## When the Go code changes
 
-If a PR changes `internal/flow/pair.go`, or `internal/flow/tracer.go` for a bad constant that is nil, change the port (`Pairing/Rule.lean`, `NilValue/Rule.lean`) in the same PR, then rerun `./proof/verify.sh` and `go test -tags leanmodel ./internal`. A change that makes a theorem false is a bug in the change or in the theorem. Find which, and say so in the PR.
+If a PR changes `internal/flow/pair.go`, `internal/resultzero.go`, or `internal/flow/tracer.go` for a bad constant that is nil or the zero `mo.Result`, change the port (`Pairing/Rule.lean`, `NilValue/Rule.lean`) in the same PR, then rerun `./proof/verify.sh` and `go test -tags leanmodel ./internal`. A change that makes a theorem false is a bug in the change or in the theorem. Find which, and say so in the PR.
 
 ## What Lean can't reach
 
