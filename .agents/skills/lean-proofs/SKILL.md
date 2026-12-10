@@ -1,6 +1,6 @@
 ---
 name: lean-proofs
-description: "Write or change the Lean proofs in molint's proof/ directory, or port a Go rule to Lean. Read before adding a theorem, changing a definition that Main.lean exposes, changing internal/flow/pair.go, reviewing a PR that changes proof/, or answering whether the proofs are enough."
+description: "Write or change the Lean proofs in molint's proof/ directory, or port a Go rule to Lean. Read before adding a theorem, changing a definition that Main.lean exposes, changing internal/flow/pair.go or internal/flow/escape.go, reviewing a PR that changes proof/, or answering whether the proofs are enough."
 ---
 
 # Proofs that carry weight
@@ -22,6 +22,8 @@ The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.
 | `Counter.lean` | A program for each guard and each rejected rule |
 
 `proof/INVARIANTS.md` lists each hypothesis and which check covers it.
+
+A second slice, `proof/Molint/ResultZeroEscape/`, proves `result-zero` after the address escapes (`flow.EscapedStoresRead`, `internal/flow/escape.go`) sound and complete, and `TestResultZeroEscapeAgreesWithLean` holds the Go rule to its port. It has the same files, with `Search.lean`, `Paths.lean` and `Complete.lean` for the search and the completeness theorem.
 
 The rule reads SSA, which `go/ssa` builds. This project does not prove the builder. The model states what it assumes of the builder in `Model.lean`'s header, and `internal/pair_lean_test.go` reads each generated function's real SSA into the model, so the assumptions are held to the real SSA on every generated program.
 

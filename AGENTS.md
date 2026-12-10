@@ -9,3 +9,5 @@ Run `go test ./...` for Go changes and `mise x -- ./test_all.sh` before claiming
 This repository runs declscope on itself with `qualify: ondemand` and `exported: true`. Read `.agents/skills/declscope-authoring/SKILL.md` before adding, naming, or moving a declaration.
 
 The pairing rule of `return-nil` (`internal/flow/pair.go`) is proved sound in Lean, under `proof/`: on any graph that passes `Prog.wf`, whatever its loops, a report means some path returns the nil pointer with the bad second result. A differential test, under the build tag `leanmodel`, holds the Go rule to the Lean port. Read `.agents/skills/lean-proofs/SKILL.md` before changing `internal/flow/pair.go` or anything in `proof/`. `./proof/verify.sh` builds the proofs, and `scripts/controls.sh` seeds a bug for each check.
+
+The `result-zero` rule for a store after the address escapes (`internal/flow/escape.go`) is proved sound and complete in Lean as well, under `proof/Molint/ResultZeroEscape/`, and `TestResultZeroEscapeAgreesWithLean` holds the Go rule to its port. Read the same skill before changing it.
