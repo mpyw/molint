@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Molint.Pairing.Rule
+import Molint.NilValue.Json
 
 /-!
 The model as a program, for the differential tests in the Go packages.
@@ -65,6 +66,7 @@ def answer (line : String) : Json :=
     let j ← Json.parse line
     match (← j.getObjValAs? String "fn") with
     | "pairing" => pairing j
+    | "nilvalue" => Molint.NilValue.answer j
     | other => throw s!"unknown function {other}"
   match r with
   | .ok v => v
