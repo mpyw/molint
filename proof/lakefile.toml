@@ -1,0 +1,10 @@
+name = "Molint"
+defaultTargets = ["Molint", "molintmodel"]
+
+[[lean_lib]]
+name = "Molint"
+
+# The model as a program, which the Go differential tests run.
+[[lean_exe]]
+name = "molintmodel"
+root = "Main"

@@ -1,0 +1,82 @@
+import Lean.Data.Json
+import Molint.Pairing.Rule
+
+/-!
+The model as a program, for the differential tests in the Go packages.
+Each line on stdin is a JSON object naming a function and its arguments.
+Each line on stdout is that function's result, as JSON.
+-/
+
+open Lean (Json toJson)
+open Molint.Pairing
+
+def checkOf : String → Except String Check
+  | "none" => .ok .absent
+  | "isNil" => .ok .isNil
+  | "notNil" => .ok .notNil
+  | other => .error s!"unknown check {other}"
+
+/-- A pointer value: `"nil"`, `"lit"`, `"out"`, or `{"phi": block}`. -/
+def prefOf (j : Json) : Except String PRef :=
+  match j.getStr? with
+  | .ok "nil" => .ok .nilC
+  | .ok "lit" => .ok .lit
+  | .ok "out" => .ok .out
+  | .ok other => .error s!"unknown pointer value {other}"
+  | .error _ => do return .phi (← j.getObjValAs? Nat "phi")
+
+/-- A second result: `"bad"`, `"good"`, `"out"`, or `{"phi": block}`. -/
+def srefOf (j : Json) : Except String SRef :=
+  match j.getStr? with
+  | .ok "bad" => .ok .bad
+  | .ok "good" => .ok .good
+  | .ok "out" => .ok .out
+  | .ok other => .error s!"unknown second value {other}"
+  | .error _ => do return .phi (← j.getObjValAs? Nat "phi")
+
+def edgeOf (j : Json) : Except String Edge := do
+  return { pred := ← j.getObjValAs? Nat "pred"
+           uop := ← prefOf (← j.getObjVal? "uop")
+           ucheck := ← checkOf (← j.getObjValAs? String "ucheck")
+           sop := ← srefOf (← j.getObjVal? "sop") }
+
+def blockOfJson (j : Json) : Except String Block := do
+  return { hasU := ← j.getObjValAs? Bool "u"
+           hasS := ← j.getObjValAs? Bool "s"
+           edges := ← (← j.getObjValAs? (List Json) "edges").mapM edgeOf }
+
+def progOf (j : Json) : Except String Prog := do
+  return { blocks := ← (← j.getObjValAs? (List Json) "blocks").mapM blockOfJson
+           ret := ← j.getObjValAs? Nat "ret"
+           retP := ← prefOf (← j.getObjVal? "retP")
+           retCheck := ← checkOf (← j.getObjValAs? String "retCheck")
+           retS := ← srefOf (← j.getObjVal? "retS") }
+
+/-- `pairing`: whether the program passes `Prog.wf`, and whether the rule
+reports its return. The rule is run on a program that fails the check too:
+the theorems say nothing of it, but the port must still be Go's. -/
+def pairing (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  let wf := prog.wf
+  return Json.mkObj [("wf", toJson wf), ("reports", toJson prog.reports)]
+
+def answer (line : String) : Json :=
+  let r : Except String Json := do
+    let j ← Json.parse line
+    match (← j.getObjValAs? String "fn") with
+    | "pairing" => pairing j
+    | other => throw s!"unknown function {other}"
+  match r with
+  | .ok v => v
+  | .error e => Json.mkObj [("error", toJson e)]
+
+partial def loop (stdin stdout : IO.FS.Stream) : IO Unit := do
+  let line ← stdin.getLine
+  if line.isEmpty then return
+  let line := line.trimAscii.toString
+  if line.isEmpty then loop stdin stdout else
+  stdout.putStrLn (answer line).compress
+  loop stdin stdout
+
+def main : IO Unit := do
+  loop (← IO.getStdin) (← IO.getStdout)

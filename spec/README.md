@@ -121,6 +121,22 @@ One more gap has no spec. A check on a loaded variable that SSA does not lift is
 
 The script reads each verdict from `fslc`'s JSON with Python, never from its exit code. The proved specs must be `proved` under induction. The naive and gap specs must be `verified` by BMC to depth 8, which also requires every `reachable` to be reached. A spec in the directory that is named in no list fails the run. Without `fslc` the script skips the specs, except in CI (`CI` set), where it fails. CI and `mise install` use the fslc version that `mise.toml` pins.
 
+## Lean proofs
+
+`proof/` proves the pairing rule for any control-flow graph, not only the fixed shape of these specs. The specs stay: they are checked by `fslc`, and the table says which theorem covers each. A spec with no theorem needs stores and loads, which the Lean model does not have.
+
+| Spec | Lean theorem (`Molint.Pairing`) | What it says |
+| --- | --- | --- |
+| `pairing.fsl` | `Prog.reports_sound` | A report means some run returns the nil pointer with the bad second result, on any graph that passes `Prog.wf` |
+| `pairing.fsl` | `two_rounds` | A loop that needs two rounds, passed through `reports_sound` |
+| `pairing.fsl` | `Prog.silent_pointer_outside`, `Prog.silent_second_outside` | A returned pointer that is `&T{}` or from outside (with no `u == nil` on it), or a second result that is good or from outside, is never reported |
+| `pairing.fsl` | `Prog.silent_no_nil`, `Prog.silent_no_bad` | A program with no nil constant and no `u == nil`, or with no bad second value, is never reported |
+| `pairing_naive.fsl` | `naive_unsound` | The rule that judges apart reports a program that returns the pair on no run |
+| `pairing_nonrecursive.fsl` | `nonrecursive_unsound` | The rule that judges an earlier block whole does the same |
+| `nil_value_dead_check.fsl` | `dead_check_unsound` | `u == nil` on `&T{}` is reported, and no run takes the branch |
+| (none) | `incoherent_unsound` | Two φ-nodes of different blocks are reported, and no run returns the pair. A false positive in `pair` today |
+| `pairing_bare_return.fsl`, `pairing_load.fsl`, `pairing_load_whole.fsl`, `pairing_stores.fsl` | none yet | Loads and stores are not in the model |
+
 ## Mutation
 
 `fslc mutate <spec> --depth 8`:

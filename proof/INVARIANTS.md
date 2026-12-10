@@ -1,0 +1,57 @@
+# Invariants
+
+This file lists what the pairing rule of `return-nil` relies on, and how each item is checked. It covers `internal/flow/pair.go` and `proof/Molint/Pairing/`. A later slice adds its own families after these.
+
+## Status key
+
+| Status | Meaning |
+| --- | --- |
+| Lean | A theorem in `proof/Molint/Pairing` states it |
+| Lean + diff | A theorem states it, and `TestPairingAgreesWithLean` holds the Go code to the Lean port on generated functions |
+| Diff | Only the differential test checks it: the extractor reads each generated function's real SSA and skips or fails what is outside the model |
+| Out of scope | Not checked here, for the reason given |
+| Open | Nothing checks it. The row says what would |
+
+## How the links chain
+
+1. **Lean proves the rule.** `Prog.reports_sound` says a report means some run returns the nil pointer with the bad second result. `proof/verify.sh` builds every file and fails when a theorem rests on an axiom beyond Lean's standard three.
+2. **The diff test ties the port to Go.** `internal/pair_lean_test.go` generates functions, reads each return's SSA into the model, and asks `proof/Main.lean` whether it reports. The answer must be the analyzer's, for every return compared. A shape that is never generated fails the test.
+3. **The extractor ties the model to `go/ssa`.** It fails or skips a function that leaves the model, and counts what it skips. Nothing here proves `go/ssa`.
+4. **Controls show each check can fail.** `scripts/controls.sh` seeds a bug, runs the check, and fails if the check still passes.
+
+## What each theorem assumes
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| S1 | A block has at most one φ of the pointer and one of the second result | Diff | `findPhis` skips a function with two, "two φs in a block" |
+| S2 | A pointer operand is the nil constant, an allocation, a call result, a parameter, or a φ. A second operand is a constant, an error made from a concrete value, a call result, a parameter, or a φ | Diff | `pointer` and `second` skip any other kind, by name |
+| S3 | A nil check on the pointer is on an edge into a block with a φ of it, about the operand that edge brings, or at the return, about the returned value | Diff | `holdEdges` and `prog` skip a function with another check, "a pointer is checked outside a φ operand". 33% of the generated returns are skipped, and the test fails above 40%. G6 says what the skip hides |
+| S4 | A value that is not a φ has one check, wherever the analyzer meets it | Diff | `hold` skips "a value is checked differently in two slots" |
+| S5 | The trailing `error` is never checked | Diff | `checkedError` skips it. The analyzer's bool tracer counts no check |
+| S6 | `Prog.wf`: every block is reached from the entry, every φ operand names a φ that some run visits first, the two results are φs of one block, no check is dead | Lean + diff | `Prog.wf` is decidable. The test asks the model for it on every program. `incoherent_unsound` and `dead_check_unsound` show that two of its clauses are needed |
+| S7 | The extractor reads checks through `nilcheck.OnEdge` and `nilcheck.At`, the code the analyzer reads them with | Open | A bug in `internal/nilcheck` is invisible to this test. An independent reader of the branch conditions would close it |
+
+## What is proved
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| P1 | On a program that passes `Prog.wf`, a report means some run returns a nil pointer with the bad second result, whatever its loops | Lean | `Prog.reports_sound`, `pairGo_sound` |
+| P2 | A pointer that is `&T{}` or from outside is never reported, with no `u == nil` on it | Lean | `Prog.silent_pointer_outside` |
+| P3 | A second result that is a good value, or from outside, is never reported | Lean | `Prog.silent_second_outside` |
+| P4 | A program with no nil constant and no `u == nil`, or with no bad second value, is never reported | Lean | `Prog.silent_no_nil`, `Prog.silent_no_bad` |
+| P5 | A loop that needs two rounds is reported and returns the pair | Lean | `two_rounds` |
+| P6 | The rule that judges the pointer and the second result apart is unsound | Lean | `naive_unsound`, `spec/pairing_naive.fsl` |
+| P7 | The rule that judges an earlier block whole is unsound | Lean | `nonrecursive_unsound`, `spec/pairing_nonrecursive.fsl` |
+| P8 | `u == nil` on `&T{}` is reported, and no run takes the branch (`ASSUME-2`) | Lean | `dead_check_unsound`, `spec/nil_value_dead_check.fsl` |
+| P9 | The Lean port is the Go rule | Diff | `TestPairingAgreesWithLean` compares the verdict for each return. `scripts/controls.sh` seeds six bugs in the port and ten in the Go code |
+
+## Gaps
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| G1 | Two φs of different blocks are reported although no run returns the pair | Lean + diff | `incoherent_unsound` proves it. The test holds the analyzer to it with `Mismatched`, and a floor. The Go code is not fixed |
+| G2 | A report is complete: every run that returns the pair is reported | Open | `spec/pairing.fsl` says it for one shape. The Lean model has no theorem. It would need the `seen` set shown equal to reachability |
+| G3 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`) | Out of scope | `spec/nil_value_correlated.fsl`. The run model applies a check only to the value it is about |
+| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | `spec/pairing_load.fsl`, `pairing_load_whole.fsl`, `pairing_stores.fsl`, `pairing_bare_return.fsl`. A later slice |
+| G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
+| G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |

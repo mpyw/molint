@@ -37,3 +37,6 @@ TASKS.md
 .agents/skills/fsl
 .agents/skills/fsl-*
 .agents/skills/.mise-skills.json
+
+# Lean build output
+proof/.lake/
