@@ -2,11 +2,21 @@ import Molint
 
 #print axioms Molint.Memory.bare_each_unsound
 #print axioms Molint.Memory.earlier_load_incomplete
+#print axioms Molint.Memory.edgeLoop_false
+#print axioms Molint.Memory.firstTrue_false
+#print axioms Molint.Memory.isP_unfollowed
+#print axioms Molint.Memory.isS_quiet
+#print axioms Molint.Memory.isS_unfollowed
 #print axioms Molint.Memory.load_check_unsound
 #print axioms Molint.Memory.load_operand_unsound
 #print axioms Molint.Memory.load_whole_unsound
 #print axioms Molint.Memory.nokill_unsound
+#print axioms Molint.Memory.pairGo_quiet_second
+#print axioms Molint.Memory.pairGo_unfollowed_pointer
+#print axioms Molint.Memory.pairGo_unfollowed_second
+#print axioms Molint.Memory.pairStores_false
 #print axioms Molint.Memory.phi_after_store_unsound
+#print axioms Molint.Memory.predsLoop_false
 #print axioms Molint.Memory.Prog.edges_some
 #print axioms Molint.Memory.Prog.here_lt
 #print axioms Molint.Memory.Prog.mem_next
@@ -16,7 +26,13 @@ import Molint
 #print axioms Molint.Memory.Prog.search_none
 #print axioms Molint.Memory.Prog.search_sound
 #print axioms Molint.Memory.restore_unsound
+#print axioms Molint.Memory.silent_quiet_second
+#print axioms Molint.Memory.silent_unfollowed_pointer
+#print axioms Molint.Memory.silent_unfollowed_second
+#print axioms Molint.Memory.stepS_quiet
+#print axioms Molint.Memory.storedS_quiet
 #print axioms Molint.Memory.Valid.suffix
+#print axioms Molint.Memory.walkFrom_false
 #print axioms Molint.Pairing.Alt.step_const
 #print axioms Molint.Pairing.Alt.step_phi
 #print axioms Molint.Pairing.bind_absent

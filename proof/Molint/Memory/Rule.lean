@@ -35,7 +35,7 @@ open Molint.Pairing (Check PV SV Visit here)
 
 /-! ## Reading the stores of a variable -/
 
-/-- `storeScan` with no stop (internal/flow/store.go:76): the index of the
+/-- `storeScan` with no stop (internal/flow/store.go:77): the index of the
 last store into `v` in block `b` before event `end`. -/
 def Prog.lastStore (prog : Prog) (v : Var) (b end_ : Nat) : Option Nat :=
   ((List.range end_).reverse).find? fun i => prog.stores v ⟨b, i⟩
@@ -60,12 +60,12 @@ reach event `end_` of block `b`. -/
 def Prog.storesBefore (prog : Prog) (v : Var) (b end_ : Nat) : List Pos :=
   (prog.storesWalk v (prog.n + 1) b end_ [] []).2
 
-/-- `storesReaching` (internal/flow/store.go:24): the stores into `v` that
+/-- `storesReaching` (internal/flow/store.go:25): the stores into `v` that
 reach the load at `p`. -/
 def Prog.storesReaching (prog : Prog) (v : Var) (p : Pos) : List Pos :=
   prog.storesBefore v p.blk p.idx
 
-/-- The `walk` of `pairStoresOnEdge` (internal/flow/pair.go:150). It goes
+/-- The `walk` of `pairStoresOnEdge` (internal/flow/pair.go:141). It goes
 back from the load and stops at `blk`, where it records that some path
 brought nothing of its own. -/
 def Prog.edgeWalk (prog : Prog) (v : Var) (blk : Nat) :
@@ -82,7 +82,7 @@ def Prog.edgeWalk (prog : Prog) (v : Var) (blk : Nat) :
           else prog.edgeWalk v blk f p (prog.len p) (p :: acc.1) acc.2.1 acc.2.2)
           (seen, out, entry)
 
-/-- `pairStoresOnEdge` (internal/flow/pair.go:143): the stores into `v` that
+/-- `pairStoresOnEdge` (internal/flow/pair.go:136): the stores into `v` that
 reach the load at `p` on a path that enters `blk` along its `k`-th edge.
 `blk` dominates the load. A path that reaches `blk` with no store on the way
 reads what reaches the end of `blk`'s `k`-th predecessor. -/
@@ -104,7 +104,7 @@ structure Alt where
   flag : Bool
   deriving DecidableEq, Repr
 
-/-- `pairSettle` for `u` (internal/flow/pair.go:101). A check that
+/-- `pairSettle` for `u` (internal/flow/pair.go:82). A check that
 `u != nil` stops the pair (`true`). A check that `u == nil` on a φ is
 remembered in `flag`, and the φ is still taken apart. On anything else it
 makes the value the constant nil. -/
@@ -117,7 +117,7 @@ def Alt.settle (a : Alt) : Alt × Bool :=
     | .phi _ => ({ a with check := .absent, flag := true }, false)
     | _ => ({ ref := .nilC, check := .absent, flag := a.flag }, false)
 
-/-- `pairMayBeNil` (internal/flow/pair.go:123): an allocation is never nil.
+/-- `pairMayBeNil` (internal/flow/pair.go:102): an allocation is never nil.
 A load may be. -/
 def PRef.mayBeNil : PRef → Bool
   | .lit => false
@@ -136,7 +136,7 @@ def blockOf (p : Alt) (g : SRef) : Option Nat :=
 /-- The key of `pairKey`. -/
 abbrev Key := PRef × SRef × Bool
 
-/-- `pairFollowedLoad` (internal/flow/pair.go:196): the position of the
+/-- `pairFollowedLoad` (internal/flow/pair.go:176): the position of the
 load that a reference is, when its variable is followed. -/
 def Prog.followedP (prog : Prog) : PRef → Option Pos
   | .load b i => if prog.fu then some ⟨b, i⟩ else none
@@ -146,7 +146,7 @@ def Prog.followedS (prog : Prog) : SRef → Option Pos
   | .load b i => if prog.fs then some ⟨b, i⟩ else none
   | _ => none
 
-/-- `pairStep` for `u` along edge `k` into `blk` (internal/flow/pair.go:128).
+/-- `pairStep` for `u` along edge `k` into `blk` (internal/flow/pair.go:115).
 A φ of `blk` gives its edge. A load of a followed variable that `blk`
 dominates gives the stores that reach it along that edge, one alternative
 per store, each with the check at the store. Any other value is the same on
@@ -181,14 +181,14 @@ def Prog.stepS (prog : Prog) (blk k : Nat) (g : SRef) : List SRef :=
     else [g]
   | _ => [g]
 
-/-- `pairLoadBefore` (internal/flow/pair.go:225): `x` comes before `y` on
+/-- `pairLoadBefore` (internal/flow/pair.go:210): `x` comes before `y` on
 every path to `y`. -/
 def Prog.loadBefore (prog : Prog) (x y : Pos) : Bool :=
   if x.blk = y.blk then decide (x.idx < y.idx) else prog.dominates x.blk y.blk
 
 /-! ## Two loads along one path -/
 
-/-- The state of `pairStoresFrom`'s walk (internal/flow/pair.go:235): the
+/-- The state of `pairStoresFrom`'s walk (internal/flow/pair.go:221): the
 block, the last store found into each variable, and whether the walk has
 passed back over the earlier load. A store that is not found yet is `none`. -/
 structure WState where
@@ -255,7 +255,7 @@ def Prog.walkFrom (prog : Prog) (la ea : Var) (el : Pos)
 /-- How many states a walk can enter, which is more than its depth. -/
 def Prog.walkFuel (prog : Prog) : Nat := 2 * prog.n * (prog.size + 1) * (prog.size + 1) + 2
 
-/-- `pairStoresFrom` (internal/flow/pair.go:235): walks back from the later
+/-- `pairStoresFrom` (internal/flow/pair.go:220): walks back from the later
 load `ll` of `la`, past the earlier load `el` of `ea`, and hands `judge` the
 last store into each variable before its own load, along each path. -/
 def Prog.storesFrom (prog : Prog) (la ea : Var) (ll el : Pos)
@@ -263,7 +263,7 @@ def Prog.storesFrom (prog : Prog) (la ea : Var) (ll el : Pos)
   let r := prog.walkFrom la ea el judge prog.walkFuel ⟨ll.blk, none, none, false⟩ ll.idx [] ks
   (r.1, r.2.2)
 
-/-- `pairStores` (internal/flow/pair.go:209). Where one load comes first on
+/-- `pairStores` (internal/flow/pair.go:197). Where one load comes first on
 every path to the other, the walk starts at the later one. Where neither
 does, both orders are walked. `judge pd gd` is the pair of the stores into
 `u` and into `s`. -/
@@ -277,7 +277,7 @@ def Prog.pairStores (prog : Prog) (judge : List Key → Pos → Pos → Bool × 
 
 /-! ## A value, whole -/
 
-/-- `Tracer.Is` on the pointer (internal/flow/tracer.go:77): whether the
+/-- `Tracer.Is` on the pointer (internal/flow/tracer.go:55): whether the
 value may be nil on some path. A check at the site decides first. A φ is
 judged at each of its edges, and one that is being judged is not bad (a
 loop brings only what the other edges bring). A load of a followed variable
@@ -323,7 +323,7 @@ def Prog.isS (prog : Prog) : Nat → List Nat → SRef → Bool
 /-- How deep a value is judged. -/
 def Prog.wholeFuel (prog : Prog) : Nat := (prog.n + 2) * (prog.size + 2)
 
-/-- `pairBad` for `u` (internal/flow/pair.go:117), where it is no φ any
+/-- `pairBad` for `u` (internal/flow/pair.go:96), where it is no φ any
 more. A value read from a φ checked to be nil is nil when it can be. -/
 def Prog.badP (prog : Prog) (a : Alt) : Bool :=
   prog.isP prog.wholeFuel [] a.ref .absent || (a.flag && a.ref.mayBeNil)
@@ -343,7 +343,7 @@ def edgeLoop (rec : List Key → Alt → SRef → Bool × List Key) (prog : Prog
       firstTrue (fun seen ga => rec seen pa ga) (prog.stepS blk k g) seen)
       (prog.stepP blk k p) seen) ks seen
 
-/-- `pair` (internal/flow/pair.go:30). Reports whether some path makes `p`
+/-- `pair` (internal/flow/pair.go:28). Reports whether some path makes `p`
 bad and `g` bad at once. -/
 def pairGo (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
   | 0, seen, _, _ => (false, seen)

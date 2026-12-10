@@ -10,6 +10,13 @@ a conjunction of named clauses (`Prog.wfParts`), so that the test can say
 which clause a program fails, and the counterexample theorems of
 `Counter.lean` show that the clauses with a cost are needed.
 
+That the rule is exact on this class is **tested, not proved**: the test
+compares the verdict of the port with a bounded search over runs
+(`Prog.search`, proved sound in `Search.lean`) on every program that passes
+`Prog.wf`. The proof would need the dominance and last-execution lemmas of
+the run semantics, and is the work this slice leaves open (INVARIANTS.md,
+rows M5 and M6).
+
 The clauses are of two kinds.
 
 **The shape of a program of go/ssa.** These state what the builder of SSA
@@ -33,14 +40,14 @@ that no run returns, and each clause below has such a program in
   ones the return reads, are φ-nodes of one block, as in `Molint.Pairing`;
 * `deadCheck`: a check that `u == nil` is never put on an `&T{}`, and never
   on a load, which the rule takes for the constant nil whatever the stores
-  say (`loadCheck_unsound`);
+  say (`load_check_unsound`);
 * `loadOperand`: a load is read only at the return. No φ-node and no store
   takes a load as an operand, since the rule judges such a load on its own
   while the other value of the pair is found on one path
-  (`loadOperand_unsound`, `restore_unsound`);
+  (`load_operand_unsound`, `restore_unsound`);
 * `phiAfterStore`: a φ-node that a φ-node or a store takes as an operand is
   of a block that no store comes before, except the stores of the entry
-  block, which every run makes first (`phiAfterStore_unsound`): the rule
+  block, which every run makes first (`phi_after_store_unsound`): the rule
   reads the φ-node's edges without asking which arm the stored value came
   from. A loop that stores and has a φ-node is a case of it.
 -/

@@ -14,3 +14,4 @@ import Molint.Memory.Brute
 import Molint.Memory.Json
 import Molint.Memory.Search
 import Molint.Memory.Counter
+import Molint.Memory.Silent

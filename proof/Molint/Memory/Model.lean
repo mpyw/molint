@@ -19,7 +19,7 @@ entry block, and every block lists the events on it, in order:
 
 * `allocU`, `allocS z`: the `Alloc`, which counts as a store of the zero
   value, since SSA emits no store for a variable declared without one
-  (`storeInto` in internal/flow/store.go:93). The zero of `u` is the nil
+  (`storeInto` in internal/flow/store.go:94). The zero of `u` is the nil
   constant. The zero of `s` is the nil error (`z = true`, bad) or `false`
   (`z = false`, good);
 * `storeU op chk`, `storeS op`: a store of an operand. `chk` is what the
@@ -33,7 +33,7 @@ index into the list.
 
 A variable is *followed* (`Prog.fu`, `Prog.fs`) when nothing but its own
 loads and stores uses its address, apart from function literals that only
-load it (`Tracer.followed`, internal/flow/tracer.go:158). A load of one that
+load it (`Tracer.followed`, internal/flow/tracer.go:163). A load of one that
 is not followed is a value from outside.
 
 ## What is a hypothesis
