@@ -16,3 +16,7 @@ import Molint.Memory.Search
 import Molint.Memory.Counter
 import Molint.Memory.Silent
 import Molint.Memory.CounterLoop
+import Molint.Memory.Trace
+import Molint.Memory.CounterWf
+import Molint.Memory.Graph
+import Molint.Memory.Walk
