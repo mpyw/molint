@@ -1,6 +1,6 @@
 import Molint
 
-#print axioms Molint.NilValue.apply_nilish
+#print axioms Molint.NilValue.apply_maybeBad
 #print axioms Molint.NilValue.bind_absent
 #print axioms Molint.NilValue.checked_outside_reported
 #print axioms Molint.NilValue.correlated_unsound
@@ -10,21 +10,21 @@ import Molint
 #print axioms Molint.NilValue.evalV_append_avoid
 #print axioms Molint.NilValue.evalV_const
 #print axioms Molint.NilValue.evalV_visit
-#print axioms Molint.NilValue.isNil_reportable
-#print axioms Molint.NilValue.isNilGo_of_via
-#print axioms Molint.NilValue.isNilGo_sound
-#print axioms Molint.NilValue.mayNil_run
+#print axioms Molint.NilValue.isBad_reportable
+#print axioms Molint.NilValue.isBadGo_of_via
+#print axioms Molint.NilValue.isBadGo_sound
+#print axioms Molint.NilValue.mayBeBad_run
 #print axioms Molint.NilValue.nocheck_unsound
 #print axioms Molint.NilValue.nophi_incomplete
-#print axioms Molint.NilValue.notNil_apply
+#print axioms Molint.NilValue.notBad_apply
 #print axioms Molint.NilValue.Phi.wf_op
 #print axioms Molint.NilValue.placed_reach
 #print axioms Molint.NilValue.Prog.reachFrom_reach
 #print axioms Molint.NilValue.Prog.reports_complete
 #print axioms Molint.NilValue.Prog.reports_iff
 #print axioms Molint.NilValue.Prog.reports_sound
-#print axioms Molint.NilValue.Prog.silent_checked_notNil
-#print axioms Molint.NilValue.Prog.silent_no_nil
+#print axioms Molint.NilValue.Prog.silent_checked_notBad
+#print axioms Molint.NilValue.Prog.silent_no_bad
 #print axioms Molint.NilValue.Prog.silent_value_outside
 #print axioms Molint.NilValue.Prog.step_index
 #print axioms Molint.NilValue.Prog.valid_extend
@@ -33,8 +33,8 @@ import Molint
 #print axioms Molint.NilValue.Prog.wf_reach
 #print axioms Molint.NilValue.reaches_of_run
 #print axioms Molint.NilValue.shallow_incomplete
-#print axioms Molint.NilValue.silent_no_nil
-#print axioms Molint.NilValue.Val.mayNil_run
+#print axioms Molint.NilValue.silent_no_bad
+#print axioms Molint.NilValue.Val.mayBeBad_run
 #print axioms Molint.NilValue.via_of_reaches
 #print axioms Molint.Pairing.Alt.step_const
 #print axioms Molint.Pairing.Alt.step_phi

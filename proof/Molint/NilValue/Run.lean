@@ -4,7 +4,7 @@ import Molint.NilValue.Rule
 # What the function does: runs of the graph
 
 The rule claims something about runs: a report means that some run reaches
-the use with a nil that the rule reports. This file says what a run is and
+the use with a bad value that the rule reports. This file says what a run is and
 what it gives, without the rule's help, so that the claim is not true by
 construction.
 
@@ -17,10 +17,11 @@ run stood before that visit.
 A value is read lazily, as the value the use needs. A check is applied to
 the value it is about, when that value is read:
 
-* `v != nil` passes for a value that is not nil, and for a value from
+* `v != bad` passes for a value that is not bad, and for a value from
   outside, which may be either;
-* `v == nil` passes for a nil value, and for a value from outside, which
-  becomes a nil checked value, the only nil from outside that is reported.
+* `v == bad` passes for a bad value, and for a value from outside, which
+  becomes a checked bad value, the only bad value from outside that is
+  reported.
 
 So only a check on the value an edge brings narrows the run. A check on
 another value is free: branches are independent, as design/rules.md says,
@@ -30,33 +31,33 @@ another (`correlated_unsound`).
 
 namespace Molint.NilValue
 
-/-- A value in a run. `nilChecked` is a value from outside that passed
-`v == nil`. `unknown` is a value from outside, nil or not, that no check
-settled. -/
+/-- A value in a run. `bad` is the bad constant, `good` a value that is
+not. `badChecked` is a value from outside that passed `v == bad`. `unknown`
+is a value from outside, bad or not, that no check settled. -/
 inductive PV where
-  | nilC
-  | nilChecked
-  | nonNil
+  | bad
+  | badChecked
+  | good
   | unknown
   deriving DecidableEq, Repr
 
-/-- A nil that the rule reports: the constant, or a value from outside that
-passed a nil check. -/
+/-- A bad value that the rule reports: the constant, or a value from outside
+that passed a check against it. -/
 def PV.reportable : PV → Bool
-  | .nilC => true
-  | .nilChecked => true
+  | .bad => true
+  | .badChecked => true
   | _ => false
 
 /-- The check applied to a value, where the value is read. `Option.none` is
 a run that the check stops. -/
 def Check.apply : Check → PV → Option PV
   | .absent, v => some v
-  | .notNil, .nilC => Option.none
-  | .notNil, .nilChecked => Option.none
-  | .notNil, _ => some .nonNil
-  | .isNil, .nonNil => Option.none
-  | .isNil, .unknown => some .nilChecked
-  | .isNil, v => some v
+  | .notBad, .bad => Option.none
+  | .notBad, .badChecked => Option.none
+  | .notBad, _ => some .good
+  | .isBad, .good => Option.none
+  | .isBad, .unknown => some .badChecked
+  | .isBad, v => some v
 
 /-- One step of a run: block `blk`, entered by its `k`-th edge. -/
 structure Visit where
@@ -78,8 +79,8 @@ inductive Valid (prog : Prog) : List Visit → Prop where
 /-- The value of a reference where the run `path` stands. A φ-node the run
 never visited has none. -/
 def evalV (prog : Prog) : List Visit → Val → Option PV
-  | _, .nilC => some .nilC
-  | _, .lit => some .nonNil
+  | _, .bad => some .bad
+  | _, .built => some .good
   | _, .out => some .unknown
   | [], .phi _ => Option.none
   | v :: rest, .phi z =>
@@ -97,7 +98,7 @@ site. -/
 def Prog.useValue (prog : Prog) (path : List Visit) : Option PV :=
   (evalV prog path prog.retV).bind prog.retCheck.apply
 
-/-- `path` is a run that reaches the use with a nil that the rule reports. -/
+/-- `path` is a run that reaches the use with a bad value that the rule reports. -/
 def Prog.Returns (prog : Prog) (path : List Visit) : Prop :=
   Valid prog path ∧ here path = prog.ret ∧
   ∃ w, prog.useValue path = some w ∧ w.reportable = true

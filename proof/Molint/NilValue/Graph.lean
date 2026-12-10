@@ -40,10 +40,10 @@ theorem placed_reach {prog : Prog} {q z : Nat}
     exact ⟨ph, rfl, prog.reachFrom_reach ph.blk prog.n q h⟩
 
 /-- What `Phi.wf` says of one operand. -/
-theorem Phi.wf_op {prog : Prog} {ph : Phi} (h : ph.wf prog = true) {k : Nat} {op : Operand}
-    (hk : ph.ops[k]? = some op) :
+theorem Phi.wf_op {prog : Prog} {bad : List Nat} {ph : Phi} (h : ph.wf prog bad = true)
+    {k : Nat} {op : Operand} (hk : ph.ops[k]? = some op) :
     ∃ q, (prog.predsOf ph.blk)[k]? = some q ∧ op.val.placed prog q = true
-      ∧ op.val.deadFree prog op.check = true := by
+      ∧ op.val.deadFree bad op.check = true := by
   simp only [Phi.wf, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.mem_range] at h
   obtain ⟨⟨_, _⟩, h3⟩ := h
@@ -63,9 +63,9 @@ structure Prog.WfFacts (prog : Prog) : Prop where
   entryPreds : prog.predsOf 0 = []
   predsLt : ∀ b p, p ∈ prog.predsOf b → p < prog.n
   reach : ∀ b, b < prog.n → b ∈ prog.reachFrom 0 prog.n
-  phis : ∀ ph ∈ prog.phis, ph.wf prog = true
+  phis : ∀ ph ∈ prog.phis, ph.wf prog prog.badSet = true
   retPlaced : prog.retV.placed prog prog.ret = true
-  retDead : prog.retV.deadFree prog prog.retCheck = true
+  retDead : prog.retV.deadFree prog.badSet prog.retCheck = true
 
 theorem Prog.wf_facts (prog : Prog) (h : prog.wf = true) : prog.WfFacts := by
   simp only [Prog.wf, Bool.and_eq_true, and_assoc, decide_eq_true_eq, List.isEmpty_iff,

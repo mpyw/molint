@@ -55,3 +55,41 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | The former specs `pairing_load`, `pairing_load_whole`, `pairing_stores` and `pairing_bare_return` covered it. Not proved yet (roadmap #53); a later slice |
 | G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
 | G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |
+
+## Nil value rule
+
+This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/NilValue/`. The rules `return-nil`, `field-nil-store`, `wrap-nil` and `unwrap-nil` read it. The status key above applies. The model does not mention nil: it speaks of a *bad constant*, which is nil here and the zero `mo.Result` for `result-zero`, so a rule that runs the same tracer on another constant can reuse the model, the rule, the run and the proofs.
+
+### What each theorem assumes (nil value)
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| NS1 | A φ operand and the returned value are the nil constant, an allocation (`&T{}`), a call result, a parameter, or a φ | Diff | `leanNilRef` skips any other kind, by name, and the test counts the skips (none are generated) |
+| NS2 | A φ has one operand per incoming edge, in the order of the block's predecessors. A block may have any number of φs | Diff | The extractor reads `Phi.Edges` and `Block.Preds` as they are |
+| NS3 | The checks the rule reads are those of `nilcheck.OnEdge` (on a φ edge, about its operand) and `nilcheck.At` (at the use). It reads no other | Diff | The extractor reads them through the same functions. S7 applies: a bug in `internal/nilcheck` is invisible to this test |
+| NS4 | `Prog.wf`: every block is reached from the entry, every φ operand is placed (its block reaches the edge it comes in on), no check `v == nil` is dead | Lean + diff | `Prog.wf` is decidable. The Go test holds the model's answer to its own oracle: `wf` is false exactly when a program has a dead check. `dead_check_unsound` and `dead_check_phi_unsound` show that the last clause is needed |
+| NS5 | The function has no conversion between pointer types, and no load or store of a variable that SSA does not lift | Out of scope | The extractor skips both. Loads and stores are the memory model of another slice (roadmap #53). A conversion is seen through by the Go tracer and not modelled |
+
+### What is proved (nil value)
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| NP1 | On a program that passes `Prog.wf`, a report means some run reaches the use with the bad constant, or with a value from outside that passed a check `v == bad` | Lean | `Prog.reports_sound`, `isBadGo_sound` |
+| NP2 | Every such run is reported, on any program, with no `Prog.wf` | Lean | `Prog.reports_complete`, `isBadGo_of_via` |
+| NP3 | On a program that passes `Prog.wf`, the rule reports exactly when such a run exists | Lean | `Prog.reports_iff` |
+| NP4 | A value that is built or from outside is never reported with no check `v == bad` on it. A value checked `!= bad` at the use is never reported. A program with no bad constant and no check `v == bad` is never reported | Lean | `Prog.silent_value_outside`, `Prog.silent_checked_notBad`, `Prog.silent_no_bad` |
+| NP5 | The rule that does not follow φs misses a bad value that a branch makes | Lean | `nophi_incomplete` |
+| NP6 | The rule that follows φs to a fixed depth misses a bad value that needs more rounds | Lean | `shallow_incomplete` |
+| NP7 | The rule that ignores the checks on the way reports a program that no run returns | Lean | `nocheck_unsound` |
+| NP8 | `v == bad` on a built value, or on a φ that no run makes bad, is reported although no run takes the branch | Lean | `dead_check_unsound`, `dead_check_phi_unsound`, `deadCheckPhi_value` |
+| NP9 | The Lean port is the Go rule, memo included | Diff | `TestNilValueAgreesWithLean` compares the verdict for each return of every generated function, with one tracer shared by the returns of a function as in `checkReturnNil`. `scripts/controls.sh` seeds six bugs in the Go rule, six in the port and two in the proofs |
+
+### Gaps (nil value)
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| NG1 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`, the former `nil_value_correlated.fsl`) | Lean | `correlated_unsound` proves the rule reports a program, and the independent-run model has a run that returns, and no run whose branch conditions agree returns (`Consistent`). The rule stays as it is: the accepted gap |
+| NG2 | `Tracer.decided` and `Tracer.assumed`, the memo that avoids judging a φ twice, are not in the proofs | Diff | The port leaves them out, since they only skip repeated work. The test holds the real tracer to the port on random functions with several returns, and on `Memo3`, a fixed program: a seeded bug that keeps a not-bad answer after a cycle was assumed is caught by it, and by one of 28373 random programs besides |
+| NG3 | A conversion between pointer types (`ssa.ChangeType`) is seen through, and the loads of a variable that SSA does not lift are followed through its stores | Out of scope | Not modelled. The memory model of a later slice covers loads (roadmap #53) |
+| NG4 | A program with a dead check is reported although no run returns it | Lean | `dead_check_unsound` and `dead_check_phi_unsound`. The Go rule counts `v == nil` as nil whatever `v` is, by design. 15% of the generated programs have a dead check, and the test holds the port to the Go rule on them as on the rest |
+| NG5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | G5 applies. The extractor reads the builder's output on every generated program |

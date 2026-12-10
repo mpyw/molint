@@ -21,6 +21,10 @@ here that passes every other check and breaks it, and each rule that
 These theorems replace the former specs `nil_value_nophi`,
 `nil_value_nocheck`, `nil_value_dead_check` and `nil_value_correlated`,
 written in FSL and removed from the repository.
+
+The programs are Go with nil for the bad constant, the nil value rule's own.
+In the model nil is `.bad`, `&T{}` is `.built`, `v == nil` is `.isBad`, and
+`v != nil` is `.notBad`.
 -/
 
 namespace Molint.NilValue
@@ -31,9 +35,9 @@ namespace Molint.NilValue
 anything under a check that `v == nil` held. -/
 def Prog.noPhiReports (prog : Prog) : Bool :=
   match prog.retCheck with
-  | .isNil => true
-  | .notNil => false
-  | .absent => prog.retV == .nilC
+  | .isBad => true
+  | .notBad => false
+  | .absent => prog.retV == .bad
 
 /-- ```go
 var p *T
@@ -43,7 +47,7 @@ return p
 Blocks: 0 entry, 1 the `if` body, 2 the join. -/
 def ifNil : Prog where
   preds := [[], [0], [0, 1]]
-  phis := [⟨2, [⟨.nilC, .absent⟩, ⟨.out, .absent⟩]⟩]
+  phis := [⟨2, [⟨.bad, .absent⟩, ⟨.out, .absent⟩]⟩]
   ret := 2
   retV := .phi 0
   retCheck := .absent
@@ -65,8 +69,8 @@ Blocks: 0 entry, 1 the loop header, 2 the body, 3 the exit. `a` is the φ-node
 reaches `a` one round later. -/
 def swapLoop : Prog where
   preds := [[], [0, 2], [1], [1]]
-  phis := [⟨1, [⟨.lit, .absent⟩, ⟨.phi 1, .absent⟩]⟩,
-           ⟨1, [⟨.lit, .absent⟩, ⟨.nilC, .absent⟩]⟩]
+  phis := [⟨1, [⟨.built, .absent⟩, ⟨.phi 1, .absent⟩]⟩,
+           ⟨1, [⟨.built, .absent⟩, ⟨.bad, .absent⟩]⟩]
   ret := 3
   retV := .phi 0
   retCheck := .absent
@@ -77,7 +81,7 @@ brings the nil to `a` in two φ-nodes. The rule follows them to any depth,
 and soundness gives the run. -/
 theorem shallow_incomplete :
     swapLoop.wf = true ∧ swapLoop.reports = true ∧
-      swapLoop.isNilGo 2 [] swapLoop.retV swapLoop.retCheck = false ∧
+      swapLoop.isBadGo 2 [] swapLoop.retV swapLoop.retCheck = false ∧
       ∃ path, swapLoop.Returns path :=
   ⟨by decide, by decide, by decide, swapLoop.reports_sound (by decide) (by decide)⟩
 
@@ -104,8 +108,8 @@ block 3 or block 4, 3 `p = def`, 4 the join of the result. The edge from 2 to
 4 is where `p != nil`. -/
 def checkedP : Prog where
   preds := [[], [0], [0, 1], [2], [2, 3]]
-  phis := [⟨2, [⟨.nilC, .absent⟩, ⟨.out, .absent⟩]⟩,
-           ⟨4, [⟨.phi 0, .notNil⟩, ⟨.lit, .absent⟩]⟩]
+  phis := [⟨2, [⟨.bad, .absent⟩, ⟨.out, .absent⟩]⟩,
+           ⟨4, [⟨.phi 0, .notBad⟩, ⟨.built, .absent⟩]⟩]
   ret := 4
   retV := .phi 1
   retCheck := .absent
@@ -130,8 +134,8 @@ def deadCheck : Prog where
   preds := [[]]
   phis := []
   ret := 0
-  retV := .lit
-  retCheck := .isNil
+  retV := .built
+  retCheck := .isBad
 
 /-- **Without the dead-check clause of `Prog.wf`, the rule is unsound.** The
 rule takes `v == nil` as making `v` nil, whether the branch can be taken or
@@ -153,13 +157,13 @@ if p == nil { return p }
 -/
 def deadCheckPhi : Prog where
   preds := [[], [0], [0, 1]]
-  phis := [⟨2, [⟨.lit, .absent⟩, ⟨.lit, .absent⟩]⟩]
+  phis := [⟨2, [⟨.built, .absent⟩, ⟨.built, .absent⟩]⟩]
   ret := 2
   retV := .phi 0
-  retCheck := .isNil
+  retCheck := .isBad
 
 /-- Every value of the φ-node is non-nil. -/
-theorem deadCheckPhi_value : ∀ path w, evalV deadCheckPhi path (.phi 0) = some w → w = .nonNil
+theorem deadCheckPhi_value : ∀ path w, evalV deadCheckPhi path (.phi 0) = some w → w = .good
   | [], w, h => by simp [evalV] at h
   | v :: rest, w, h => by
     by_cases hb : v.blk = 2
@@ -183,7 +187,7 @@ theorem dead_check_phi_unsound :
       ¬ ∃ path, deadCheckPhi.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   rintro ⟨path, -, -, w, hw, -⟩
-  have hw' : (evalV deadCheckPhi path (.phi 0)).bind Check.isNil.apply = some w := hw
+  have hw' : (evalV deadCheckPhi path (.phi 0)).bind Check.isBad.apply = some w := hw
   cases hv : evalV deadCheckPhi path (.phi 0) with
   | none => simp [hv] at hw'
   | some x =>
@@ -199,7 +203,7 @@ def checkedOutside : Prog where
   phis := []
   ret := 0
   retV := .out
-  retCheck := .isNil
+  retCheck := .isBad
 
 /-- A value from outside is reported when a check says it is nil, and the
 run that passes the check exists. -/
@@ -231,7 +235,7 @@ Blocks: 0 entry, 1 `p = &T{}`, 2 the join of `p` and the second `if c`,
 3 `return p`, 4 `return &T{}`. -/
 def correlated : Prog where
   preds := [[], [0], [0, 1], [2], [2]]
-  phis := [⟨2, [⟨.nilC, .absent⟩, ⟨.lit, .absent⟩]⟩]
+  phis := [⟨2, [⟨.bad, .absent⟩, ⟨.built, .absent⟩]⟩]
   ret := 3
   retV := .phi 0
   retCheck := .absent

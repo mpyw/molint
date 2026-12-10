@@ -5,9 +5,10 @@ import Molint.NilValue.Rule
 # The nil value model as JSON
 
 What `proof/Main.lean` reads for the differential test of the nil value rule
-(`internal/nilvalue_lean_test.go`) and what it answers. A value is `"nil"`,
-`"lit"`, `"out"`, or `{"phi": id}`. A check is `"none"`, `"isNil"` or
-`"notNil"`.
+(`internal/nilvalue_lean_test.go`) and what it answers. A value is `"bad"`,
+`"built"`, `"out"`, or `{"phi": id}`. A check is `"none"`, `"isBad"` or
+`"notBad"`. The names are the model's, so that a reader of another bad
+constant can use them as they are.
 -/
 
 namespace Molint.NilValue
@@ -16,14 +17,14 @@ open Lean (Json toJson)
 
 def checkOfJson : String → Except String Check
   | "none" => .ok .absent
-  | "isNil" => .ok .isNil
-  | "notNil" => .ok .notNil
+  | "isBad" => .ok .isBad
+  | "notBad" => .ok .notBad
   | other => .error s!"unknown check {other}"
 
 def valOfJson (j : Json) : Except String Val :=
   match j.getStr? with
-  | .ok "nil" => .ok .nilC
-  | .ok "lit" => .ok .lit
+  | .ok "bad" => .ok .bad
+  | .ok "built" => .ok .built
   | .ok "out" => .ok .out
   | .ok other => .error s!"unknown pointer value {other}"
   | .error _ => do return .phi (← j.getObjValAs? Nat "phi")
