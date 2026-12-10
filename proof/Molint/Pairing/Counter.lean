@@ -15,7 +15,7 @@ returns.
 | pointer and second result judged apart                 | `naive_unsound`        |
 | an earlier block judged whole                          | `nonrecursive_unsound` |
 | `u == nil` on `&T{}` counted (a dead check)            | `dead_check_unsound`   |
-| (the coherence clause of `Prog.wf`)                    | `incoherent_unsound`   |
+| (the coherence clause of `Prog.wf`)                    | `incoherent_unsound`, `incoherent_incomplete` |
 
 These theorems replace the former specs `pairing_naive`, `pairing_nonrecursive`
 and `nil_value_dead_check`, written in FSL and removed from the repository.
@@ -235,6 +235,38 @@ theorem incoherent_unsound :
     subst hv1
     simp [PV.reportable] at hv2
   · simp [mismatched, Prog.edges] at he
+
+/-- A pointer φ-node of one block and a second-result φ-node of another,
+where the run reads the first at its latest visit and the second at an
+earlier one. Blocks: 0 entry, 1 loop header (a φ-node of each result), 2 a
+latch whose φ-node of `err` reads the header's `err`, 3 the return. The
+run enters the header with `(&T{}, nil error)`, goes through the latch,
+enters the header again with `(nil, good error)`, and returns `u` of the
+header and `err` of the latch. -/
+def incoherentMiss : Prog where
+  blocks := [⟨false, false, []⟩,
+    ⟨true, true, [⟨0, .lit, .absent, .bad⟩, ⟨2, .nilC, .absent, .good⟩]⟩,
+    ⟨false, true, [⟨1, .out, .absent, .phi 1⟩]⟩,
+    ⟨false, false, [⟨1, .out, .absent, .out⟩]⟩]
+  ret := 3
+  retP := .phi 1
+  retCheck := .absent
+  retS := .phi 2
+
+/-- **Without the coherence clause of `Prog.wf`, the rule also misses a run.**
+`u` is the header's φ-node at its latest visit, which took the nil. `err` is the
+latch's φ-node, which read the header's `err` at the first visit, where it
+was bad. The rule pairs the header's two φ-nodes along one edge, and no edge
+of the header gives both. -/
+theorem incoherent_incomplete :
+    incoherentMiss.wf = false ∧ { incoherentMiss with retP := .out }.wf = true ∧
+      incoherentMiss.reports = false ∧ ∃ path, incoherentMiss.Returns path := by
+  refine ⟨by decide, by decide, by decide, ?_⟩
+  refine ⟨[⟨3, 0⟩, ⟨1, 1⟩, ⟨2, 0⟩, ⟨1, 0⟩], ?_, rfl, ⟨.nilC, ?_, rfl⟩, ?_⟩
+  · exact .cons (.cons (.cons (.cons .nil ⟨_, rfl, rfl⟩) ⟨_, rfl, rfl⟩) ⟨_, rfl, rfl⟩)
+      ⟨_, rfl, rfl⟩
+  · simp [Alt.eval, evalP, incoherentMiss, Prog.edges, Check.apply]
+  · simp [evalS, incoherentMiss, Prog.edges]
 
 /-- `p := &T{}; if p == nil { return p, nil }`. The branch is dead. -/
 def deadCheck : Prog where

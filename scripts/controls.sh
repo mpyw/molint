@@ -137,6 +137,15 @@ control --lean "the Lean model answers that every program is well-formed" proof/
 control "the rule's bad pointer drops the allocation test" proof/Molint/Pairing/Rule.lean \
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC || a.flag/' \
     ./proof/verify.sh
+control "the rule stops at the first edge, so a run is missed" proof/Molint/Pairing/Rule.lean \
+    's/if r\.1 then \(true, r\.2\) else edgeLoop rec prog blk p g ks r\.2/if r.1 then (true, r.2) else (false, r.2)/' \
+    ./proof/verify.sh
+control "the rule runs out of depth, so a run is missed" proof/Molint/Pairing/Rule.lean \
+    's/def Prog\.fuel \(prog : Prog\) : Nat := 2 \* \(prog\.n \+ 3\) \* \(prog\.n \+ 3\) \+ 2/def Prog.fuel (prog : Prog) : Nat := 2/' \
+    ./proof/verify.sh
+control "a pair already seen is reported, so a report is false" proof/Molint/Pairing/Rule.lean \
+    's/if key ∈ seen then \(false, seen\)/if key ∈ seen then (true, seen)/' \
+    ./proof/verify.sh
 control "well-formedness drops the coherence clause" proof/Molint/Pairing/Model.lean \
     's/  && prog\.retP\.deadFree prog\.retCheck\n  && prog\.retS\.placed prog prog\.ret\n  && prog\.retP\.coh prog\.retS\n/  \&\& prog.retP.deadFree prog.retCheck\n  \&\& prog.retS.placed prog prog.ret\n/' \
     ./proof/verify.sh
