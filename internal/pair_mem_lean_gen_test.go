@@ -482,6 +482,28 @@ func LoopLoad() (u *T, s bool) {
 	}
 }
 
+// LoopLoadU is LoopLoad with the pointer loaded and the second result a
+// φ-node: the nil that the then branch left in the iteration before, and the
+// true of the else branch.
+func LoopLoadU() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	for {
+		e := u
+		var x bool
+		if cond() {
+			x = false
+			u = nil
+		} else {
+			x = true
+			u = &T{}
+		}
+		if cond() {
+			return e, x
+		}
+	}
+}
+
 // BareEach: each load of a bare return judged on its own.
 func BareEach(c bool) (u *T, s bool) {
 	defer func() { _, _ = u, s }()

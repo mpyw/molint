@@ -188,8 +188,11 @@ control --lean "the Lean memory port walks one order of two loads" proof/Molint/
 control --lean "the Lean memory port walks the load that comes first as the later one too" proof/Molint/Memory/Rule.lean \
     's/let r1 := if !prog\.loadBefore pl gl then prog\.storesFrom \.u \.s pl gl judge ks else \(false, ks\)/let r1 := prog.storesFrom .u .s pl gl judge ks/' \
     "${memdiff[@]}"
-control --lean "the Lean memory port steps a load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
+control --lean "the Lean memory port steps a pointer load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
     's/if prog\.fu && prog\.dominates blk b then/if prog.fu then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port steps a second-result load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
+    's/if prog\.fs && prog\.dominates blk b then/if prog.fs then/' \
     "${memdiff[@]}"
 control --lean "the Lean memory port follows a pointer variable that is not followed" proof/Molint/Memory/Rule.lean \
     's/\| \.load b i => if prog\.fu then some ⟨b, i⟩ else none/| .load b i => some ⟨b, i⟩/' \
