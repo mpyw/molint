@@ -5,7 +5,9 @@
 // model whether it reports each return, and holds the answer to what the
 // analyzer reports at that return. A function has one pointer result and no
 // trailing error or bool, so return-nil judges the returned value alone, with
-// the tracer that every rule that reads a nil value shares.
+// the tracer that every rule that reads a nil value shares. The same test,
+// in the dialect of mo.Result, holds result-zero to the same model
+// (internal/resultzero_lean_test.go).
 //
 //declscope:namespace lean
 package internal
@@ -14,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/token"
+	"go/types"
 	"maps"
 	"os"
 	"path/filepath"
@@ -80,7 +83,8 @@ type leanNilReturn struct {
 
 type leanNilPackage struct {
 	returns []leanNilReturn
-	// reported holds the positions where the analyzer reports return-nil.
+	// reported holds the positions where the analyzer reports the rule of the
+	// dialect.
 	reported map[token.Pos]bool
 }
 
@@ -95,11 +99,62 @@ func (s *leanNilSink) add(path string, p *leanNilPackage) {
 	s.packages[path] = p
 }
 
-// leanNilProbe is an analyzer that runs molint on its own pass, with the
-// reports captured, and reads each generated function from the same SSA.
-func leanNilProbe(sink *leanNilSink) *analysis.Analyzer {
+// leanNilDialect is what the test reads of the rule it holds to the model:
+// the type of the values the rule judges, the constants and calls it sees,
+// and the rule whose reports it captures. The generator writes every
+// function in the dialect of nil, and source puts it into the dialect of the
+// rule.
+type leanNilDialect struct {
+	// rule is the rule whose reports at a return the analyzer is held to.
+	rule rule.Name
+	// prefix starts the name of each generated package, and fixed names the
+	// package of the fixed programs.
+	prefix, fixed string
+	// header is a generated package up to its functions, with the package
+	// name as its one placeholder.
+	header string
+	// source writes a function of the generator, in the dialect of nil, in
+	// this one.
+	source func(string) string
+	// is reports whether a value of type t is one the rule judges.
+	is func(t types.Type) bool
+	// leaf reads a value that is no φ: "bad", "built" or "out", or "" when it
+	// is outside the model.
+	leaf func(v ssa.Value) string
+	// setup writes what a generated package imports into the GOPATH.
+	setup func(t *testing.T, dir string)
+}
+
+// leanNilNil is the dialect of the nil value rule: a pointer, and nil.
+var leanNilNil = &leanNilDialect{
+	rule:   rule.ReturnNil,
+	prefix: "nil",
+	fixed:  "nilfixed",
+	header: leanHeader,
+	source: func(text string) string { return text },
+	is:     leanIsPointer,
+	leaf: func(v ssa.Value) string {
+		switch v := v.(type) {
+		case *ssa.Const:
+			if v.IsNil() {
+				return "bad"
+			}
+		case *ssa.Alloc:
+			return "built"
+		case *ssa.Call, *ssa.Parameter:
+			return "out"
+		}
+
+		return ""
+	},
+	setup: func(*testing.T, string) {},
+}
+
+// probe is an analyzer that runs molint on its own pass, with the reports
+// captured, and reads each generated function from the same SSA.
+func (d *leanNilDialect) probe(sink *leanNilSink) *analysis.Analyzer {
 	return &analysis.Analyzer{
-		Name:     "leannilprobe",
+		Name:     "lean" + d.prefix + "probe",
 		Doc:      "reads generated functions into the Lean nil value model, and runs molint on the same pass",
 		Requires: []*analysis.Analyzer{buildssa.Analyzer},
 		Run: func(pass *analysis.Pass) (any, error) {
@@ -109,17 +164,17 @@ func leanNilProbe(sink *leanNilSink) *analysis.Analyzer {
 			}
 			pkg := &leanNilPackage{reported: make(map[token.Pos]bool)}
 			molint := *pass
-			molint.Report = func(d analysis.Diagnostic) {
-				if strings.HasSuffix(d.Message, " ["+string(rule.ReturnNil)+"]") {
-					pkg.reported[d.Pos] = true
+			molint.Report = func(diag analysis.Diagnostic) {
+				if strings.HasSuffix(diag.Message, " ["+string(d.rule)+"]") {
+					pkg.reported[diag.Pos] = true
 				}
 			}
 			if _, err := Run(&molint, Config{On: rule.OnByDefault}); err != nil {
 				return nil, err
 			}
 			for _, fn := range info.SrcFuncs {
-				if leanNilGenerated(fn) {
-					for _, r := range leanNilReadFunc(fn) {
+				if d.generated(fn) {
+					for _, r := range d.readFunc(fn) {
 						r.line = pass.Fset.Position(r.pos).Line
 						pkg.returns = append(pkg.returns, r)
 					}
@@ -132,17 +187,17 @@ func leanNilProbe(sink *leanNilSink) *analysis.Analyzer {
 	}
 }
 
-// leanNilGenerated reports whether fn has the shape of a generated function:
-// one result, a pointer.
-func leanNilGenerated(fn *ssa.Function) bool {
+// generated reports whether fn has the shape of a generated function: one
+// result, of the type the rule judges.
+func (d *leanNilDialect) generated(fn *ssa.Function) bool {
 	res := fn.Signature.Results()
 
-	return fn.Parent() == nil && res.Len() == 1 && leanIsPointer(res.At(0).Type())
+	return fn.Parent() == nil && res.Len() == 1 && d.is(res.At(0).Type())
 }
 
-// leanNilReadFunc reads the SSA of fn into one program per return.
-func leanNilReadFunc(fn *ssa.Function) []leanNilReturn {
-	base, ids, skip := leanNilScan(fn)
+// readFunc reads the SSA of fn into one program per return.
+func (d *leanNilDialect) readFunc(fn *ssa.Function) []leanNilReturn {
+	base, ids, skip := d.scan(fn)
 	var out []leanNilReturn
 	for _, b := range fn.Blocks {
 		ret, ok := b.Instrs[len(b.Instrs)-1].(*ssa.Return)
@@ -154,7 +209,7 @@ func leanNilReadFunc(fn *ssa.Function) []leanNilReturn {
 			prog := *base
 			prog.Ret = b.Index
 			prog.RetCheck = leanNilCheck(nilcheck.At(ret.Results[0], b))
-			prog.RetV, r.skip = leanNilRef(ret.Results[0], ids)
+			prog.RetV, r.skip = d.ref(ret.Results[0], ids)
 			if r.skip == "" {
 				r.prog = &prog
 			}
@@ -165,10 +220,10 @@ func leanNilReadFunc(fn *ssa.Function) []leanNilReturn {
 	return out
 }
 
-// leanNilScan reads what the returns of fn share: the blocks' predecessors
-// and every φ of a pointer, with what each takes along each edge. The reason
-// is not empty when the function is outside the model.
-func leanNilScan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int, string) {
+// scan reads what the returns of fn share: the blocks' predecessors and
+// every φ of the type, with what each takes along each edge. The reason is
+// not empty when the function is outside the model.
+func (d *leanNilDialect) scan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int, string) {
 	for i, b := range fn.Blocks {
 		if b.Index != i {
 			panic(fmt.Sprintf("%s: block %d is at index %d", fn.Name(), b.Index, i))
@@ -182,7 +237,7 @@ func leanNilScan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int, string) {
 			if !ok {
 				break
 			}
-			if leanIsPointer(phi.Type()) {
+			if d.is(phi.Type()) {
 				ids[phi] = len(phis)
 				phis = append(phis, phi)
 			}
@@ -199,7 +254,7 @@ func leanNilScan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int, string) {
 		b := phi.Block()
 		ops := make([]leanNilOperand, len(phi.Edges))
 		for k, v := range phi.Edges {
-			ref, skip := leanNilRef(v, ids)
+			ref, skip := d.ref(v, ids)
 			if skip != "" {
 				return nil, nil, skip
 			}
@@ -223,24 +278,17 @@ func leanNilCheck(st nilcheck.State) string {
 	return "none"
 }
 
-// leanNilRef is v as a value of the model.
-func leanNilRef(v ssa.Value, ids map[*ssa.Phi]int) (leanRef, string) {
-	switch v := v.(type) {
-	case *ssa.Const:
-		if v.IsNil() {
-			return leanRef{name: "bad"}, ""
-		}
-	case *ssa.Alloc:
-		return leanRef{name: "built"}, ""
-	case *ssa.Phi:
-		if id, ok := ids[v]; ok {
+// ref is v as a value of the model.
+func (d *leanNilDialect) ref(v ssa.Value, ids map[*ssa.Phi]int) (leanRef, string) {
+	if phi, ok := v.(*ssa.Phi); ok {
+		if id, ok := ids[phi]; ok {
 			return leanRef{name: "phi", phi: id}, ""
 		}
-	case *ssa.Call, *ssa.Parameter:
-		return leanRef{name: "out"}, ""
+	} else if name := d.leaf(v); name != "" {
+		return leanRef{name: name}, ""
 	}
 
-	return leanRef{}, fmt.Sprintf("a pointer value of kind %T", v)
+	return leanRef{}, fmt.Sprintf("a value of kind %T", v)
 }
 
 // leanNilCase is a program that was compared.
@@ -257,12 +305,15 @@ type leanNilAnswer struct {
 	Reports bool `json:"reports"`
 }
 
-func TestNilValueAgreesWithLean(t *testing.T) {
+func TestNilValueAgreesWithLean(t *testing.T) { leanNilAgrees(t, leanNilNil) }
+
+func leanNilAgrees(t *testing.T, d *leanNilDialect) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanNilWriteSources(t, dir)
+	d.setup(t, dir)
+	sources, paths := d.writeSources(t, dir)
 	sink := &leanNilSink{packages: make(map[string]*leanNilPackage)}
-	analysistest.Run(t, dir, leanNilProbe(sink), paths...)
+	analysistest.Run(t, dir, d.probe(sink), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
@@ -287,8 +338,8 @@ func TestNilValueAgreesWithLean(t *testing.T) {
 			mismatches++
 			if mismatches <= 5 {
 				prog, _ := json.Marshal(c.prog)
-				t.Errorf("%s.%s, line %d: the analyzer reports return-nil %v, the Lean model %v (wf %v)\n%s\n%s",
-					c.pkg, c.fn, c.line, c.analyzer, c.reports, c.wf, sources[c.pkg+"."+c.fn], prog)
+				t.Errorf("%s.%s, line %d: the analyzer reports %s %v, the Lean model %v (wf %v)\n%s\n%s",
+					c.pkg, c.fn, c.line, d.rule, c.analyzer, c.reports, c.wf, sources[c.pkg+"."+c.fn], prog)
 			}
 		}
 	}
@@ -296,25 +347,26 @@ func TestNilValueAgreesWithLean(t *testing.T) {
 		t.Errorf("%d of %d programs differ", mismatches, len(cases))
 	}
 	leanNilHoldWF(t, cases, sources)
-	leanNilFixedCases(t, cases)
+	d.fixedCases(t, cases)
 	leanNilFloors(t, cases, skipped)
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }
 
-// leanNilWriteSources writes the generated packages under dir, a GOPATH, and
+// writeSources writes the generated packages under dir, a GOPATH, and
 // returns the source of each function by "package.function", and the import
 // paths. The last package holds the fixed programs.
-func leanNilWriteSources(t *testing.T, dir string) (map[string]string, []string) {
+func (d *leanNilDialect) writeSources(t *testing.T, dir string) (map[string]string, []string) {
 	t.Helper()
 	sources := make(map[string]string)
 	var paths []string
 	write := func(name string, funcs []leanFunc) {
 		var sb strings.Builder
-		fmt.Fprintf(&sb, leanHeader, name)
+		fmt.Fprintf(&sb, d.header, name)
 		for _, f := range funcs {
-			sb.WriteString(f.text)
+			text := d.source(f.text)
+			sb.WriteString(text)
 			sb.WriteByte('\n')
-			sources[name+"."+f.name] = f.text
+			sources[name+"."+f.name] = text
 		}
 		pkgDir := filepath.Join(dir, "src", name)
 		if err := os.MkdirAll(pkgDir, 0o755); err != nil {
@@ -326,9 +378,9 @@ func leanNilWriteSources(t *testing.T, dir string) (map[string]string, []string)
 		paths = append(paths, name)
 	}
 	for i := range leanNilPackages {
-		write(fmt.Sprintf("nil%02d", i), leanNilGenerate(leanNilSeedBase(t)+uint64(i+1), leanNilPerPackage))
+		write(fmt.Sprintf("%s%02d", d.prefix, i), leanNilGenerate(leanNilSeedBase(t)+uint64(i+1), leanNilPerPackage))
 	}
-	write("nilfixed", leanNilFixed)
+	write(d.fixed, leanNilFixed)
 
 	return sources, paths
 }
@@ -464,10 +516,10 @@ func (p *leanNilProg) deadCheck() bool {
 	return false
 }
 
-// leanNilFixedCases holds the fixed programs to what each must do. The model
+// fixedCases holds the fixed programs to what each must do. The model
 // and the analyzer have agreed on them already, so this holds the programs to
 // the shapes they stand for. A program has one verdict per return.
-func leanNilFixedCases(t *testing.T, cases []*leanNilCase) {
+func (d *leanNilDialect) fixedCases(t *testing.T, cases []*leanNilCase) {
 	t.Helper()
 	type verdict struct{ reports, wf bool }
 	want := map[string][]verdict{
@@ -490,7 +542,7 @@ func leanNilFixedCases(t *testing.T, cases []*leanNilCase) {
 	}
 	got := make(map[string][]verdict)
 	for _, c := range cases {
-		if c.pkg == "nilfixed" {
+		if c.pkg == d.fixed {
 			got[c.fn] = append(got[c.fn], verdict{c.reports, c.wf})
 		}
 	}

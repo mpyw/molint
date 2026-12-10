@@ -93,3 +93,18 @@ This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/N
 | NG3 | A conversion between pointer types (`ssa.ChangeType`) is seen through, and the loads of a variable that SSA does not lift are followed through its stores | Out of scope | Not modelled. The memory model of a later slice covers loads (roadmap #53) |
 | NG4 | A program with a dead check is reported although no run returns it | Lean | `dead_check_unsound` and `dead_check_phi_unsound`. The Go rule counts `v == nil` as nil whatever `v` is, by design. 15% of the generated programs have a dead check, and the test holds the port to the Go rule on them as on the rest |
 | NG5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | G5 applies. The extractor reads the builder's output on every generated program |
+
+## result-zero, a lifted variable
+
+`result-zero` (`checkResultZero` in `internal/resultzero.go`) runs the tracer of the nil value rule with the zero `mo.Result` in place of nil: `flow.CheckingTracer(isResultZero)`. It has no model of its own. `proof/Molint/NilValue/` speaks of a bad constant, and `TestResultZeroAgreesWithLean` is `TestNilValueAgreesWithLean` in the dialect of `mo.Result`. The status key above applies, and NS1 to NS5 and NG1 to NG5 hold for it with "the zero Result" for "nil".
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| Z1 | On a program that passes `Prog.wf`, a report means some run uses the zero constant, or a value from outside that passed a comparison with it. Every such run is reported (the former `ReportMeansAZeroIsUsed` and `ZeroUseIsReported`) | Lean + diff | `Prog.reports_sound`, `Prog.reports_complete`, `Prog.reports_iff`, at `bad` = the zero Result. The test reads the real SSA of 28376 returns of `mo.Result` into the model and holds `checkResultZero` to it. Every generated function, with the same seeds and floors as the nil test, is written with `mo.Result[int]`, `mo.Ok(2)` for a built value, `f()` for a value from outside, and `(mo.Result[int]{})` for the zero |
+| Z2 | A comparison with the zero Result on the way stops a zero. A rule that does not count comparisons reports a program no run returns (the former `result_zero_nocheck`) | Lean + diff | `nocheck_unsound`, at the same `bad`. Edges and uses checked against the zero are most of the generated shapes, and the floors hold |
+| Z3 | A φ judged for one return is judged again for the next as it would be alone (the memo) | Diff | NG2 applies. The result dialect has its own run of the generated programs with several returns |
+| Z4 | A value is built (`mo.Ok(v)`, `mo.Err(e)`) when it is a call to one of them, and from outside when it is any other call or a parameter. A conversion, a field, an `Extract` or any other value is outside the model | Diff | `leanIsMoBuilder` and the `leaf` of `leanNilResult`. The extractor skips the rest by name, and the test counts the skips, none generated |
+| Z5 | What a use is: a return, an argument, a store into a field or element, a send, a map update, a conversion to an interface. A comparison is not | Out of scope | The Go list is a lookup (the former spec said the same). The test judges returns only. The fixtures of `testdata/src/resultzero` hold the rest |
+| Z6 | An overwrite before the use kills a zero stored earlier (the former `result_zero_nokill`) | Out of scope | For a lifted variable go/ssa makes the overwrite the value at the use, so the φ model has nothing to kill (G5). The last-store claim for a variable SSA does not lift is the memory model's |
+| Z7 | A store into a variable whose address escaped before it, and the loads that read it | Lean + diff | In its own section when the PR that proves it lands (the former `result_zero_escape`) |
+

@@ -170,6 +170,17 @@ control "an edge is judged at the end of the block it comes from, not on the edg
     's/t\.Is\(e, siteEdge\(b\.Preds\[i\], b\)\)/t.Is(e, SiteAt(b.Preds[i]))/' \
     "${nvdiff[@]}"
 
+# result-zero runs the same tracer with the zero mo.Result in place of nil.
+# The test holds checkResultZero to the same model.
+rzdiff=(go test -tags leanmodel -count=1 -run TestResultZeroAgreesWithLean ./internal)
+
+control "result-zero does not read the zero mo.Result" internal/resultzero.go \
+    's/m == typeutil\.Result && c\.Value == nil/m == typeutil.Result && c.Value != nil/' \
+    "${rzdiff[@]}"
+control "result-zero does not read the checks at a use" internal/resultzero.go \
+    's/zeros\.Is\(v, at\)/zeros.Is(v)/' \
+    "${rzdiff[@]}"
+
 control --lean "the Lean port takes a cycle back to a φ as bad" proof/Molint/NilValue/Rule.lean \
     's/if id ∈ vis then false/if id ∈ vis then true/' \
     "${nvdiff[@]}"
