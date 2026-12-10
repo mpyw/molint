@@ -32,6 +32,12 @@ run_test "spec" ./spec/verify.sh
 # The engine is held near full coverage. What is left are guards that no
 # input reaches, listed in design/implementation.md.
 run_test "coverage" ./coverage.sh
+# The proofs, and the differential test that holds the Go rule to their Lean
+# port. They need elan: https://github.com/leanprover/elan
+run_test "proof" ./proof/verify.sh
+run_test "lean-diff" env MOLINT_LEAN_MODEL="$PWD/proof/.lake/build/bin/molintmodel" go test -tags leanmodel -count=1 ./...
+# Each seeded bug must make a check fail. It edits files in place.
+run_test "controls" ./scripts/controls.sh
 
 echo ""
 echo "===== Summary ====="
