@@ -18,6 +18,7 @@ The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.
 | `Run.lean` | What a run of the function is and what it returns, without the rule's help |
 | `Graph.lean` | Facts about `Prog.wf`, and how to build a run |
 | `Sound.lean` | `pairGo_sound`: a report holds at every depth. `Prog.reports_sound`: the soundness theorem |
+| `Complete.lean` | `reaches_of_run`: a run is a chain of the rule's steps. `pairGo_search`: a search that returns `false` leaves a closed set, and the fuel is never used up. `Prog.reports_complete`, `Prog.reports_iff` |
 | `Silent.lean` | The theorems that say what the rule never reports |
 | `Counter.lean` | A program for each guard and each rejected rule |
 
@@ -29,6 +30,10 @@ The rule reads SSA, which `go/ssa` builds. This project does not prove the build
 
 Not in the slice: the loads and stores of a variable SSA does not lift, and the rules other than the pairing of `return-nil`. The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
 
+## Prove both directions, and prove the search finds what exists
+
+`Prog.reports_iff` says the rule reports exactly when some run returns the pair. Soundness follows the rule's steps into a run. Completeness goes the other way: `Reaches` is the rule's steps with no `seen` and no fuel, `reaches_of_run` reads them off a run, and `pairGo_complete` shows `pairGo` finds a chain. A depth-first search with a `seen` set is complete only when every pair it enters is left closed, so the proof shows what a search that returns `false` leaves behind (`pairGo_search`), and that `Prog.fuel` is never used up (`Prog.rem` counts the pairs not yet entered). Without that, a pruned or truncated search would pass for complete.
+
 ## Do not hide the risk in a hypothesis
 
 A theorem is only as good as its hypotheses. `Prog.wf` has three clauses that cost something:
@@ -37,7 +42,7 @@ A theorem is only as good as its hypotheses. `Prog.wf` has three clauses that co
 * no `u == nil` check is on `&T{}`;
 * a φ operand names a φ that some run visits first.
 
-Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `dead_check_unsound` is the accepted gap of the dead check. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
+Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `incoherent_incomplete` shows the same clause is needed for completeness, `dead_check_unsound` is the accepted gap of the dead check. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
 
 ## Pair a guard with its counterexample
 
