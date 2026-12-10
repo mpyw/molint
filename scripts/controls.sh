@@ -24,6 +24,7 @@ if ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt
 fi
 shard_k=${BASH_REMATCH[1]} shard_n=${BASH_REMATCH[2]}
 place=0 ran=0
+baselined=""
 
 # control [--lean] <name> <file> <perl substitution> <command that must fail>
 #
@@ -48,6 +49,16 @@ control() {
         echo "BROKEN $name: no file $file"
         failed=1
         return
+    fi
+    # A command that fails on the unmodified tree would catch every bug, so
+    # each distinct command must first pass with none seeded.
+    if ! grep -qxF -- "$*" <<<"$baselined"; then
+        if ! "$@" >/dev/null 2>&1; then
+            echo "BROKEN $name: the check fails with no bug seeded"
+            failed=1
+            return
+        fi
+        baselined+="$*"$'\n'
     fi
     local backup
     backup=$(mktemp)
@@ -132,10 +143,32 @@ control --lean "the Lean model answers that every program is well-formed" proof/
     's/let wf := prog\.wf/let wf := true/' \
     "${leandiff[@]}"
 
+# The return store: a return is judged on the value it stores.
+retstorediff=(go test -tags leanmodel -count=1 -run TestReturnStoreAgreesWithLean ./internal)
+
+control "a return is judged on the value it loads, not the one it stores" internal/flow/return.go \
+    's/return in\.Val/return v/' \
+    "${retstorediff[@]}"
+control --lean "the Lean rule reports a stored value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    "${retstorediff[@]}"
+
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
+control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    ./proof/verify.sh
 control "the rule's bad pointer drops the allocation test" proof/Molint/Pairing/Rule.lean \
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC || a.flag/' \
+    ./proof/verify.sh
+control "the rule stops at the first edge, so a run is missed" proof/Molint/Pairing/Rule.lean \
+    's/if r\.1 then \(true, r\.2\) else edgeLoop rec prog blk p g ks r\.2/if r.1 then (true, r.2) else (false, r.2)/' \
+    ./proof/verify.sh
+control "the rule runs out of depth, so a run is missed" proof/Molint/Pairing/Rule.lean \
+    's/def Prog\.fuel \(prog : Prog\) : Nat := 2 \* \(prog\.n \+ 3\) \* \(prog\.n \+ 3\) \+ 2/def Prog.fuel (prog : Prog) : Nat := 2/' \
+    ./proof/verify.sh
+control "a pair already seen is reported, so a report is false" proof/Molint/Pairing/Rule.lean \
+    's/if key ∈ seen then \(false, seen\)/if key ∈ seen then (true, seen)/' \
     ./proof/verify.sh
 control "well-formedness drops the coherence clause" proof/Molint/Pairing/Model.lean \
     's/  && prog\.retP\.deadFree prog\.retCheck\n  && prog\.retS\.placed prog prog\.ret\n  && prog\.retP\.coh prog\.retS\n/  \&\& prog.retP.deadFree prog.retCheck\n  \&\& prog.retS.placed prog prog.ret\n/' \
