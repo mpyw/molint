@@ -25,6 +25,8 @@ The slice in `proof/Molint/Pairing/` is the pairing rule of `return-nil` (`flow.
 
 The rule reads SSA, which `go/ssa` builds. This project does not prove the builder. The model states what it assumes of the builder in `Model.lean`'s header, and `internal/pair_lean_test.go` reads each generated function's real SSA into the model, so the assumptions are held to the real SSA on every generated program.
 
+`proof/Molint/ReturnStore/` is the return store (`flow.Returns`), in three files: `Rule.lean` (the program and the rule), `Run.lean` (what a run returns), `Theorems.lean` (the comparison). `proof/Main.lean` imports the first two only, so a bug seeded in the rule still builds `molintmodel` and is caught by the differential test, while the theorems, which fail on it, are in a file the model does not import.
+
 Not in the slice: the loads and stores of a variable SSA does not lift, and the rules other than the pairing of `return-nil`. The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
 
 ## Do not hide the risk in a hypothesis

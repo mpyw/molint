@@ -58,3 +58,11 @@ import Molint
 #print axioms Molint.Pairing.SRef.step_const
 #print axioms Molint.Pairing.SRef.step_phi
 #print axioms Molint.Pairing.two_rounds
+#print axioms Molint.ReturnStore.agree_iff_no_writes
+#print axioms Molint.ReturnStore.applyAll_independent
+#print axioms Molint.ReturnStore.applyAll_keeps
+#print axioms Molint.ReturnStore.nil_not_reported
+#print axioms Molint.ReturnStore.Operand.vals_nonempty
+#print axioms Molint.ReturnStore.report_not_returned
+#print axioms Molint.ReturnStore.reports_iff_returns_nil
+#print axioms Molint.ReturnStore.returns_independent

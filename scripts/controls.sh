@@ -132,8 +132,21 @@ control --lean "the Lean model answers that every program is well-formed" proof/
     's/let wf := prog\.wf/let wf := true/' \
     "${leandiff[@]}"
 
+# The return store: a return is judged on the value it stores.
+retstorediff=(go test -tags leanmodel -count=1 -run TestReturnStoreAgreesWithLean ./internal)
+
+control "a return is judged on the value it loads, not the one it stores" internal/flow/return.go \
+    's/return in\.Val/return v/' \
+    "${retstorediff[@]}"
+control --lean "the Lean rule reports a stored value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    "${retstorediff[@]}"
+
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
+control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    ./proof/verify.sh
 control "the rule's bad pointer drops the allocation test" proof/Molint/Pairing/Rule.lean \
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC || a.flag/' \
     ./proof/verify.sh
