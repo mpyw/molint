@@ -420,6 +420,68 @@ func WholeLoad(c bool) (*T, bool) {
 	return x, s
 }
 
+// LaterBlock: WholeLoad with an if between the join and the return, so
+// that the load is in a block that the φ-node's block dominates.
+func LaterBlock(c bool) (*T, bool) {
+	var s bool
+	defer func() { _ = s }()
+	var x *T
+	if c {
+		x = nil
+	} else {
+		x = &T{}
+		s = true
+	}
+	if cond() {
+		keep(x)
+	}
+	return x, s
+}
+
+// LoopLoads: two loads in a loop, and the return that reads them in the
+// same iteration. The first iteration reads (&T{}, true) and every later one
+// (nil, false), so no run returns the pair. Walking the load that comes
+// first as the later one too would pair the nil of a later iteration with
+// the true that the first iteration read.
+func LoopLoads() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	s = true
+	for {
+		a := u
+		b := s
+		u = nil
+		s = false
+		if cond() {
+			return a, b
+		}
+	}
+}
+
+// LoopLoad: a load in a loop, before the φ-node of the pointer, in a block
+// that the φ-node's block does not dominate. The load reads the second
+// result that the previous iteration left, on either branch, so a run
+// returns the nil pointer of one iteration with the true of the branch
+// before it. Reading the load along the edge of the φ-node would pair the
+// nil edge with the store of its own branch, and miss it.
+func LoopLoad() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	for {
+		e := s
+		var x *T
+		if cond() {
+			x = nil
+			s = false
+		} else {
+			x = &T{}
+			s = true
+		}
+		if cond() {
+			return x, e
+		}
+	}
+}
+
 // BareEach: each load of a bare return judged on its own.
 func BareEach(c bool) (u *T, s bool) {
 	defer func() { _, _ = u, s }()

@@ -819,7 +819,7 @@ func leanMemWriteSources(t *testing.T, dir string) (map[string]string, []string)
 
 // leanMemFixedNames are the functions of leanMemFixedSource.
 var leanMemFixedNames = []string{
-	"WholeLoad", "BareEach", "EarlyLoad", "NoKill", "LoadCheck", "LoadOperand", "Restore", "PhiAfterStore", "LoopPhi",
+	"WholeLoad", "LaterBlock", "LoopLoads", "LoopLoad", "BareEach", "EarlyLoad", "NoKill", "LoadCheck", "LoadOperand", "Restore", "PhiAfterStore", "LoopPhi",
 }
 
 // leanMemCollect lists the programs the model can read, in a fixed order,
@@ -962,6 +962,9 @@ type leanMemFixedWant struct {
 // leanMemFixedWants has an entry for each function of leanMemFixedSource.
 var leanMemFixedWants = map[string]leanMemFixedWant{
 	"WholeLoad":     {"", false, false},
+	"LaterBlock":    {"", false, false},
+	"LoopLoads":     {"", false, false},
+	"LoopLoad":      {"", true, true},
 	"BareEach":      {"", false, false},
 	"EarlyLoad":     {"", true, true},
 	"NoKill":        {"", false, false},
