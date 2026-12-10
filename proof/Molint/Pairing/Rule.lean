@@ -23,8 +23,9 @@ is `seen` is either finished, and false, or on the way down, and its edges
 are tried by the call above. So the verdict is whether some chain of steps
 reaches a pair that is bad on both sides, and `seen` only bounds the work.
 `fuel` bounds the depth of the recursion in place of `seen`'s termination
-argument. `Prog.fuel` gives it enough, and the soundness theorem holds
-for any `fuel`.
+argument. The soundness theorem holds for any `fuel`. `Prog.fuel` gives it
+enough: `pairGo_search` shows the depth is never used up, which the
+completeness theorem needs.
 -/
 
 namespace Molint.Pairing
