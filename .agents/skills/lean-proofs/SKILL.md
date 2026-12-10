@@ -44,7 +44,23 @@ The rule reads SSA, which `go/ssa` builds. This project does not prove the build
 
 `proof/Molint/ReturnStore/` is the return store (`flow.Returns`), in three files: `Rule.lean` (the program and the rule), `Run.lean` (what a run returns), `Theorems.lean` (the comparison). `proof/Main.lean` imports the first two only, so a bug seeded in the rule still builds `molintmodel` and is caught by the differential test, while the theorems, which fail on it, are in a file the model does not import.
 
-Not in these slices: the loads and stores of a variable SSA does not lift, and the rules that read the tracer through other uses (`field-nil-store`, `wrap-nil`, `unwrap-nil`, `result-zero`). The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
+The loads and stores of a variable SSA does not lift (a result of a function with a `defer`, a local that a function literal captures) are in `proof/Molint/Memory/`, which extends the model of the pairing rule with one pointer variable and one second-result variable. It is proved in part. The rest is checked by the differential test only, and `proof/INVARIANTS.md` says which is which (family M).
+
+| File | Holds |
+| --- | --- |
+| `Memory/Model.lean` | Events on a variable (`Alloc` as a store of the zero, stores with a check, loads as operands), the graph and its dominance. Holds no rule, so a later slice can reuse it |
+| `Memory/Run.lean` | A run's trace, and what a load reads: the last store before it in the trace, apart from the rule |
+| `Memory/Rule.lean` | The port of `pairStep`, `pairStoresOnEdge`, `pairFollowedLoad`, `pairStores`, `pairLoadBefore`, `pairStoresFrom`, and the whole judgement of a load (`Tracer.Is`, `Tracer.load`). Each definition cites its Go line |
+| `Memory/Wf.lean` | `Prog.wf`, as named clauses (`Prog.wfParts`). Three clauses state what go/ssa builds, and four state the class the rule is exact on |
+| `Memory/Brute.lean`, `Memory/Search.lean` | A bounded search over runs, and its proof: a run found is a run (`search_sound`), and a search of a ranked program that finds none proves there is none (`no_run_of_search`), so a counterexample is `decide` |
+| `Memory/Counter.lean` | A program for each rejected rule (`load_whole_unsound`, `later_block_unsound`, `bare_each_unsound`, `nokill_unsound`), the guard of `passed` (`earlier_load_incomplete`) and each clause of `Prog.wf` that costs something |
+| `Memory/CounterLoop.lean` | The guards that only a loop shows (`loop_loads_unsound`, `loop_load_incomplete`). A loop cannot be searched to its end, so a run is shown by `search_sound` and the absence of one by following the shape of a run |
+| `Memory/Silent.lean` | A pointer or second result that is a load of a variable that is not followed is never reported, and a variable that only good values and values from outside are stored into is never reported |
+| `Memory/Json.lean` | What `Main.lean` answers for a memory program |
+
+Not proved: that the rule is sound and complete on a program that passes `Memory.Prog.wf`. The differential test compares the verdict with a search over runs on every generated program, and finds no difference. The proof needs the dominance lemmas of the run semantics, and is the open work of the slice. Do not write that the memory rule is proved.
+
+Not in these slices: the rules that read the tracer through other uses (`field-nil-store`, `wrap-nil`, `unwrap-nil`). The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
 
 ## Prove both directions, and prove the search finds what exists
 
@@ -59,6 +75,8 @@ A theorem is only as good as its hypotheses. `Prog.wf` has three clauses that co
 * a φ operand names a φ that some run visits first.
 
 Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `incoherent_incomplete` shows the same clause is needed for completeness, `dead_check_unsound` is the accepted gap of the dead check. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
+
+`Memory.Prog.wf` has four such clauses (`coherent`, `deadCheck`, `loadOperand`, `phiAfterStore`). The last three came from the brute-force search: the differential test found a program that the rule reports and no run returns, and the clause is the least thing that removes every one. Each has a program in `Memory/Counter.lean`. A clause the search showed to be unneeded (a loop that has a φ) was dropped, not kept for safety.
 
 ## Pair a guard with its counterexample
 
@@ -88,6 +106,8 @@ A case for "maybe" or "can't tell", such as a value from outside, must make the 
 | The model of the SSA (`Model.lean`) | The SSA that `go/ssa` builds | The same test: it extracts the model from each generated function |
 | The nil value rule (`NilValue/Rule.lean`) | `flow.Tracer.Is` | `TestNilValueAgreesWithLean`: each return of each generated function, one tracer shared by the returns of a function |
 | The nil value rule, for `result-zero` | `checkResultZero` | `TestResultZeroAgreesWithLean`: the same generator and extractor in the dialect of `mo.Result` (`leanNilDialect`, `internal/resultzero_lean_test.go`) |
+| The memory rule (`Memory/Rule.lean`) | `flow.Pair` over loads | `TestMemoryPairingAgreesWithLean`, through `Main.lean`'s `memory` |
+| The memory model (`Memory/Model.lean`) | The SSA of a function with a `defer` or a closure | The same test. It also compares `Prog.wfParts` with a second computation in Go, and a program that passes `Prog.wf` with the search over runs |
 
 The generator varies every input the rule branches on: the shape of the graph, loops, nest depth, each check, each constant, and operands from outside. It has a floor that fails the test when a shape is never generated. Without the floor, a branch no input reaches passes every run.
 
@@ -95,7 +115,7 @@ Seed a bug in `scripts/controls.sh` that each check must catch. A bug in `Rule.l
 
 ## When the Go code changes
 
-If a PR changes `internal/flow/pair.go`, `internal/resultzero.go`, or `internal/flow/tracer.go` for a bad constant that is nil or the zero `mo.Result`, change the port (`Pairing/Rule.lean`, `NilValue/Rule.lean`) in the same PR, then rerun `./proof/verify.sh` and `go test -tags leanmodel ./internal`. A change that makes a theorem false is a bug in the change or in the theorem. Find which, and say so in the PR.
+If a PR changes `internal/flow/pair.go`, `internal/flow/store.go`, `internal/resultzero.go`, or `internal/flow/tracer.go` for a bad constant that is nil or the zero `mo.Result`, change the port (`Pairing/Rule.lean`, `Memory/Rule.lean`, `NilValue/Rule.lean`) in the same PR, then rerun `./proof/verify.sh` and `go test -tags leanmodel ./internal`. A change that makes a theorem false is a bug in the change or in the theorem. Find which, and say so in the PR.
 
 ## What Lean can't reach
 

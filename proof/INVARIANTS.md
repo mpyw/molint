@@ -1,12 +1,12 @@
 # Invariants
 
-This file lists what the pairing rule of `return-nil` relies on, and how each item is checked. It covers `internal/flow/pair.go` and `proof/Molint/Pairing/`. A later slice adds its own families after these. The former FSL claim that every run returning the pair is reported (G2) is now P10.
+This file lists what the pairing rule of `return-nil` relies on, and how each item is checked. It covers `internal/flow/pair.go`, `internal/flow/store.go`, `proof/Molint/Pairing/` (families S, P, G) and `proof/Molint/Memory/` (family M). A later slice adds its own families after these. The former FSL claim that every run returning the pair is reported (G2) is now P10.
 
 ## Status key
 
 | Status | Meaning |
 | --- | --- |
-| Lean | A theorem in `proof/Molint/Pairing` states it |
+| Lean | A theorem in `proof/Molint/Pairing` or `proof/Molint/Memory` states it |
 | Lean + diff | A theorem states it, and `TestPairingAgreesWithLean` holds the Go code to the Lean port on generated functions |
 | Diff | Only the differential test checks it: the extractor reads each generated function's real SSA and skips or fails what is outside the model |
 | Out of scope | Not checked here, for the reason given |
@@ -53,7 +53,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | --- | --- | --- | --- |
 | G1 | Two φs of different blocks are reported although no run returns the pair | Lean + diff | `incoherent_unsound` proves it. The test holds the analyzer to it with `Mismatched`, and a floor. The Go code is not fixed |
 | G3 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`) | Out of scope | The former spec `nil_value_correlated.fsl` was the gap. The run model applies a check only to the value it is about |
-| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Out of scope | The former specs `pairing_load`, `pairing_load_whole`, `pairing_stores` and `pairing_bare_return` covered it. Not proved yet (roadmap #53); a later slice |
+| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Diff | Family M models one pointer variable and one second-result variable. The rejected rules `pairing_load_whole` and `pairing_bare_return` are theorems (M3). That the rule is exact where it should be is tested, not proved (M5, M6). Two variables of one type, and the stores of `local_store*` and `return_store_deferred`, are not modelled yet (roadmap #53) |
 | G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
 | G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |
 
@@ -124,3 +124,23 @@ This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/N
 | Z6 | An overwrite before the use kills a zero stored earlier (the former `result_zero_nokill`) | Out of scope | For a lifted variable go/ssa makes the overwrite the value at the use, so the φ model has nothing to kill (G5). The last-store claim for a variable SSA does not lift is the memory model's |
 | Z7 | A store into a variable whose address escaped before it, and the loads that read it | Lean + diff | In its own section when the PR that proves it lands (the former `result_zero_escape`) |
 
+
+## Family M: loads and stores of a variable SSA does not lift
+
+The model is `proof/Molint/Memory/`. It extends the program with one pointer variable and one second-result variable, each kept in memory or lifted, and the events on them: the `Alloc` as a store of the zero value, stores with the check at the store, and loads, which are operands. A load reads the last store before it in the run's trace (`Prog.evalP`, `Prog.evalS`), apart from the rule. `TestMemoryPairingAgreesWithLean` generates functions with a named result and a `defer`, or a captured local, reads each return from real SSA, and compares three things: the analyzer with the Lean port, `Prog.wfParts` with a second computation in Go, and, on a program that passes `Prog.wf`, the port with a bounded search over runs.
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| M1 | The model reads each generated function the way go/ssa builds it: one `Alloc` per variable in the entry block, loads as operands, and the stores and loads of a return's epilogue (the copy of the results into a function with a `defer`) are not events | Diff | `leanMemFn` and `epilogue`. A program that breaks it fails the `shape`, `placed` or `alloc` clause, which the test requires of every program it compares |
+| M2 | The Lean port is the Go rule for the stores: `pairStep`, `pairStoresOnEdge`, `pairFollowedLoad`, `pairStores`, `pairLoadBefore`, `pairStoresFrom` | Diff | The analyzer's verdict equals the port's on every program compared, 19,173 of 21,832 in the last run. `scripts/controls.sh` seeds nine bugs in the Go code and seven in the port |
+| M3 | A load judged whole beside a φ is unsound, a load read along the edge only in the φ's own block is unsound, each load of a bare return judged on its own is unsound, and a rule that counts every store ever made is unsound. They replace the specs `pairing_load_whole`, `pairing_bare_return` and `result_zero_nokill` | Lean | `load_whole_unsound`, `later_block_unsound`, `bare_each_unsound`, `nokill_unsound` |
+| M4 | Each guard of the walks is needed. The earlier load does not see a store after it (`passed`): a rule that reads both variables at the later load misses a run. The load that comes first on every path is not walked as the later one (`pairLoadBefore`): walking it reports a pair no run returns, in a loop. A load is read along the edge only where the φ's block dominates it (`pairStep`): reading it along the edge misses a run, in a loop | Lean | `earlier_load_incomplete`, `loop_loads_unsound`, `loop_load_incomplete`. The guard that walks both orders when neither load comes first is needed only on a program with a load as an operand, which `Prog.wf` leaves out (`loadOperand`), so the differential test holds it (floor "neither dominates") |
+| M5 | **Soundness.** On a program that passes `Memory.Prog.wf`, a report means some run returns the pair | Diff | Not proved. The test finds, for each reported program that passes `wf`, a run of at most 14 visits, or 30 when the first search misses. 2,720 reported programs, no difference. Needs: the last store before a load on some run is a store the rule's walk finds (dominance, and the last visit of a block), and a loop surgery to cut a run at a repeat |
+| M6 | **Completeness.** On a program that passes `Memory.Prog.wf`, a run that returns the pair is reported | Diff | Not proved. The search finds no run that the rule misses, on 9,221 silent programs that pass `wf`. Needs the same lemmas, the other way |
+| M7 | Each clause of `Memory.Prog.wf` that costs something is needed: a dead `u == nil` on a load, a load as a φ or store operand, a φ operand that comes after a store on a branch | Lean | `load_check_unsound`, `load_operand_unsound`, `restore_unsound`, `phi_after_store_unsound`. A loop with a store and a φ is a case of the last, found by the test and not a theorem, since a loop needs a proof by invariant |
+| M8 | A pointer or second result that is a load of a variable that is not followed is never reported, and a second result stored only good values and values from outside is never reported | Lean | `silent_unfollowed_pointer`, `silent_unfollowed_second`, `silent_quiet_second` |
+| M9 | `shape`, `placed` and `alloc` hold of what go/ssa builds. `coherent`, `deadCheck`, `loadOperand` and `phiAfterStore` say what the rule is exact on, and the Lean answer for them is the Go answer | Diff | `leanMemClauses` fails the test when `Prog.wfParts` and the second computation in Go differ on any program, and when `shape`, `placed` or `alloc` is false |
+| M10 | The extractor reads only a function of one pointer variable and one second-result variable in memory, with at most one φ of each in a block | Diff | The test skips the rest by name and counts it: 12% of the generated programs, with a limit of 40% |
+| M11 | `Tracer.Is` and `Tracer.load` recurse without end on a variable that a loop stores a load of: `u = &T{}; for cond() { x := u; u = x }; return` in a function with a `defer` and a named result. The analyzer overflows its stack | Open | Found by the generator and not fixed here (`internal/flow/tracer.go:84` calls `load`, `tracer.go:132` calls `Is`, with no visiting set). The generator writes a store of a temporary only outside a loop, so that the test does not crash. A fix needs a visiting set for loads, as `Tracer.phi` has for φs |
+
+Shapes that the test holds a floor for: stores in loops, an `if` before and after a load, a load in a later block than a φ, the second result loaded early and stored after (and the pointer), both loads dominating or neither, and an escaped variable. Each floor is a third of what the last run generated, with the count beside it in `internal/pair_mem_lean_shapes_test.go`.

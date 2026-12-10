@@ -87,6 +87,7 @@ control() {
 rebuild_lean() { (cd proof && lake build molintmodel >/dev/null 2>&1); }
 
 leandiff=(go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal)
+memdiff=(go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal)
 
 # The Go rule. Each bug is a plausible slip in internal/flow/pair.go, and the
 # differential test must see it on some generated function.
@@ -153,6 +154,75 @@ control --lean "the Lean rule reports a stored value from outside" proof/Molint/
     's/prog\.stored == \.nilC/prog.stored != .lit/' \
     "${retstorediff[@]}"
 
+# The rule over loads and stores (proof/Molint/Memory). Each bug is a slip in
+# the walks of internal/flow/pair.go and store.go, and the differential test
+# must see it on some generated function, either as a verdict that differs
+# from the Lean port or as a program that passes Prog.wf and is not exact.
+control "a store into the earlier variable counts before the walk has passed its load" internal/flow/pair.go \
+    's/if s\.passed && !s\.eok \{/if !s.eok {/' \
+    "${memdiff[@]}"
+control "the walk never passes the earlier load" internal/flow/pair.go \
+    's/s\.passed = true/s.passed = false/' \
+    "${memdiff[@]}"
+control "a path that enters the φ's block brings nothing" internal/flow/pair.go \
+    's/\tif entry \{/\tif entry \&\& false {/' \
+    "${memdiff[@]}"
+control "a store does not end the walk back from a load along an edge" internal/flow/pair.go \
+    's/(out = append\(out, d\))\n\t\t\treturn\n(\t\t\}\n\t\tif b == blk)/$1\n$2/' \
+    "${memdiff[@]}"
+control "the load that comes first is walked as the later one too" internal/flow/pair.go \
+    's/if !pairLoadBefore\(pl, gl\) && pairStoresFrom\(pa, pl, ga, gl, judge\) \{/if pairStoresFrom(pa, pl, ga, gl, judge) {/' \
+    "${memdiff[@]}"
+control "only one order of two loads is walked" internal/flow/pair.go \
+    's/return !pairLoadBefore\(gl, pl\) && pairStoresFrom\(/return false \&\& pairStoresFrom(/' \
+    "${memdiff[@]}"
+control "a φ takes the stores of a load that its block does not dominate" internal/flow/pair.go \
+    's/al != nil && blk\.Dominates\(load\.Block\(\)\)/al != nil/' \
+    "${memdiff[@]}"
+control "a variable that is not followed is followed" internal/flow/pair.go \
+    's/if !ok \|\| !t\.followed\(a\) \{/if !ok {/' \
+    "${memdiff[@]}"
+control "the allocation is no store of the zero value" internal/flow/store.go \
+    's/if in == a \{/if in == a \&\& false {/' \
+    "${memdiff[@]}"
+
+control --lean "the Lean memory port counts a store into the earlier variable before its load" proof/Molint/Memory/Rule.lean \
+    's/if s1\.passed && s1\.ed\.isNone && prog\.stores ea ⟨b, i⟩/if s1.ed.isNone \&\& prog.stores ea ⟨b, i⟩/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port drops the path that enters the φ's block" proof/Molint/Memory/Rule.lean \
+    's/  if r\.2\.2 then\n    match \(prog\.preds blk\)\[k\]\?/  if false then\n    match (prog.preds blk)[k]?/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port walks one order of two loads" proof/Molint/Memory/Rule.lean \
+    's/else if !prog\.loadBefore gl pl then/else if false then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port walks the load that comes first as the later one too" proof/Molint/Memory/Rule.lean \
+    's/let r1 := if !prog\.loadBefore pl gl then prog\.storesFrom \.u \.s pl gl judge ks else \(false, ks\)/let r1 := prog.storesFrom .u .s pl gl judge ks/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port steps a pointer load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
+    's/if prog\.fu && prog\.dominates blk b then/if prog.fu then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port steps a second-result load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
+    's/if prog\.fs && prog\.dominates blk b then/if prog.fs then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port follows a pointer variable that is not followed" proof/Molint/Memory/Rule.lean \
+    's/\| \.load b i => if prog\.fu then some ⟨b, i⟩ else none/| .load b i => some ⟨b, i⟩/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port runs out of depth" proof/Molint/Memory/Rule.lean \
+    's/  4 \* \(prog\.n \+ 3 \+ prog\.size\) \* \(prog\.n \+ 3 \+ prog\.size\) \+ 8/  2/' \
+    "${memdiff[@]}"
+control --lean "the Lean model answers that every memory program is well-formed" proof/Molint/Memory/Json.lean \
+    's/\("wf", toJson prog\.wf\)/("wf", toJson true)/' \
+    "${memdiff[@]}"
+
+# The generator must keep making each shape the test names. A floor that
+# nothing can fail proves nothing, so each seeded generator is held to it.
+control "the generator writes no restore, so no two loads have neither dominating" internal/pair_mem_lean_gen_test.go \
+    's/w\.restore = r\.IntN\(6\)/w.restore = 0/' \
+    "${memdiff[@]}"
+control "the generator writes no store of a temporary" internal/pair_mem_lean_gen_test.go \
+    's/w\.store = r\.IntN\(10\)/w.store = 0/' \
+    "${memdiff[@]}"
+
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
 control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
@@ -180,6 +250,28 @@ control "a proof file is not imported" proof/Molint.lean \
     's/import Molint\.Pairing\.Counter\n//' \
     ./proof/verify.sh
 
+# The proofs of proof/Molint/Memory. Each bug builds, and breaks a theorem.
+control "the rule reads the first store of a block, not the last, so a store no longer kills the zero" proof/Molint/Memory/Rule.lean \
+    's/\(\(List\.range end_\)\.reverse\)\.find\?/(List.range end_).find?/' \
+    ./proof/verify.sh
+control "the rule follows a pointer variable that is not followed, so a silence theorem breaks" proof/Molint/Memory/Rule.lean \
+    's/\| \.load b i => if prog\.fu then some ⟨b, i⟩ else none/| .load b i => some ⟨b, i⟩/' \
+    ./proof/verify.sh
+control "well-formedness drops the dead-check clause, so its counterexample is well-formed" proof/Molint/Memory/Wf.lean \
+    's/\("deadCheck", prog\.deadOk\)/("deadCheck", true)/' \
+    ./proof/verify.sh
+control "well-formedness drops the clause on a φ after a store" proof/Molint/Memory/Wf.lean \
+    's/\("phiAfterStore", prog\.phiAfterStoreOk\)/("phiAfterStore", true)/' \
+    ./proof/verify.sh
+control "a search that finds no run proves nothing, and the search proof sees it" proof/Molint/Memory/Brute.lean \
+    's/if \(\(prog\.edges c\)\[k\]\?\.map Edge\.pred\) == some \(here path\) then some ⟨c, k⟩ else none/if false then some ⟨c, k⟩ else none/' \
+    ./proof/verify.sh
+control "a memory proof skips the kernel's check" proof/Molint/Memory/Counter.lean \
+    's/\nnamespace Molint\.Memory\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.Memory\n/' \
+    ./proof/verify.sh
+control "a memory proof file is not imported" proof/Molint.lean \
+    's/import Molint\.Memory\.Silent\n//' \
+    ./proof/verify.sh
 # The nil value rule. internal/flow/tracer.go is the rule, and the test holds
 # it to proof/Molint/NilValue on generated functions.
 nvdiff=(go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal)

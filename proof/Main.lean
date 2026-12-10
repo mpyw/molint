@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Molint.Pairing.Rule
 import Molint.ReturnStore.Run
 import Molint.NilValue.Json
+import Molint.Memory.Json
 
 /-!
 The model as a program, for the differential tests in the Go packages.
@@ -92,6 +93,7 @@ def answer (line : String) : Json :=
     | "pairing" => pairing j
     | "returnstore" => returnStore j
     | "nilvalue" => Molint.NilValue.answer j
+    | "memory" => Molint.Memory.Json.memory j
     | other => throw s!"unknown function {other}"
   match r with
   | .ok v => v
