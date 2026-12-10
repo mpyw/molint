@@ -185,6 +185,9 @@ control --lean "the Lean memory port drops the path that enters the φ's block" 
 control --lean "the Lean memory port walks one order of two loads" proof/Molint/Memory/Rule.lean \
     's/else if !prog\.loadBefore gl pl then/else if false then/' \
     "${memdiff[@]}"
+control --lean "the Lean memory port walks the load that comes first as the later one too" proof/Molint/Memory/Rule.lean \
+    's/let r1 := if !prog\.loadBefore pl gl then prog\.storesFrom \.u \.s pl gl judge ks else \(false, ks\)/let r1 := prog.storesFrom .u .s pl gl judge ks/' \
+    "${memdiff[@]}"
 control --lean "the Lean memory port steps a load that the φ's block does not dominate" proof/Molint/Memory/Rule.lean \
     's/if prog\.fu && prog\.dominates blk b then/if prog.fu then/' \
     "${memdiff[@]}"
