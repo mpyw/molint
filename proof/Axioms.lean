@@ -1,5 +1,22 @@
 import Molint
 
+#print axioms Molint.Memory.bare_each_unsound
+#print axioms Molint.Memory.earlier_load_incomplete
+#print axioms Molint.Memory.load_check_unsound
+#print axioms Molint.Memory.load_operand_unsound
+#print axioms Molint.Memory.load_whole_unsound
+#print axioms Molint.Memory.nokill_unsound
+#print axioms Molint.Memory.phi_after_store_unsound
+#print axioms Molint.Memory.Prog.edges_some
+#print axioms Molint.Memory.Prog.here_lt
+#print axioms Molint.Memory.Prog.mem_next
+#print axioms Molint.Memory.Prog.no_run_of_search
+#print axioms Molint.Memory.Prog.ranked_valid
+#print axioms Molint.Memory.Prog.returnsB_iff
+#print axioms Molint.Memory.Prog.search_none
+#print axioms Molint.Memory.Prog.search_sound
+#print axioms Molint.Memory.restore_unsound
+#print axioms Molint.Memory.Valid.suffix
 #print axioms Molint.Pairing.Alt.step_const
 #print axioms Molint.Pairing.Alt.step_phi
 #print axioms Molint.Pairing.bind_absent
