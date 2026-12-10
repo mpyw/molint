@@ -70,29 +70,52 @@ jobs:
           use_oidc: true
         continue-on-error: true
 
-  spec:
-    name: Spec
+  # The proofs, the differential test that holds the Go rule to their Lean
+  # port, and the controls, as parallel jobs, since each needs only the Lean
+  # model, which builds in a few minutes. Each control edits a file in
+  # place, so a shard needs a checkout of its own, which a job is.
+  proof:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # lean-toolchain pins the Lean version, which elan installs on
+          # first use. verify.sh builds the proofs, checks their axioms, and
+          # builds molintmodel. The Go rule must then do what the Lean port
+          # does, on generated functions.
+          - name: Proof
+            run: ./proof/verify.sh && go test -tags leanmodel -count=1 ./...
+          # Each seeded bug must make a check fail.
+          - name: Controls 1/2
+            run: MOLINT_CONTROLS_SHARD=1/2 ./scripts/controls.sh
+          - name: Controls 2/2
+            run: MOLINT_CONTROLS_SHARD=2/2 ./scripts/controls.sh
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # The formal specs are documentation that cannot drift only if something
-      # re-runs them. fslc is the FSL verifier: https://github.com/ymm-oss/fsl
-      # Its version is pinned in mise.toml, so CI and a local checkout verify
-      # with the same fslc. spec/README.md measures its numbers on that
-      # version, and a new release may change a verdict, so raise it on
-      # purpose. This job installs only fslc, not the other tools.
-      - name: Install fslc
-        uses: jdx/mise-action@v4
+      - name: Set up Go
+        uses: actions/setup-go@v7
         with:
-          install_args: packslip:github.com/ymm-oss/fsl/fslc
+          go-version-file: go.mod
 
-      # verify.sh holds the specs that must be proved by induction and the
-      # ones checked by BMC, and fails when a spec is in neither.
-      - name: Verify the specs
-        run: ./spec/verify.sh
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build the Lean model
+        working-directory: proof
+        run: lake build molintmodel
+
+      - name: ${{ matrix.name }}
+        env:
+          MOLINT_LEAN_MODEL: ${{ github.workspace }}/proof/.lake/build/bin/molintmodel
+        run: ${{ matrix.run }}
 
   lint:
     name: Lint
