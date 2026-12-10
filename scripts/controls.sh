@@ -144,6 +144,16 @@ control --lean "the Lean model answers that every program is well-formed" proof/
     's/let wf := prog\.wf/let wf := true/' \
     "${leandiff[@]}"
 
+# The return store: a return is judged on the value it stores.
+retstorediff=(go test -tags leanmodel -count=1 -run TestReturnStoreAgreesWithLean ./internal)
+
+control "a return is judged on the value it loads, not the one it stores" internal/flow/return.go \
+    's/return in\.Val/return v/' \
+    "${retstorediff[@]}"
+control --lean "the Lean rule reports a stored value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    "${retstorediff[@]}"
+
 # The rule over loads and stores (proof/Molint/Memory). Each bug is a slip in
 # the walks of internal/flow/pair.go and store.go, and the differential test
 # must see it on some generated function, either as a verdict that differs
@@ -215,6 +225,9 @@ control "the generator writes no store of a temporary" internal/pair_mem_lean_ge
 
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
+control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
+    's/prog\.stored == \.nilC/prog.stored != .lit/' \
+    ./proof/verify.sh
 control "the rule's bad pointer drops the allocation test" proof/Molint/Pairing/Rule.lean \
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC || a.flag/' \
     ./proof/verify.sh
@@ -258,6 +271,67 @@ control "a memory proof skips the kernel's check" proof/Molint/Memory/Counter.le
     ./proof/verify.sh
 control "a memory proof file is not imported" proof/Molint.lean \
     's/import Molint\.Memory\.Silent\n//' \
+    ./proof/verify.sh
+# The nil value rule. internal/flow/tracer.go is the rule, and the test holds
+# it to proof/Molint/NilValue on generated functions.
+nvdiff=(go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal)
+
+control "a φ is not followed" internal/flow/tracer.go \
+    's/for i, e := range phi\.Edges \{/for i, e := range phi.Edges[:0] {/' \
+    "${nvdiff[@]}"
+control "a cycle back to a φ is taken as bad" internal/flow/tracer.go \
+    's/t\.assumed\+\+\n\t\treturn false/t.assumed++\n\t\treturn true/' \
+    "${nvdiff[@]}"
+control "a check that the value is not nil is ignored" internal/flow/tracer.go \
+    's/case nilcheck\.NonNil:\n\t\t\t\treturn false\n/case nilcheck.NonNil:\n/' \
+    "${nvdiff[@]}"
+control "a check that the value is nil is ignored" internal/flow/tracer.go \
+    's/nilSeen = true/nilSeen = false/' \
+    "${nvdiff[@]}"
+control "an answer found not bad is kept after a cycle was assumed" internal/flow/tracer.go \
+    's/if bad \|\| t\.assumed == before \{/if bad || t.assumed >= before {/' \
+    "${nvdiff[@]}"
+control "an edge is judged at the end of the block it comes from, not on the edge" internal/flow/tracer.go \
+    's/t\.Is\(e, siteEdge\(b\.Preds\[i\], b\)\)/t.Is(e, SiteAt(b.Preds[i]))/' \
+    "${nvdiff[@]}"
+
+# result-zero runs the same tracer with the zero mo.Result in place of nil.
+# The test holds checkResultZero to the same model.
+rzdiff=(go test -tags leanmodel -count=1 -run TestResultZeroAgreesWithLean ./internal)
+
+control "result-zero does not read the zero mo.Result" internal/resultzero.go \
+    's/m == typeutil\.Result && c\.Value == nil/m == typeutil.Result && c.Value != nil/' \
+    "${rzdiff[@]}"
+control "result-zero does not read the checks at a use" internal/resultzero.go \
+    's/zeros\.Is\(v, at\)/zeros.Is(v)/' \
+    "${rzdiff[@]}"
+
+control --lean "the Lean port takes a cycle back to a φ as bad" proof/Molint/NilValue/Rule.lean \
+    's/if id ∈ vis then false/if id ∈ vis then true/' \
+    "${nvdiff[@]}"
+control --lean "the Lean port ignores a check that the value is not bad" proof/Molint/NilValue/Rule.lean \
+    's/\| \.notBad => false/| .notBad => true/' \
+    "${nvdiff[@]}"
+control --lean "the Lean port does not count a check that a built value is bad" proof/Molint/NilValue/Rule.lean \
+    's/\| \.isBad => true/| .isBad => v != .built/' \
+    "${nvdiff[@]}"
+control --lean "the Lean port runs out of depth" proof/Molint/NilValue/Rule.lean \
+    's/def Prog\.fuel \(prog : Prog\) : Nat := prog\.phis\.length \+ 2/def Prog.fuel (prog : Prog) : Nat := 2/' \
+    "${nvdiff[@]}"
+control --lean "the Lean model counts a check on a φ as one that can pass" proof/Molint/NilValue/Model.lean \
+    's/\| \.phi j => bad\.contains j/| .phi _ => true/' \
+    "${nvdiff[@]}"
+control --lean "the Lean model answers that every program is well-formed" proof/Molint/NilValue/Json.lean \
+    's/toJson prog\.wf/toJson true/' \
+    "${nvdiff[@]}"
+
+# The proofs. Each bug builds the model but breaks a theorem, which
+# verify.sh must see.
+control "the rule counts a built value as bad" proof/Molint/NilValue/Rule.lean \
+    's/\| \.built => false\n      \| \.out => false/| .built => true\n      | .out => false/' \
+    ./proof/verify.sh
+control "well-formedness drops the dead-check clause of the use" proof/Molint/NilValue/Model.lean \
+    's/\n  && prog\.retV\.deadFree bad prog\.retCheck//' \
     ./proof/verify.sh
 
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
