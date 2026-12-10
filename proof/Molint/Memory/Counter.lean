@@ -21,6 +21,7 @@ run.
 | Rejected rule, guard, or clause                              | Theorem                |
 | ------------------------------------------------------------ | ---------------------- |
 | a load judged whole beside a φ-node (`pairing_load_whole`)   | `load_whole_unsound`   |
+| a load read along the edge only in the φ-node's own block (the rule `pairStep` replaced) | `later_block_unsound` |
 | each load of a bare return judged on its own (`pairing_bare_return`) | `bare_each_unsound` |
 | the load that does not see a store after it (the `passed` guard) | `earlier_load_incomplete` |
 | every store ever made counted, not the last (`result_zero_nokill`) | `nokill_unsound` |
@@ -47,6 +48,15 @@ def Prog.wholeReports (prog : Prog) : Bool :=
   | .phi z, .load b i =>
     (prog.edges z).any (fun e => e.uop == .nilC) && prog.isS prog.wholeFuel [] (.load b i)
   | _, _ => false
+
+/-- The rule that reads a load along the edge of a φ-node only when the
+load stands in the φ-node's block, and judges it whole in any later block.
+This is the rule `pairStep` replaced, which `design/implementation.md`
+describes. -/
+def Prog.sameBlockReports (prog : Prog) : Bool :=
+  match prog.retP, prog.retS with
+  | .phi z, .load b _ => if b = z then prog.reports else prog.wholeReports
+  | _, _ => prog.reports
 
 /-- The rule that judges each load of a bare return on its own: some store
 that reaches the pointer's load is nil, and some store that reaches the
@@ -93,6 +103,24 @@ def wholeLoadProg : Prog where
   retP := (.phi 2)
   retCheck := .absent
   retS := (.load 2 0)
+  fu := false
+  fs := true
+
+/-- `WholeLoad` with an `if` between the join and the return, so that the load is in a block that the
+φ-node's block dominates: `if cond() { keep(x) }; return x, s`. -/
+def laterBlockProg : Prog where
+  blocks :=
+  [
+    ⟨false, false, [], [(.allocS false)]⟩,
+    ⟨false, false, [⟨0, .nilC, .absent, .bad⟩], []⟩,
+    ⟨true, false, [⟨1, .nilC, .absent, .bad⟩, ⟨3, .lit, .absent, .bad⟩], []⟩,
+    ⟨false, false, [⟨0, .nilC, .absent, .bad⟩], [(.storeS .bad)]⟩,
+    ⟨false, false, [⟨2, .nilC, .absent, .bad⟩], []⟩,
+    ⟨false, false, [⟨2, .nilC, .absent, .bad⟩, ⟨4, .nilC, .absent, .bad⟩], [.loadS]⟩]
+  ret := 5
+  retP := (.phi 2)
+  retCheck := .absent
+  retS := (.load 5 0)
   fu := false
   fs := true
 
@@ -213,6 +241,17 @@ theorem load_whole_unsound :
       wholeLoadProg.reports = false ∧ ¬ ∃ path, wholeLoadProg.Returns path := by
   refine ⟨by decide, by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1].getD b 0) (d := 2)
+    (by decide) (by decide) rfl (by decide) (by decide)
+
+/-- **A load is read along the edge when the φ-node's block only dominates
+it.** The rule that reads the load along the edge only in the φ-node's own
+block judges `LaterBlock` whole, and reports it. No run returns the pair. The
+rule of this project reads the stores along the edge, and is silent. -/
+theorem later_block_unsound :
+    laterBlockProg.wf = true ∧ laterBlockProg.sameBlockReports = true ∧
+      laterBlockProg.reports = false ∧ ¬ ∃ path, laterBlockProg.Returns path := by
+  refine ⟨by decide, by decide, by decide, ?_⟩
+  exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1, 3, 4].getD b 0) (d := 4)
     (by decide) (by decide) rfl (by decide) (by decide)
 
 /-- **Each load of a bare return judged on its own is unsound.** The rule

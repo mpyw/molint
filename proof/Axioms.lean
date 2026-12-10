@@ -7,9 +7,15 @@ import Molint
 #print axioms Molint.Memory.isP_unfollowed
 #print axioms Molint.Memory.isS_quiet
 #print axioms Molint.Memory.isS_unfollowed
+#print axioms Molint.Memory.later_block_unsound
 #print axioms Molint.Memory.load_check_unsound
 #print axioms Molint.Memory.load_operand_unsound
 #print axioms Molint.Memory.load_whole_unsound
+#print axioms Molint.Memory.loop_load_incomplete
+#print axioms Molint.Memory.loop_loads_unsound
+#print axioms Molint.Memory.loopLoads_here_zero
+#print axioms Molint.Memory.loopLoads_no_run
+#print axioms Molint.Memory.loopLoads_valid_cons
 #print axioms Molint.Memory.nokill_unsound
 #print axioms Molint.Memory.pairGo_quiet_second
 #print axioms Molint.Memory.pairGo_unfollowed_pointer

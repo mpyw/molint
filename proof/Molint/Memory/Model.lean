@@ -36,6 +36,18 @@ loads and stores uses its address, apart from function literals that only
 load it (`Tracer.followed`, internal/flow/tracer.go:163). A load of one that
 is not followed is a value from outside.
 
+## What a later slice reuses
+
+The `Alloc` as a store of the zero, a store that carries its operand and the
+check at its block, a load that is an operand, the trace of a run, and the
+reading of a load as the last store before it in the trace
+(`Run.lean`) are all that the former specs `local_store*` and
+`return_store_deferred` (git history, 2ab8960) need beside the rule: a rule
+about the stores that reach a load is a function of `Prog.storesReaching`,
+and what a run does is `Prog.memU` and `Prog.memS`. Such a slice adds its
+own rule file and its own counterexamples, and takes `Prog.wf` as it is or
+adds clauses to `Prog.wfParts`.
+
 ## What is a hypothesis
 
 go/ssa builds the graph, the φ-nodes, and the `Alloc`, `Store` and load

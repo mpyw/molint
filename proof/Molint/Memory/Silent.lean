@@ -3,7 +3,7 @@ import Molint.Memory.Wf
 /-!
 # When the rule is silent
 
-Three programs the rule never reports, for any graph and any loops:
+The rule never reports these programs, whatever the graph and its loops:
 
 * a pointer that is a load of a variable that is not followed, with no
   check on it (`silent_unfollowed_pointer`), and the second result that is
