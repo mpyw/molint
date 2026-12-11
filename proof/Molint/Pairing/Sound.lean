@@ -194,6 +194,18 @@ theorem PRef.coh_right (r : PRef) {s : SRef} (h : ∀ z, s ≠ .phi z) : r.coh s
 theorem PRef.deadFree_absent (r : PRef) : r.deadFree .absent = true := by
   cases r <;> rfl
 
+/-- Settling a check keeps what the rule needs of a pair. -/
+theorem Pos.settle {prog : Prog} {c : Nat} {p0 p : Alt} {g : SRef}
+    (hpos : Pos prog c p0 g) (hs : p0.settle = (p, false)) : Pos prog c p g := by
+  have hcheck : p.check = .absent := settle_absent hs
+  refine ⟨hpos.lt, ?_, hpos.placedS, ?_, by rw [hcheck]; exact PRef.deadFree_absent _⟩
+  · rcases settle_ref hs with h' | ⟨h', _⟩
+    · rw [h']; exact hpos.placedP
+    · rw [h']; rfl
+  · rcases settle_ref hs with h' | ⟨h', hnp⟩
+    · rw [h']; exact hpos.coh
+    · exact PRef.coh_left _ (by rw [h']; simp)
+
 /-- Which of the pair is a φ-node of the block the rule takes. -/
 theorem blockOf_cases {p : Alt} {g : SRef} {blk : Nat} (h : blockOf p g = some blk)
     (hc : p.ref.coh g = true) :
@@ -298,14 +310,7 @@ theorem pairGo_sound {prog : Prog} (hwf : prog.wf = true) :
     subst hnn'
     simp only [Bool.false_eq_true, ↓reduceIte] at h
     have hcheck : p.check = .absent := settle_absent hs
-    have hposs : Pos prog c p g := by
-      refine ⟨hpos.lt, ?_, hpos.placedS, ?_, by rw [hcheck]; exact PRef.deadFree_absent _⟩
-      · rcases settle_ref hs with h' | ⟨h', _⟩
-        · rw [h']; exact hpos.placedP
-        · rw [h']; rfl
-      · rcases settle_ref hs with h' | ⟨h', hnp⟩
-        · rw [h']; exact hpos.coh
-        · exact PRef.coh_left _ (by rw [h']; simp)
+    have hposs : Pos prog c p g := hpos.settle hs
     have back : Sat prog c p g → Sat prog c p0 g := fun ⟨path, hv, hh, hr, hg⟩ =>
       ⟨path, hv, hh, settle_reported hs hpos.dead hr, hg⟩
     apply back

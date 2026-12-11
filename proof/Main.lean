@@ -1,5 +1,8 @@
 import Lean.Data.Json
 import Molint.Pairing.Rule
+import Molint.ReturnStore.Run
+import Molint.NilValue.Json
+import Molint.Memory.Json
 import Molint.ResultZeroEscape.Rule
 
 /-!
@@ -61,6 +64,29 @@ def pairing (j : Json) : Except String Json := do
   let wf := prog.wf
   return Json.mkObj [("wf", toJson wf), ("reports", toJson prog.reports)]
 
+def operandOf : String → Except String Molint.ReturnStore.Operand
+  | "nil" => .ok .nilC
+  | "lit" => .ok .lit
+  | "out" => .ok .out
+  | other => .error s!"unknown stored operand {other}"
+
+def effectOf : String → Except String Molint.ReturnStore.Effect
+  | "keeps" => .ok .keeps
+  | "setsNil" => .ok .setsNil
+  | "setsLit" => .ok .setsLit
+  | "setsOut" => .ok .setsOut
+  | other => .error s!"unknown deferred effect {other}"
+
+/-- `returnstore`: whether the rule reports `return V` in a function whose
+deferred literals run in the given order, and whether some run returns the
+nil constant. -/
+def returnStore (j : Json) : Except String Json := do
+  let stored ← operandOf (← j.getObjValAs? String "stored")
+  let deferred ← (← j.getObjValAs? (List String) "deferred").mapM effectOf
+  let prog : Molint.ReturnStore.Prog := { stored, deferred }
+  return Json.mkObj [("reports", toJson prog.reports),
+    ("returnsNil", toJson (decide (prog.Returns .nilC)))]
+
 namespace RZEscape
 
 abbrev Op := Molint.ResultZeroEscape.Op
@@ -103,6 +129,9 @@ def answer (line : String) : Json :=
     let j ← Json.parse line
     match (← j.getObjValAs? String "fn") with
     | "pairing" => pairing j
+    | "returnstore" => returnStore j
+    | "nilvalue" => Molint.NilValue.answer j
+    | "memory" => Molint.Memory.Json.memory j
     | "resultzeroescape" => RZEscape.run j
     | other => throw s!"unknown function {other}"
   match r with
