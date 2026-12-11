@@ -10,12 +10,11 @@ a conjunction of named clauses (`Prog.wfParts`), so that the test can say
 which clause a program fails, and the counterexample theorems of
 `Counter.lean` show that the clauses with a cost are needed.
 
-That the rule is exact on this class is **tested, not proved**: the test
-compares the verdict of the port with a bounded search over runs
-(`Prog.search`, proved sound in `Search.lean`) on every program that passes
-`Prog.wf`. The proof would need the dominance and last-execution lemmas of
-the run semantics, and is the work this slice leaves open (INVARIANTS.md,
-rows M5 and M6).
+That the rule is **sound** on this class is proved (`Prog.reports_sound`,
+`SoundMain.lean`): a report means that some run returns the pair. That it is
+complete is **tested, not proved**: the test compares the verdict of the port
+with a bounded search over runs (`Prog.search`, proved sound in `Search.lean`)
+on every program that passes `Prog.wf` (INVARIANTS.md, row M6).
 
 The clauses are of two kinds.
 
@@ -26,15 +25,16 @@ from real SSA:
 * `shape`: block 0 is the entry, no block is unreachable, and every edge
   comes from a block;
 * `placed`: a value an edge, a store or the return takes is defined before
-  it: a φ-node in a block that reaches it, and a load at a load event of its
-  variable, in a block that dominates it, and earlier in its own block;
+  it: a φ-node of its variable in a block that dominates it, and a load at a
+  load event of its variable, in a block that dominates it, and earlier in its
+  own block;
 * `alloc`: a variable in memory has one `Alloc`, the first event of its
   variable, in the entry block, and a variable that is not in memory has no
   event.
 
-**The class the rule is exact on.** Outside it the rule reports a program
+**The class the rule is sound on.** Outside it the rule reports a program
 that no run returns, and each clause below has such a program in
-`Counter.lean`:
+`Counter.lean` or `CounterWf.lean`:
 
 * `coherent`: the φ-nodes of `u` and of `s` that one edge brings, and the
   ones the return reads, are φ-nodes of one block, as in `Molint.Pairing`;
@@ -49,7 +49,13 @@ that no run returns, and each clause below has such a program in
   of a block that no store comes before, except the stores of the entry
   block, which every run makes first (`phi_after_store_unsound`): the rule
   reads the φ-node's edges without asking which arm the stored value came
-  from. A loop that stores and has a φ-node is a case of it.
+  from. A loop that stores and has a φ-node is a case of it;
+* `constOps`: every store takes a constant: `nil`, `&T{}` or a value from
+  outside for the pointer, the nil error, a good error or a value from outside
+  for the second result. A store of a φ-node or of a load takes a value that
+  depends on the run, which the rule reads on the path it walks to the store
+  (`store_phis_incoherent_unsound`, `restore_unsound`,
+  `phi_after_store_unsound`).
 -/
 
 namespace Molint.Memory
@@ -73,13 +79,13 @@ def Prog.hasStore (prog : Prog) (b : Nat) : Bool := (prog.events b).any Event.is
 
 /-- A pointer operand read at event `j` of block `b0` is placed. -/
 def PRef.placedAt (prog : Prog) (b0 j : Nat) : PRef → Bool
-  | .phi z => prog.hasU z && prog.reaches z b0
+  | .phi z => prog.hasU z && prog.dominates z b0
   | .load b i =>
     prog.eventAt ⟨b, i⟩ == some .loadU && prog.dominates b b0 && (b != b0 || decide (i < j))
   | _ => true
 
 def SRef.placedAt (prog : Prog) (b0 j : Nat) : SRef → Bool
-  | .phi z => prog.hasS z && prog.reaches z b0
+  | .phi z => prog.hasS z && prog.dominates z b0
   | .load b i =>
     prog.eventAt ⟨b, i⟩ == some .loadS && prog.dominates b b0 && (b != b0 || decide (i < j))
   | _ => true
@@ -151,10 +157,10 @@ def Prog.allocOk (prog : Prog) (v : Var) : Bool :=
     | .s, .allocS _ => true
     | _, _ => false
   let mine : Event → Bool := fun e => e.stores v || e.loads v
-  let allocs := (prog.blocks.map fun blk => (blk.events.filter isAlloc).length).sum
-  let entry := (prog.events 0).filter mine
-  (allocs == 0 && prog.blocks.all fun blk => !(blk.events.any mine))
-    || (allocs == 1 && (entry.head?.map isAlloc) == some true)
+  (prog.blocks.all fun blk => !(blk.events.any mine))
+    || ((prog.events 0).filter mine).head?.map isAlloc == some true
+      && ((prog.events 0).filter isAlloc).length == 1
+      && (List.range prog.n).all fun b => b == 0 || !((prog.events b).any isAlloc)
 
 def Prog.cohOk (prog : Prog) : Bool :=
   prog.retP.coh prog.retS
@@ -182,11 +188,34 @@ def Prog.phiAfterStoreOk (prog : Prog) : Bool :=
   prog.chainedPhis.all fun r =>
     (List.range prog.n).all fun s => !prog.hasStore s || s == 0 || s == r || !prog.reaches s r
 
+/-- A pointer operand that is a constant: no φ-node and no load. -/
+def PRef.isConst : PRef → Bool
+  | .nilC => true
+  | .lit => true
+  | .out => true
+  | _ => false
+
+def SRef.isConst : SRef → Bool
+  | .bad => true
+  | .good => true
+  | .out => true
+  | _ => false
+
+def Event.constOk : Event → Bool
+  | .storeU op _ => op.isConst
+  | .storeS op => op.isConst
+  | _ => true
+
+/-- Every store takes a constant: `nil`, `&T{}`, or a value from outside for the
+pointer, and the nil error, a good error, or a value from outside for the second
+result. -/
+def Prog.constOpsOk (prog : Prog) : Bool := prog.blocks.all fun blk => blk.events.all Event.constOk
+
 /-- Each clause of `Prog.wf`, by name. -/
 def Prog.wfParts (prog : Prog) : List (String × Bool) :=
   [("shape", prog.shapeOk), ("placed", prog.placedOk), ("alloc", prog.allocOk .u && prog.allocOk .s),
    ("coherent", prog.cohOk), ("deadCheck", prog.deadOk), ("loadOperand", prog.loadOperandOk),
-   ("phiAfterStore", prog.phiAfterStoreOk)]
+   ("phiAfterStore", prog.phiAfterStoreOk), ("constOps", prog.constOpsOk)]
 
 def Prog.wf (prog : Prog) : Bool := prog.wfParts.all (·.2)
 

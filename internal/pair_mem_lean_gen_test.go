@@ -591,6 +591,28 @@ func PhiAfterStore(c bool) (u *T, s bool) {
 	return u, s
 }
 
+// PhiChain: a φ-node that another φ-node takes, after a branch that
+// stores. The pair (nil, bad) is found on two branches: the nil on the branch
+// that stores a good error, the nil error on the other.
+func PhiChain(c bool) (*T, error) {
+	var s error
+	defer func() { _ = s }()
+	var x *T
+	if c {
+		s = &E{}
+		x = nil
+	} else {
+		x = &T{}
+	}
+	var y *T
+	if cond() {
+		y = x
+	} else {
+		y = &T{}
+	}
+	return y, s
+}
+
 // LoopPhi: a loop that stores, and has a φ-node.
 func LoopPhi() (u *T, s bool) {
 	defer func() { _, _ = u, s }()

@@ -53,14 +53,20 @@ The loads and stores of a variable SSA does not lift (a result of a function wit
 | `Memory/Model.lean` | Events on a variable (`Alloc` as a store of the zero, stores with a check, loads as operands), the graph and its dominance. Holds no rule, so a later slice can reuse it |
 | `Memory/Run.lean` | A run's trace, and what a load reads: the last store before it in the trace, apart from the rule |
 | `Memory/Rule.lean` | The port of `pairStep`, `pairStoresOnEdge`, `pairFollowedLoad`, `pairStores`, `pairLoadBefore`, `pairStoresFrom`, and the whole judgement of a load (`Tracer.Is`, `Tracer.load`). Each definition cites its Go line |
-| `Memory/Wf.lean` | `Prog.wf`, as named clauses (`Prog.wfParts`). Three clauses state what go/ssa builds, and four state the class the rule is exact on |
+| `Memory/Wf.lean` | `Prog.wf`, as named clauses (`Prog.wfParts`). Three clauses state what go/ssa builds (`placed` asks a φ to dominate its use), and five state the class the rule is sound on |
 | `Memory/Brute.lean`, `Memory/Search.lean` | A bounded search over runs, and its proof: a run found is a run (`search_sound`), and a search of a ranked program that finds none proves there is none (`no_run_of_search`), so a counterexample is `decide` |
 | `Memory/Counter.lean` | A program for each rejected rule (`load_whole_unsound`, `later_block_unsound`, `bare_each_unsound`, `nokill_unsound`), the guard of `passed` (`earlier_load_incomplete`) and each clause of `Prog.wf` that costs something |
 | `Memory/CounterLoop.lean` | The guards that only a loop shows (`loop_loads_unsound`, `loop_load_incomplete`). A loop cannot be searched to its end, so a run is shown by `search_sound` and the absence of one by following the shape of a run |
 | `Memory/Silent.lean` | A pointer or second result that is a load of a variable that is not followed is never reported, and a variable that only good values and values from outside are stored into is never reported |
 | `Memory/Json.lean` | What `Main.lean` answers for a memory program |
+| `Memory/CounterWf.lean` | The three programs that the first version of `Prog.wf` let through and the rule reports with no run: the reason `placed` asks for dominance and `constOps` exists |
+| `Memory/Trace.lean`, `Memory/Graph.lean`, `Memory/Walk.lean` | The tools of the soundness proof: what a trace reads of a φ-node and of a load, walks and dominance on the graph, a run extended without a block, and the run that a walk back to a store gives |
+| `Memory/Facts.lean`, `Memory/Sat.lean` | `Prog.wf` as propositions (`WfFacts`), and what the proof keeps true of a pair: `Sat` (some run ends in `c` with the pointer reported and the second result bad) and `Inv` |
+| `Memory/LoadStep*.lean` | A φ-node paired with a load of a followed variable that its block dominates: the stores that reach the load along an edge (`sat_of_step_gload`, `sat_of_step_pload`). The case where the path enters the block with no store on it reroutes the run through the last visit of the φ-node's operand |
+| `Memory/TwoLoad*.lean` | Two loads walked back to the stores they read (`pairStores_sound`) |
+| `Memory/Sound*.lean` | `pairGo_sound`, by induction on the fuel of the rule, and `Prog.reports_sound`: a report on a program that passes `Prog.wf` means some run returns the pair |
 
-Not proved: that the rule is sound and complete on a program that passes `Memory.Prog.wf`. The differential test compares the verdict with a search over runs on every generated program, and finds no difference. The proof needs the dominance lemmas of the run semantics, and is the open work of the slice. Do not write that the memory rule is proved.
+Proved: a report on a program that passes `Memory.Prog.wf` is a run (`Memory.Prog.reports_sound`), by induction on the fuel of `pairGo`. Not proved: that the rule misses no run there. The differential test compares the verdict with a search over runs on every generated program, and finds no difference. The proof needs, for a run, a path of the rule's states that ends at a judgment (the last store before a load on some run is a store the walk finds), that the `seen` set of the recursion prunes no run, and that `Prog.fuel` is enough. Do not write that the memory rule is complete.
 
 Not in these slices: the rules that read the tracer through other uses (`field-nil-store`, `wrap-nil`, `unwrap-nil`). The roadmap issue #53 holds a table of the claims the removed FSL specs made and which of them a theorem covers. A claim with no theorem is checked by nothing but the fixtures.
 
@@ -78,7 +84,7 @@ A theorem is only as good as its hypotheses. `Prog.wf` has three clauses that co
 
 Each has a counterexample in `Counter.lean`: `incoherent_unsound` found a real false positive in `pair`, `incoherent_incomplete` shows the same clause is needed for completeness, `dead_check_unsound` is the accepted gap of the dead check. When a hypothesis states something about the Go code, prove it in a theorem of its own, or make sure the differential test covers it, and name the one that does in the doc comment.
 
-`Memory.Prog.wf` has four such clauses (`coherent`, `deadCheck`, `loadOperand`, `phiAfterStore`). The last three came from the brute-force search: the differential test found a program that the rule reports and no run returns, and the clause is the least thing that removes every one. Each has a program in `Memory/Counter.lean`. A clause the search showed to be unneeded (a loop that has a φ) was dropped, not kept for safety.
+`Memory.Prog.wf` has five such clauses (`coherent`, `deadCheck`, `loadOperand`, `phiAfterStore`, `constOps`), and `placed` asks a φ to dominate its use, which go/ssa guarantees. The brute-force search found the middle three: the differential test found a program that the rule reports and no run returns, and the clause is the least thing that removes every one. The proof of soundness found the other two, as three programs the search never generates (`Memory/CounterWf.lean`). Each clause has a program in `Memory/Counter.lean` or `Memory/CounterWf.lean`. A clause the search showed to be unneeded (a loop that has a φ) was dropped, not kept for safety.
 
 ## Pair a guard with its counterexample
 
