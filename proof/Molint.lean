@@ -35,6 +35,8 @@ import Molint.Memory.Walk
 import Molint.Memory.Facts
 import Molint.Memory.Sat
 import Molint.Memory.LoadStep
+import Molint.Memory.TwoLoadWalk
+import Molint.Memory.TwoLoadRun
 import Molint.Memory.TwoLoad
 import Molint.Memory.SoundBase
 import Molint.Memory.Sound
@@ -42,6 +44,8 @@ import Molint.Memory.SoundStep
 import Molint.Memory.SoundTerm
 import Molint.Memory.SoundMain
 import Molint.Memory.LoadStep
+import Molint.Memory.TwoLoadWalk
+import Molint.Memory.TwoLoadRun
 import Molint.Memory.TwoLoad
 import Molint.Memory.SoundBase
 import Molint.Memory.Sound

@@ -15,7 +15,7 @@ import (
 
 const (
 	// leanMemMinCompared is how many programs the Lean model must have judged.
-	// Observed: 19173.
+	// Observed: 19177.
 	leanMemMinCompared = 4800
 	// leanMemMaxSkippedPercent is the share of the programs the test may drop.
 	// Observed: 12.
@@ -131,7 +131,13 @@ func (p *leanMemProg) operands() []leanMemRef {
 // the program, as the Lean model names them.
 func (p *leanMemProg) clauses() map[string]bool {
 	g := p.graph()
-	out := map[string]bool{"coherent": true, "deadCheck": true, "loadOperand": true, "phiAfterStore": true}
+	out := map[string]bool{
+		"coherent":      true,
+		"deadCheck":     true,
+		"loadOperand":   true,
+		"phiAfterStore": true,
+		"constOps":      true,
+	}
 	if p.RetP.isPhi() && p.RetS.isPhi() && p.RetP.block != p.RetS.block {
 		out["coherent"] = false
 	}
@@ -150,6 +156,9 @@ func (p *leanMemProg) clauses() map[string]bool {
 		for _, ev := range blk.Events {
 			if ev.E == "storeU" && ev.Chk == "isNil" && (ev.Op.name == "lit" || ev.Op.isLoad()) {
 				out["deadCheck"] = false
+			}
+			if ev.Op != nil && (ev.Op.isPhi() || ev.Op.isLoad()) {
+				out["constOps"] = false
 			}
 		}
 	}
@@ -205,17 +214,17 @@ func (p *leanMemProg) storeAfter(g *leanMemGraph, b, i int, kind string) bool {
 var leanMemShapes = []leanMemShape{
 	// observed 9558
 	{"error results", 3186, false, func(c *leanMemCase, _ *leanMemGraph) bool { return !c.boolS }},
-	// observed 9615
+	// observed 9619
 	{"bool results", 3205, false, func(c *leanMemCase, _ *leanMemGraph) bool { return c.boolS }},
-	// observed 4675
+	// observed 4677
 	{"reported", 1558, false, func(c *leanMemCase, _ *leanMemGraph) bool { return c.reports }},
-	// observed 14498
+	// observed 14500
 	{"silent", 4832, false, func(c *leanMemCase, _ *leanMemGraph) bool { return !c.reports }},
-	// observed 2720
+	// observed 2719
 	{"reported, well formed", 906, true, func(c *leanMemCase, _ *leanMemGraph) bool { return c.reports }},
-	// observed 9221
+	// observed 9207
 	{"silent, well formed", 3073, true, func(c *leanMemCase, _ *leanMemGraph) bool { return !c.reports }},
-	// observed 5909
+	// observed 5903
 	{"two loads, the pointer one first, in one block", 1969, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		p, s := c.loads()
 		return p && s && c.prog.RetP.block == c.prog.RetS.block && c.prog.RetP.event < c.prog.RetS.event
@@ -239,18 +248,18 @@ var leanMemShapes = []leanMemShape{
 	{"two loads, neither dominates: they are the values of two stores", 151, false, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.restoresOnBranches(g)
 	}},
-	// observed 1331
+	// observed 1330
 	{"two loads, reported, well formed", 443, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		p, s := c.loads()
 		return p && s && c.reports
 	}},
-	// observed 144
+	// observed 146
 	{"a φ-node and a load", 48, true, func(c *leanMemCase, _ *leanMemGraph) bool { return c.phiAndLoad() }},
-	// observed 42
+	// observed 43
 	{"a φ-node and a load, reported, well formed", 14, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.phiAndLoad() && c.reports
 	}},
-	// observed 43
+	// observed 44
 	{"a φ-node and a load, the load in a later block than the φ-node", 14, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		r := c.prog
 		switch {
@@ -262,52 +271,48 @@ var leanMemShapes = []leanMemShape{
 
 		return false
 	}},
-	// observed 122
+	// observed 124
 	{"a φ-node and a load, a store on a branch before the φ-node", 40, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.phiAndLoad() && c.branchStore(g, true)
 	}},
-	// observed 38
+	// observed 40
 	{"a φ-node and a load, a store on a branch after the φ-node", 12, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.phiAndLoad() && c.branchStore(g, false)
 	}},
-	// observed 159
+	// observed 161
 	{"the second result is loaded early, and stored after the load", 53, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		r := c.prog
 		return r.RetS.isLoad() && r.storeAfter(g, r.RetS.block, r.RetS.event, "S")
 	}},
-	// observed 126
+	// observed 128
 	{"the pointer is loaded early, and stored after the load", 42, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		r := c.prog
 		return r.RetP.isLoad() && r.storeAfter(g, r.RetP.block, r.RetP.event, "U")
 	}},
-	// observed 57
+	// observed 59
 	{"a load is read early, stored after, and the pair is reported", 19, true, func(c *leanMemCase, g *leanMemGraph) bool {
 		r := c.prog
 		return c.reports && (r.RetS.isLoad() && r.storeAfter(g, r.RetS.block, r.RetS.event, "S") ||
 			r.RetP.isLoad() && r.storeAfter(g, r.RetP.block, r.RetP.event, "U"))
 	}},
-	// observed 3232
+	// observed 3228
 	{"a store in a loop", 1077, true, func(c *leanMemCase, g *leanMemGraph) bool { return c.storeInLoop(g) }},
-	// observed 839
+	// observed 841
 	{"a store in a loop, reported", 279, true, func(c *leanMemCase, g *leanMemGraph) bool { return c.reports && c.storeInLoop(g) }},
 	// observed 6642
 	{"an escaped variable that is loaded", 2214, false, func(c *leanMemCase, _ *leanMemGraph) bool { return c.escapedLoad() }},
-	// observed 3892
+	// observed 3884
 	{"an escaped variable that is loaded, well formed", 1297, true, func(c *leanMemCase, _ *leanMemGraph) bool { return c.escapedLoad() }},
-	// observed 6885
+	// observed 6871
 	{"a variable followed, loaded, and stored an &T{} or a good value", 2295, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.Fu && c.prog.hasStoreOf("U", "lit") || c.prog.Fs && c.prog.hasStoreOf("S", "good")
 	}},
-	// observed 8412
+	// observed 8396
 	{"a store from outside", 2804, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.hasStoreOf("U", "out") || c.prog.hasStoreOf("S", "out")
 	}},
 	// observed 1326
 	{"a φ-node stored", 442, false, func(c *leanMemCase, _ *leanMemGraph) bool {
-		return c.prog.hasStoreOf("U", "phi") || c.prog.hasStoreOf("S", "phi")
-	}},
-	// observed 19
-	{"a φ-node stored, well formed", 6, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.hasStoreOf("U", "phi") || c.prog.hasStoreOf("S", "phi")
 	}},
 }

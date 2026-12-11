@@ -10,12 +10,11 @@ a conjunction of named clauses (`Prog.wfParts`), so that the test can say
 which clause a program fails, and the counterexample theorems of
 `Counter.lean` show that the clauses with a cost are needed.
 
-That the rule is exact on this class is **tested, not proved**: the test
-compares the verdict of the port with a bounded search over runs
-(`Prog.search`, proved sound in `Search.lean`) on every program that passes
-`Prog.wf`. The proof would need the dominance and last-execution lemmas of
-the run semantics, and is the work this slice leaves open (INVARIANTS.md,
-rows M5 and M6).
+That the rule is **sound** on this class is proved (`Prog.reports_sound`,
+`SoundMain.lean`): a report means that some run returns the pair. That it is
+complete is **tested, not proved**: the test compares the verdict of the port
+with a bounded search over runs (`Prog.search`, proved sound in `Search.lean`)
+on every program that passes `Prog.wf` (INVARIANTS.md, row M6).
 
 The clauses are of two kinds.
 
@@ -26,15 +25,16 @@ from real SSA:
 * `shape`: block 0 is the entry, no block is unreachable, and every edge
   comes from a block;
 * `placed`: a value an edge, a store or the return takes is defined before
-  it: a φ-node in a block that reaches it, and a load at a load event of its
-  variable, in a block that dominates it, and earlier in its own block;
+  it: a φ-node of its variable in a block that dominates it, and a load at a
+  load event of its variable, in a block that dominates it, and earlier in its
+  own block;
 * `alloc`: a variable in memory has one `Alloc`, the first event of its
   variable, in the entry block, and a variable that is not in memory has no
   event.
 
-**The class the rule is exact on.** Outside it the rule reports a program
+**The class the rule is sound on.** Outside it the rule reports a program
 that no run returns, and each clause below has such a program in
-`Counter.lean`:
+`Counter.lean` or `CounterWf.lean`:
 
 * `coherent`: the φ-nodes of `u` and of `s` that one edge brings, and the
   ones the return reads, are φ-nodes of one block, as in `Molint.Pairing`;
@@ -49,7 +49,13 @@ that no run returns, and each clause below has such a program in
   of a block that no store comes before, except the stores of the entry
   block, which every run makes first (`phi_after_store_unsound`): the rule
   reads the φ-node's edges without asking which arm the stored value came
-  from. A loop that stores and has a φ-node is a case of it.
+  from. A loop that stores and has a φ-node is a case of it;
+* `constOps`: every store takes a constant: `nil`, `&T{}` or a value from
+  outside for the pointer, the nil error, a good error or a value from outside
+  for the second result. A store of a φ-node or of a load takes a value that
+  depends on the run, which the rule reads on the path it walks to the store
+  (`store_phis_incoherent_unsound`, `restore_unsound`,
+  `phi_after_store_unsound`).
 -/
 
 namespace Molint.Memory

@@ -107,7 +107,7 @@ theorem Prog.storedU_facts {prog : Prog} (hf : prog.WfFacts) {d : Pos} {op : PRe
       exact ⟨by simpa [Event.toT, TEv.constOk] using hc, hf.storeDead d.blk d.idx _ _ hev⟩
     | _ => simp [Event.intoU] at h
 
-theorem Prog.storedS_const {prog : Prog} (hf : prog.WfFacts) {d : Pos} {op : SRef}
+theorem Prog.storedS_isConst {prog : Prog} (hf : prog.WfFacts) {d : Pos} {op : SRef}
     (h : prog.storedS d = some op) : op.isConst = true := by
   unfold Prog.storedS Prog.eventAt at h
   cases hev : (prog.events d.blk)[d.idx]? with
@@ -247,7 +247,7 @@ theorem inv_step {prog : Prog} (hf : prog.WfFacts) {c blk k : Nat} {p : Alt} {g 
           by_cases hcond : prog.fs = true ∧ prog.dominates blk b = true
           · simp only [Prog.stepS, hcond.1, hcond.2, Bool.and_self, ite_true, List.mem_filterMap] at hga
             obtain ⟨d, -, hd⟩ := hga
-            have hc := prog.storedS_const hf hd
+            have hc := prog.storedS_isConst hf hd
             exact ⟨SRef.placed_const hc, by cases ga <;> simp_all [SRef.isConst]⟩
           · rw [prog.stepS_keep hcond] at hga
             simp only [List.mem_singleton] at hga

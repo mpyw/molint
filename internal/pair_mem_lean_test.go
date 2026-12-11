@@ -971,8 +971,8 @@ var leanMemFixedWants = map[string]leanMemFixedWant{
 	"NoKill":        {"", false, false},
 	"LoadCheck":     {"deadCheck", true, false},
 	"LoadOperand":   {"loadOperand", true, false},
-	"Restore":       {"loadOperand", true, false},
-	"PhiAfterStore": {"phiAfterStore", true, false},
+	"Restore":       {"constOps,loadOperand", true, false},
+	"PhiAfterStore": {"constOps,phiAfterStore", true, false},
 	"LoopPhi":       {"phiAfterStore", true, false},
 }
 

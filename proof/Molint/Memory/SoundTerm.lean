@@ -126,7 +126,7 @@ theorem badS_load {prog : Prog} (hf : prog.WfFacts) {b i : Nat}
   | none => simp [hs] at hh
   | some op =>
     simp only [hs] at hh
-    have hc := prog.storedS_const hf hs
+    have hc := prog.storedS_isConst hf hs
     rw [prog.storedS_val hs]
     cases f with
     | zero => simp [Prog.isS] at hh
