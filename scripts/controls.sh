@@ -87,6 +87,7 @@ control() {
 rebuild_lean() { (cd proof && lake build molintmodel >/dev/null 2>&1); }
 
 leandiff=(go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal)
+lsdiff=(go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal)
 memdiff=(go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal)
 rzescape=(go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal)
 
@@ -123,6 +124,30 @@ control "a check that u is not nil settles nothing" internal/flow/pair.go \
     's/return a, nonNil$/return a, nonNil && false/m' \
     "${leandiff[@]}"
 
+# The loads of a variable that SSA does not lift: Tracer.followed and
+# storesReaching, held to proof/Molint/LocalStore by
+# TestLocalStoreAgreesWithLean.
+control "every variable is followed" internal/flow/tracer.go \
+    's/f = tracerFollows\(a, a\.Referrers\(\), false\)/f = true/' \
+    "${lsdiff[@]}"
+control "a literal that stores into the variable is followed" internal/flow/tracer.go \
+    's/if onlyLoads \|\| r\.Val == addr \{/if r.Val == addr {/' \
+    "${lsdiff[@]}"
+control "an address passed on is followed" internal/flow/tracer.go \
+    's/default:\n\t\t\treturn false\n\t\t\}\n\t\}\n\treturn true/default:\n\t\t\tcontinue\n\t\t}\n\t}\n\treturn true/' \
+    "${lsdiff[@]}"
+control "a store is judged where the load is, not where it is" internal/flow/tracer.go \
+    's/t\.Is\(d\.value, SiteAt\(d\.block\)\)/t.Is(d.value, SiteAt(load.Block()))/' \
+    "${lsdiff[@]}"
+control "the allocation is no store of the zero value" internal/flow/store.go \
+    's/case \*ssa\.Alloc:\n\t\tif in == a \{/case *ssa.Alloc:\n\t\tif in == a \&\& false {/' \
+    "${lsdiff[@]}"
+control "only the last store the walk found is kept" internal/flow/store.go \
+    's/out = append\(out, d\)\n\t\t\treturn/out = append(out[:0], d)\n\t\t\treturn/' \
+    "${lsdiff[@]}"
+control "a block with no store sends the walk to its first predecessor only" internal/flow/store.go \
+    's/for _, p := range b\.Preds \{\n\t\t\tif !seen\[p\]/for _, p := range b.Preds[:min(1, len(b.Preds))] {\n\t\t\tif !seen[p]/' \
+    "${lsdiff[@]}"
 # The Go rule after the address escapes. Each bug is a plausible slip in
 # internal/flow/escape.go, or in the walk it uses, and the differential test
 # must see it on some generated function.
@@ -194,6 +219,30 @@ control --lean "the Lean model answers that every program is well-formed" proof/
     's/let wf := prog\.wf/let wf := true/' \
     "${leandiff[@]}"
 
+control --lean "the Lean port ignores the allocation as a store" proof/Molint/LocalStore/Rule.lean \
+    's/\| \.alloc => true\n  \| \.store _ _ => true/| .alloc => false\n  | .store _ _ => true/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port reads the first predecessor only" proof/Molint/LocalStore/Rule.lean \
+    's/\(prog\.preds b\)\.foldl/((prog.preds b).take 1).foldl/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port takes a value from outside for nil" proof/Molint/LocalStore/Rule.lean \
+    's/\| \.absent => op == \.nilC/| .absent => op != .built/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port distrusts a check that an &T{} is nil" proof/Molint/LocalStore/Rule.lean \
+    's/\| \.isNil => true/| .isNil => op != .built/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port runs out of depth in the walk" proof/Molint/LocalStore/Rule.lean \
+    's/prog\.storesWalk \(prog\.n \+ 1\)/prog.storesWalk 2/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port follows every variable" proof/Molint/LocalStore/Model.lean \
+    's/def Prog\.followed \(prog : Prog\) : Bool := prog\.escape\.followed/def Prog.followed (prog : Prog) : Bool := true/' \
+    "${lsdiff[@]}"
+control --lean "the Lean port follows a literal that stores into the variable" proof/Molint/LocalStore/Model.lean \
+    's/\| \.storesInto => false/| .storesInto => true/' \
+    "${lsdiff[@]}"
+control --lean "the Lean model answers that every local store program is well-formed" proof/Molint/LocalStore/Json.lean \
+    's/\("wf", toJson prog\.wf\)/("wf", toJson true)/' \
+    "${lsdiff[@]}"
 # The return store: a return is judged on the value it stores.
 retstorediff=(go test -tags leanmodel -count=1 -run TestReturnStoreAgreesWithLean ./internal)
 
@@ -328,6 +377,24 @@ control "a proof file is not imported" proof/Molint.lean \
     's/import Molint\.Pairing\.Counter\n//' \
     ./proof/verify.sh
 
+control "the rule's bad operand takes a value from outside for nil" proof/Molint/LocalStore/Rule.lean \
+    's/\| \.absent => op == \.nilC/| .absent => op != .built/' \
+    ./proof/verify.sh
+control "the model follows a literal that stores into the variable" proof/Molint/LocalStore/Model.lean \
+    's/\| \.storesInto => false/| .storesInto => true/' \
+    ./proof/verify.sh
+control "well-formedness drops the dead-check clause" proof/Molint/LocalStore/Model.lean \
+    's/, \("deadCheck", prog\.deadOk\)//' \
+    ./proof/verify.sh
+control "well-formedness drops the holds clause" proof/Molint/LocalStore/Model.lean \
+    's/, \("holds", prog\.holdsOk\)//' \
+    ./proof/verify.sh
+control "a local store proof skips the kernel's check" proof/Molint/LocalStore/Counter.lean \
+    's/\nnamespace Molint\.LocalStore\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.LocalStore\n/' \
+    ./proof/verify.sh
+control "a local store proof file is not imported" proof/Molint.lean \
+    's/import Molint\.LocalStore\.Counter\n//' \
+    ./proof/verify.sh
 control "a hold of the address is no escape in the rule" proof/Molint/ResultZeroEscape/Model.lean \
     's/(def Op\.escapes : Op → Bool\n  \| \.hold => )true/${1}false/' \
     ./proof/verify.sh

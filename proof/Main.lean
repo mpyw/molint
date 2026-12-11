@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Molint.Pairing.Rule
+import Molint.LocalStore.Json
 import Molint.ReturnStore.Run
 import Molint.NilValue.Json
 import Molint.Memory.Json
@@ -129,6 +130,7 @@ def answer (line : String) : Json :=
     let j ← Json.parse line
     match (← j.getObjValAs? String "fn") with
     | "pairing" => pairing j
+    | "localstore" => Molint.LocalStore.answer j
     | "returnstore" => returnStore j
     | "nilvalue" => Molint.NilValue.answer j
     | "memory" => Molint.Memory.Json.memory j

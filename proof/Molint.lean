@@ -5,6 +5,15 @@ import Molint.Pairing.Graph
 import Molint.Pairing.Sound
 import Molint.Pairing.Silent
 import Molint.Pairing.Counter
+import Molint.LocalStore.Model
+import Molint.LocalStore.Rule
+import Molint.LocalStore.Run
+import Molint.LocalStore.Walk
+import Molint.LocalStore.Theorems
+import Molint.LocalStore.Silent
+import Molint.LocalStore.Counter
+import Molint.LocalStore.Witness
+import Molint.LocalStore.Json
 import Molint.Pairing.Complete
 import Molint.ReturnStore.Rule
 import Molint.ReturnStore.Run

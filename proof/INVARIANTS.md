@@ -1,6 +1,6 @@
 # Invariants
 
-This file lists what the pairing rule of `return-nil` relies on, and how each item is checked. It covers `internal/flow/pair.go`, `internal/flow/store.go`, `proof/Molint/Pairing/` (families S, P, G) and `proof/Molint/Memory/` (family M). A later slice adds its own families after these. The former FSL claim that every run returning the pair is reported (G2) is now P10.
+This file lists what the pairing rule of `return-nil` relies on, and how each item is checked. It covers `internal/flow/pair.go`, `internal/flow/store.go`, `proof/Molint/Pairing/` (families S, P, G) and `proof/Molint/Memory/` (family M). Later slices add their own sections after these. The former FSL claim that every run returning the pair is reported (G2) is now P10.
 
 ## Status key
 
@@ -53,7 +53,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | --- | --- | --- | --- |
 | G1 | Two φs of different blocks are reported although no run returns the pair | Lean + diff | `incoherent_unsound` proves it. The test holds the analyzer to it with `Mismatched`, and a floor. The Go code is not fixed |
 | G3 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`) | Out of scope | The former spec `nil_value_correlated.fsl` was the gap. The run model applies a check only to the value it is about |
-| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Diff | Family M models one pointer variable and one second-result variable. The rejected rules `pairing_load_whole` and `pairing_bare_return` are theorems (M3). That the rule is exact where it should be is tested, not proved (M5, M6). Two variables of one type, and the stores of `local_store*` and `return_store_deferred`, are not modelled yet (roadmap #53) |
+| G4 | Loads and stores of a variable that SSA does not lift (a defer, a closure, an address taken) | Diff | Family M models one pointer variable and one second-result variable. The rejected rules `pairing_load_whole` and `pairing_bare_return` are theorems (M3). That the rule is exact where it should be is tested, not proved (M5, M6). Two variables of one type are not modelled. The loads of one variable are the local store section below, and the return store is family R |
 | G5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
 | G6 | A check on a value that an edge carries, and that is no φ operand, is read by the analyzer and not by the model | Open | 28 of the skipped programs disagree with the model when the skip is lifted. The smallest is `u := f(); s := h(); if u != nil { s = true } else { s = true }; return u, s`: the analyzer reports the else edge, where `u` is nil, and the model has no check there. Widening the model to carried values would close it |
 
@@ -189,3 +189,46 @@ This section lists what the rule for a store after the address escapes relies on
 | ZEG3 | A function literal that loads `r` reads it later, when it runs. That read is not one of the function's | Out of scope | `loadClosure`: the model takes the making of the closure as plain, as the rule does |
 | ZEG4 | A store of a value that is not the zero constant, such as a parameter or a φ of two values, may still be the zero | Out of scope | The stored value is the flag of the store (ZES3). The tracer's judgement is the subject of the result-zero value model |
 | ZEG5 | `go/ssa` builds the graph and the instructions as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
+
+# Local store: the loads of a variable SSA does not lift
+
+This section lists what the rule for the load of one variable that SSA does not lift relies on, and how each item is checked. It covers `Tracer.Is` on a load, `Tracer.load` and `Tracer.followed` in `internal/flow/tracer.go`, `storesReaching` in `internal/flow/store.go`, and `proof/Molint/LocalStore/`. The ids start with `LS`. The status key and the way the links chain are the same as above, with `TestLocalStoreAgreesWithLean` as the differential test. It generates about 20,000 functions of a variable `p` in memory (a named result with a `defer`, or a local that a function literal captures), any mix of branches, loops, stores, literals that hold `p`, and a bare return or `return p`. It reads each load's SSA into the model, and compares the verdict of the model with what the analyzer reports at that return. A `return` with operands that stores a value is judged on the value (family R), not as a load.
+
+## What each theorem assumes
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| LSS1 | The function has one variable `p` in memory. Its events are the `Alloc` (a store of the nil constant), stores of an operand with the check that dominates the store, and code that holds the address (a deferred literal at the `RunDefers`, a literal that is called, a call that takes `&p`) | Diff | `leanLSReadFunc` reads them from the SSA, and skips "two variables named p", "a go statement" and "no return loads p". Nothing was skipped in the last run |
+| LSS2 | A stored operand is the nil constant, an `&T{}`, or a call result or parameter. A φ, a conversion or a load as an operand is outside | Diff | `leanLSOperand` skips "a stored value of kind". A store back of a load of `p` is one of them, and the analyzer recurses without end on a loop that does it (M11) |
+| LSS3 | The escape is what the referrers of the `Alloc` say: a function literal that only loads it, one that stores into it, or an address passed on | Diff | `leanLSEscapeOf` reads it by code of its own, not by `Tracer.followed`, so the analyzer's idea of a followed variable is held to a second reading |
+| LSS4 | The effect of code that holds the address is `keeps`, or a store of nil, `&T{}` or a value from outside. It is read from the literal's first store, and a call that takes `&p` is a store of a value from outside | Diff | `leanLSHolders`. A followed variable is held by code that keeps it, which `Prog.wf` asks (`holds`) |
+| LSS5 | The recover block of a function with a `defer` has no predecessor and is left out | Diff | `leanLSReachable`. An edge from such a block fails the test |
+| LSS6 | Branches and loops are taken as independent, so each path of the graph is a run | Out of scope | The premise of `design/rules.md` ("Gaps"). LSG1 is its consequence |
+| LSS7 | `Prog.wf`: the entry exists and nothing enters it, every edge comes from a block, every block is reached, the load is at a gap of a block, a followed variable is held by code that keeps it, and no check is dead (an `&T{}` checked nil, the nil constant checked not nil) | Lean + diff | Decidable. The test asks the model for it on every program and for the clause that fails. The generator makes dead checks on purpose: 650 programs, none of them used by a theorem. Each clause is needed: LSP8 |
+| LSS8 | The walk of `storesReaching` finds the stores that a search over the graph by predecessors finds, and a block is entered at most once | Lean | `Prog.mem_storesReaching`, with `Prog.storesWalk_sound` and `Prog.storesWalk_complete`. `Prog.n + 1` rounds are enough |
+
+## What is proved
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| LSP1 | **Soundness.** On a program that passes `Prog.wf`, a report means some run loads the nil constant, or a value from outside that passed a nil check, whatever the loops | Lean | `Prog.reports_sound`. A run is a path of the graph that executes the events in order (`Run.lean`), and does not read the rule |
+| LSP2 | **Completeness.** For a followed variable, every run that loads such a value is reported | Lean | `Prog.reports_complete`, `Prog.reports_iff` |
+| LSP3 | A variable that is not followed is never reported | Lean | `Prog.silent_unfollowed`. Its miss is LSG2 |
+| LSP4 | A report has a cause: the `Alloc`, or a store of the nil constant, or a store of a value checked nil. A program with no such store is silent, and so is a value from outside or an `&T{}` that is not checked nil | Lean | `Prog.reports_cause`, `Prog.silent_no_nil_source`, `Prog.silent_outside_unchecked`, `Prog.silent_built_unchecked` |
+| LSP5 | A store before the load in its own block kills every store before it, and the rule is what a search over the graph says, with no walk and no fuel | Lean | `Prog.reports_of_local_store`, `Prog.reports_iff_reaches` |
+| LSP6 | Following a variable whose address escapes is unsound: `p = nil; defer func() { p = def }(); return` is reported and no run loads nil | Lean | `escape_unsound`, `deferred_store_not_followed`. The rejected rule is `local_store_escape` |
+| LSP7 | Reading the last store in the text is incomplete: `if a { p = nil } else if b { p = &T{} } else { p = &T{} }; return` loads nil on the first arm, and so does an arm that keeps the `Alloc` | Lean | `last_store_incomplete`, `last_keep_incomplete`. The rejected rule is `local_store_last` |
+| LSP8 | Each clause of `Prog.wf` that costs something is needed: a dead check on an `&T{}` is reported and no run passes it, a block that no edge enters is reported, and a literal that stores into a followed variable is both reported with no run and missed | Lean | `dead_check_unsound`, `unreachable_unsound`, `holds_unsound`, `holds_incomplete` |
+| LSP9 | A literal that only loads the variable keeps it followed. Arms that each store `&T{}` kill the `Alloc`'s nil, and the same arms in a loop that may run no round do not. A store before the load kills the nil that reaches its block | Lean | `load_only_capture_followed`, `arms_kill_entry`, `loop_lets_entry_reach`, `overwrite_before_load` |
+| LSP10 | The Lean port is the Go rule, on about 23,800 compared returns with none skipped, and a floor for each shape | Diff | `TestLocalStoreAgreesWithLean`: no escape, a literal that loads, one that stores, an address passed on, with a loop and without, a nil from an arm, a store before the load, a value from outside checked nil and not nil, a dead check, several returns of one function. `scripts/controls.sh` seeds seven bugs in the Go code, eight in the port and six in the proofs |
+
+## Gaps
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| LSG1 | A check on an earlier load of the variable is not carried to later loads: `if p == nil { p = def }; return p` is reported through the `Alloc`'s zero, though the check replaced it. The same holds for a comparison with the zero `Result` | Out of scope | `design/rules.md` lists it in "Gaps". It is the correlated branch of LSS6. The model has no load as an operand |
+| LSG2 | A variable whose address escapes is not followed, so a run can load nil there with no report: `p = &T{}; defer func() { p = nil }(); return` | Lean | `escaped_nil_missed`. The price of LSP6, and the rule's choice |
+| LSG3 | A `return` with operands is judged on the value it stores, not as a load: `defer func() { if p == nil { p = def } }(); return nil` is reported | Lean | Family R: `report_not_returned`, `nil_not_reported` |
+| LSG4 | A store of a φ, a conversion or a load into `p` is not modelled | Out of scope | LSS2: the test skips such a function. The nil value model reads a φ, and the memory model reads a load as an operand. This one reads neither. A store back of a load of `p` in a loop is M11 |
+| LSG5 | Several variables in memory are not modelled | Out of scope | The test skips "two variables named p". A second variable adds nothing a store does not already model |
+| LSG6 | `go/ssa` builds the graph and the instructions as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
