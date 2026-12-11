@@ -12,9 +12,12 @@ which clause a program fails, and the counterexample theorems of
 
 That the rule is **sound** on this class is proved (`Prog.reports_sound`,
 `SoundMain.lean`): a report means that some run returns the pair. That it is
-complete is **tested, not proved**: the test compares the verdict of the port
-with a bounded search over runs (`Prog.search`, proved sound in `Search.lean`)
-on every program that passes `Prog.wf` (INVARIANTS.md, row M6).
+**complete** is proved too (`Prog.reports_complete`, `Complete.lean`): a run that
+returns the pair is reported. So on this class the rule reports exactly when some
+run returns the pair (`Prog.reports_iff`). The differential test still compares the
+verdict of the port with a bounded search over runs (`Prog.search`, proved sound in
+`Search.lean`) on every program that passes `Prog.wf`, which holds the Go rule to the
+same claim (INVARIANTS.md, rows M5 and M6).
 
 The clauses are of two kinds.
 
