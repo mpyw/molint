@@ -4,9 +4,10 @@ import Molint.LocalStore.Theorems
 # What the rule says, and what it is silent on
 
 * A variable whose address is used by code that may store into it is not
-  followed, and the rule is silent on its loads (`silent_unfollowed`,
-  `followed_iff`). A function literal that only loads it keeps it followed
-  (`loadsOnly_followed`).
+  followed, and the rule is silent on its loads (`silent_unfollowed`). That a
+  function literal that only loads it keeps it followed is
+  `load_only_capture_followed` (`Witness.lean`), a program and a run, not a
+  restatement of `Escape.followed`.
 * A report has a cause: the `Alloc`, a store of the nil constant, or a store
   of a value checked nil. A value from outside, or an `&T{}`, with no check
   that says nil, is never what is reported (`reports_cause`,
@@ -22,22 +23,6 @@ namespace Molint.LocalStore
 open Molint.Pairing (Check PV)
 
 /-! ## Followed -/
-
-/-- A variable is followed exactly when nothing that can store uses its
-address. -/
-theorem Escape.followed_iff (e : Escape) :
-    e.followed = true ↔ e = .noEscape ∨ e = .loadsOnly := by
-  cases e <;> simp [Escape.followed]
-
-/-- A function literal that captures the variable and only loads it keeps it
-followed: `defer func() { if err != nil { log(err) } }()`. -/
-theorem loadsOnly_followed : Escape.loadsOnly.followed = true := rfl
-
-/-- A function literal that stores into the variable, or `&x` passed to a call
-or stored somewhere, makes the variable not followed. -/
-theorem storesInto_not_followed : Escape.storesInto.followed = false := rfl
-
-theorem addrPassed_not_followed : Escape.addrPassed.followed = false := rfl
 
 /-- **A variable that is not followed is never reported.** -/
 theorem Prog.silent_unfollowed {prog : Prog} (h : prog.followed = false) :
