@@ -291,7 +291,7 @@ for the constant nil, whatever the stores say; every store of `LoadCheck`
 brings an `&T{}`, so no run passes the check. -/
 theorem load_check_unsound :
     loadCheckProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
-      ("deadCheck", false), ("loadOperand", true), ("phiAfterStore", true)] ∧
+      ("deadCheck", false), ("loadOperand", true), ("phiAfterStore", true), ("constOps", true)] ∧
       loadCheckProg.reports = true ∧ ¬ ∃ path, loadCheckProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 1].getD b 0) (d := 1)
@@ -301,7 +301,7 @@ theorem load_check_unsound :
 whole, while the nil store it pairs it with was found on one branch. -/
 theorem load_operand_unsound :
     loadOperandProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
-      ("deadCheck", true), ("loadOperand", false), ("phiAfterStore", true)] ∧
+      ("deadCheck", true), ("loadOperand", false), ("phiAfterStore", true), ("constOps", true)] ∧
       loadOperandProg.reports = true ∧ ¬ ∃ path, loadOperandProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1, 3, 4].getD b 0) (d := 4)
@@ -311,7 +311,7 @@ theorem load_operand_unsound :
 load whole, while the nil store it pairs it with was found on one branch. -/
 theorem restore_unsound :
     restoreProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
-      ("deadCheck", true), ("loadOperand", false), ("phiAfterStore", true)] ∧
+      ("deadCheck", true), ("loadOperand", false), ("phiAfterStore", true), ("constOps", false)] ∧
       restoreProg.reports = true ∧ ¬ ∃ path, restoreProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1].getD b 0) (d := 2)
@@ -322,7 +322,7 @@ the φ-node's edges without asking which arm the bad store came from: the nil
 edge is the other arm. -/
 theorem phi_after_store_unsound :
     phiAfterStoreProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
-      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", false)] ∧
+      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", false), ("constOps", false)] ∧
       phiAfterStoreProg.reports = true ∧ ¬ ∃ path, phiAfterStoreProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1].getD b 0) (d := 2)

@@ -256,19 +256,6 @@ theorem Prog.reads_run (prog : Prog) (v : Var)
 
 /-! ## What a load reads -/
 
-/-- A pointer reference that is a constant: no φ-node and no load. -/
-def PRef.isConst : PRef → Bool
-  | .nilC => true
-  | .lit => true
-  | .out => true
-  | _ => false
-
-def SRef.isConst : SRef → Bool
-  | .bad => true
-  | .good => true
-  | .out => true
-  | _ => false
-
 def PRef.constVal : PRef → Option PV
   | .nilC => some .nilC
   | .lit => some .nonNil

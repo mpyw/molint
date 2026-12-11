@@ -73,13 +73,13 @@ def Prog.hasStore (prog : Prog) (b : Nat) : Bool := (prog.events b).any Event.is
 
 /-- A pointer operand read at event `j` of block `b0` is placed. -/
 def PRef.placedAt (prog : Prog) (b0 j : Nat) : PRef → Bool
-  | .phi z => prog.hasU z && prog.reaches z b0
+  | .phi z => prog.hasU z && prog.dominates z b0
   | .load b i =>
     prog.eventAt ⟨b, i⟩ == some .loadU && prog.dominates b b0 && (b != b0 || decide (i < j))
   | _ => true
 
 def SRef.placedAt (prog : Prog) (b0 j : Nat) : SRef → Bool
-  | .phi z => prog.hasS z && prog.reaches z b0
+  | .phi z => prog.hasS z && prog.dominates z b0
   | .load b i =>
     prog.eventAt ⟨b, i⟩ == some .loadS && prog.dominates b b0 && (b != b0 || decide (i < j))
   | _ => true
@@ -151,10 +151,10 @@ def Prog.allocOk (prog : Prog) (v : Var) : Bool :=
     | .s, .allocS _ => true
     | _, _ => false
   let mine : Event → Bool := fun e => e.stores v || e.loads v
-  let allocs := (prog.blocks.map fun blk => (blk.events.filter isAlloc).length).sum
-  let entry := (prog.events 0).filter mine
-  (allocs == 0 && prog.blocks.all fun blk => !(blk.events.any mine))
-    || (allocs == 1 && (entry.head?.map isAlloc) == some true)
+  (prog.blocks.all fun blk => !(blk.events.any mine))
+    || ((prog.events 0).filter mine).head?.map isAlloc == some true
+      && ((prog.events 0).filter isAlloc).length == 1
+      && (List.range prog.n).all fun b => b == 0 || !((prog.events b).any isAlloc)
 
 def Prog.cohOk (prog : Prog) : Bool :=
   prog.retP.coh prog.retS
@@ -182,11 +182,34 @@ def Prog.phiAfterStoreOk (prog : Prog) : Bool :=
   prog.chainedPhis.all fun r =>
     (List.range prog.n).all fun s => !prog.hasStore s || s == 0 || s == r || !prog.reaches s r
 
+/-- A pointer operand that is a constant: no φ-node and no load. -/
+def PRef.isConst : PRef → Bool
+  | .nilC => true
+  | .lit => true
+  | .out => true
+  | _ => false
+
+def SRef.isConst : SRef → Bool
+  | .bad => true
+  | .good => true
+  | .out => true
+  | _ => false
+
+def Event.constOk : Event → Bool
+  | .storeU op _ => op.isConst
+  | .storeS op => op.isConst
+  | _ => true
+
+/-- Every store takes a constant: `nil`, `&T{}`, or a value from outside for the
+pointer, and the nil error, a good error, or a value from outside for the second
+result. -/
+def Prog.constOpsOk (prog : Prog) : Bool := prog.blocks.all fun blk => blk.events.all Event.constOk
+
 /-- Each clause of `Prog.wf`, by name. -/
 def Prog.wfParts (prog : Prog) : List (String × Bool) :=
   [("shape", prog.shapeOk), ("placed", prog.placedOk), ("alloc", prog.allocOk .u && prog.allocOk .s),
    ("coherent", prog.cohOk), ("deadCheck", prog.deadOk), ("loadOperand", prog.loadOperandOk),
-   ("phiAfterStore", prog.phiAfterStoreOk)]
+   ("phiAfterStore", prog.phiAfterStoreOk), ("constOps", prog.constOpsOk)]
 
 def Prog.wf (prog : Prog) : Bool := prog.wfParts.all (·.2)
 

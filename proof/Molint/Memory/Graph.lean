@@ -166,8 +166,8 @@ theorem Prog.reachFrom_mono' (prog : Prog) (avoid : Option Nat) (a : Nat) :
   | step _ ih => exact fun x hx => Prog.reachFrom_mono prog avoid a _ (ih hx)
 
 /-- The blocks found are distinct, and blocks of the graph. -/
-theorem Prog.reachFrom_nodup (prog : Prog) (avoid : Option Nat) (hn : 0 < prog.n) :
-    ∀ f, (prog.reachFrom avoid 0 f).Nodup ∧ ∀ x ∈ prog.reachFrom avoid 0 f, x < prog.n := by
+theorem Prog.reachFrom_nodup (prog : Prog) (avoid : Option Nat) (a : Nat) (hn : a < prog.n) :
+    ∀ f, (prog.reachFrom avoid a f).Nodup ∧ ∀ x ∈ prog.reachFrom avoid a f, x < prog.n := by
   intro f
   induction f with
   | zero =>
@@ -227,35 +227,35 @@ theorem Prog.closed_nil (prog : Prog) (avoid : Option Nat) : prog.Closed avoid [
   simp at hp
 
 /-- After `Prog.n` rounds, the search has found everything it can. -/
-theorem Prog.reachFrom_closed (prog : Prog) (avoid : Option Nat) (hn : 0 < prog.n) :
-    prog.Closed avoid (prog.reachFrom avoid 0 prog.n) := by
-  have key : ∀ f, ¬ prog.Closed avoid (prog.reachFrom avoid 0 f) → f + 1 ≤ (prog.reachFrom avoid 0 f).length := by
+theorem Prog.reachFrom_closed (prog : Prog) (avoid : Option Nat) (a : Nat) (hn : a < prog.n) :
+    prog.Closed avoid (prog.reachFrom avoid a prog.n) := by
+  have key : ∀ f, ¬ prog.Closed avoid (prog.reachFrom avoid a f) → f + 1 ≤ (prog.reachFrom avoid a f).length := by
     intro f
     induction f with
     | zero =>
       intro h
-      cases hl : prog.reachFrom avoid 0 0 with
+      cases hl : prog.reachFrom avoid a 0 with
       | nil =>
         rw [hl] at h
         exact absurd (prog.closed_nil avoid) h
       | cons x xs => simp
     | succ f ih =>
       intro h
-      have hf : ¬ prog.Closed avoid (prog.reachFrom avoid 0 f) := by
+      have hf : ¬ prog.Closed avoid (prog.reachFrom avoid a f) := by
         intro hc
         apply h
-        have : prog.reachFrom avoid 0 (f + 1) = prog.reachFrom avoid 0 f := prog.grow_closed avoid hc
+        have : prog.reachFrom avoid a (f + 1) = prog.reachFrom avoid a f := prog.grow_closed avoid hc
         rw [this]
         exact hc
       have h1 := ih hf
       have h2 := prog.grow_longer avoid hf
-      have : prog.reachFrom avoid 0 (f + 1) = prog.grow avoid (prog.reachFrom avoid 0 f) := rfl
+      have : prog.reachFrom avoid a (f + 1) = prog.grow avoid (prog.reachFrom avoid a f) := rfl
       rw [this]
       omega
   refine Classical.byContradiction fun h => ?_
   have h1 := key prog.n h
-  obtain ⟨hnd, hlt⟩ := Prog.reachFrom_nodup prog avoid hn prog.n
-  have hsub : prog.reachFrom avoid 0 prog.n ⊆ List.range prog.n := fun x hx => List.mem_range.mpr (hlt x hx)
+  obtain ⟨hnd, hlt⟩ := Prog.reachFrom_nodup prog avoid a hn prog.n
+  have hsub : prog.reachFrom avoid a prog.n ⊆ List.range prog.n := fun x hx => List.mem_range.mpr (hlt x hx)
   have := hnd.length_le_of_subset hsub
   simp at this
   omega
@@ -278,8 +278,22 @@ theorem Prog.reachFrom_complete (prog : Prog) (hn : 0 < prog.n) {z : Nat} :
     simp only [List.mem_cons, not_or] at hz
     have hb := ih hz.2
     obtain ⟨e, he, hp⟩ := hs
-    exact Prog.reachFrom_closed prog (some z) hn c (Prog.step_lt ⟨e, he, hp⟩)
+    exact Prog.reachFrom_closed prog (some z) 0 hn c (Prog.step_lt ⟨e, he, hp⟩)
       (fun h => hz.1 (by simp at h; exact h)) ⟨e, he, by rw [hp]; exact hb⟩
+
+/-- A block that a walk from `a` reaches is found by `Prog.reaches`. -/
+theorem Prog.reaches_of_reach (prog : Prog) {a b : Nat} (ha : a < prog.n) (h : prog.Reach a b) :
+    prog.reaches a b = true := by
+  unfold Prog.reaches
+  rw [List.contains_iff_mem]
+  induction h with
+  | refl =>
+    apply Prog.reachFrom_mono' prog none _ 0 prog.n (Nat.zero_le _)
+    simp [Prog.reachFrom]
+  | @tail x y _ hs ih =>
+    obtain ⟨e, he, hp⟩ := hs
+    exact Prog.reachFrom_closed prog none a ha y (Prog.step_lt ⟨e, he, hp⟩) (by simp)
+      ⟨e, he, by rw [hp]; exact ih⟩
 
 /-- `Prog.dominates` says that every walk to the block passes the dominator. -/
 theorem contains_false_iff {l : List Nat} {x : Nat} : l.contains x = false ↔ x ∉ l := by

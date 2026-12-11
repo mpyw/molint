@@ -75,7 +75,9 @@ def notDominatingProg : Prog where
 run returns the pair: the run through the φ-node's bad edge holds `&T{}`, and
 the other run never visits the φ-node. -/
 theorem phi_not_dominating_unsound :
-    notDominatingProg.wf = true ∧ notDominatingProg.reports = true ∧
+    notDominatingProg.wfParts = [("shape", true), ("placed", false), ("alloc", true), ("coherent", true),
+      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", true), ("constOps", true)] ∧
+      notDominatingProg.reports = true ∧
       ¬ ∃ path, notDominatingProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 1, 2, 1, 3].getD b 0) (d := 3)
@@ -106,7 +108,9 @@ def deadPhiCheckProg : Prog where
 `x == nil` for the nil it names, and the rule reports. No run reaches the store,
 and the other path holds `&T{}`. -/
 theorem dead_phi_check_unsound :
-    deadPhiCheckProg.wf = true ∧ deadPhiCheckProg.reports = true ∧
+    deadPhiCheckProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
+      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", true), ("constOps", false)] ∧
+      deadPhiCheckProg.reports = true ∧
       ¬ ∃ path, deadPhiCheckProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 1, 2, 3, 4].getD b 0) (d := 4)
@@ -288,7 +292,9 @@ stores sit in blocks no store comes before, and no edge or return takes two
 and the stored φ-node of the header along edges of its own, and reports; no run
 returns the pair. -/
 theorem store_phis_incoherent_unsound :
-    storeLoopProg.wf = true ∧ storeLoopProg.reports = true ∧
+    storeLoopProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
+      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", true), ("constOps", false)] ∧
+      storeLoopProg.reports = true ∧
       ¬ ∃ path, storeLoopProg.Returns path :=
   ⟨by decide, by decide, storeLoop_no_run⟩
 
