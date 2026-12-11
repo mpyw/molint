@@ -15,7 +15,7 @@ import (
 
 const (
 	// leanMemMinCompared is how many programs the Lean model must have judged.
-	// Observed: 19177.
+	// Observed: 19178.
 	leanMemMinCompared = 4800
 	// leanMemMaxSkippedPercent is the share of the programs the test may drop.
 	// Observed: 12.

@@ -430,6 +430,18 @@ control "well-formedness drops the dead-check clause of the use" proof/Molint/Ni
     's/\n  && prog\.retV\.deadFree bad prog\.retCheck//' \
     ./proof/verify.sh
 
+# The soundness proof of proof/Molint/Memory (`Prog.reports_sound`). Each bug
+# builds the model and breaks a lemma of the proof.
+control "well-formedness drops the clause that every store takes a constant, so the proof of soundness breaks" proof/Molint/Memory/Wf.lean \
+    's/\("constOps", prog\.constOpsOk\)/("constOps", true)/' \
+    ./proof/verify.sh
+control "well-formedness asks a φ to reach its use, not to dominate it, so the proof of soundness breaks" proof/Molint/Memory/Wf.lean \
+    's/\| \.phi z => prog\.hasU z && prog\.dominates z b0/| .phi z => prog.hasU z \&\& prog.reaches z b0/' \
+    ./proof/verify.sh
+control "the rule lets a pointer that is checked not nil go on, so the proof of soundness breaks" proof/Molint/Memory/Rule.lean \
+    's/\| \.notNil => \(a, true\)/| .notNil => (a, false)/' \
+    ./proof/verify.sh
+
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
 # the real files.
 rebuild_lean
