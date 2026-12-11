@@ -2,41 +2,41 @@ import Molint.Memory.Search
 import Molint.Memory.Trace
 
 /-!
-# What `Prog.wf` leaves out
+# Why `Prog.wf` asks for dominance and constant stores
 
-`Prog.wf` is the class of programs the differential test holds to the
-claim "the rule reports a return exactly when some run returns the pair".
-The proof of that claim (INVARIANTS.md, rows M5 and M6) found that **the
-claim is false on `Prog.wf` as it stands**: each program here passes every
-clause of `Prog.wf`, the rule reports it, and no run returns the pair.
-`Search.lean`'s search shows the absence of a run for the first two, which
-have no cycle. The third needs a loop, and follows the shape of a run.
+The proof of soundness (INVARIANTS.md, row M5) found that the claim "the rule
+reports only a return that some run makes" is **false on the first
+version of `Prog.wf`**. Each program here passes every clause but the one
+named, the rule reports it, and no run returns the pair. `Search.lean`'s search
+shows the absence of a run for the first two, which have no cycle. The third
+needs a loop, and follows the shape of a run.
 
-| What `Prog.wf` allows                                              | Theorem               |
-| ------------------------------------------------------------------ | --------------------- |
-| a φ-node at the return whose block does not dominate it            | `phi_not_dominating_unsound` |
-| `u == nil` on a φ-node that no edge can bring a nil through        | `dead_phi_check_unsound`     |
-| two stores of φ-nodes of different blocks, in a loop               | `store_phis_incoherent_unsound` |
+| The clause that rejects it                                          | Theorem               |
+| ------------------------------------------------------------------- | --------------------- |
+| `placed`: a φ-node at the return whose block does not dominate it   | `phi_not_dominating_unsound` |
+| `constOps`: `u == nil` on a φ-node that no edge can bring a nil through, stored | `dead_phi_check_unsound`     |
+| `constOps`: two stores of φ-nodes of different blocks, in a loop    | `store_phis_incoherent_unsound` |
 
-* `placed` asks that a φ-node's block *reaches* the use. For a pair of φ-nodes
-  that is enough (`Molint.Pairing`), since the rule walks to the φ-node's block
-  and a run is built from there. A load's value depends on the whole path, so a
-  φ-node that is not visited on every path to the return makes the rule
-  judge a store that no run takes together with the φ-node's edge. go/ssa never
-  builds such a program, since a φ-node dominates its uses. The clause is to
-  say so.
+* `placed` first asked that a φ-node's block *reaches* the use. For a pair of
+  φ-nodes that is enough (`Molint.Pairing`), since the rule walks to the
+  φ-node's block and a run is built from there. A load's value depends on the
+  whole path, so a φ-node that is not visited on every path to the return
+  makes the rule judge a store that no run takes together with the φ-node's
+  edge. go/ssa never builds such a program, since a φ-node dominates its
+  uses: the clause now says so.
 * `deadCheck` is about a check on `&T{}` and on a load. A check
   `u == nil` on a φ-node whose operands cannot be nil is as dead, and
   `Tracer.Is` (internal/flow/tracer.go:75) counts it as a nil. It is the
-  accepted gap of `dead_check_unsound`, one level in.
+  accepted gap of `dead_check_unsound`, one level in. The program that shows
+  it stores the φ-node.
 * `coherent` is about the φ-nodes of an edge and of the return. The two stores
   that a pair of loads is read from take the pointer and the second result of
   one run, and two φ-nodes of different blocks in them are the case of
-  `incoherent_unsound`.
-
-The theorems that follow need these three clauses before M5 can be
-proved on a class that has φ-nodes. `Sound.lean` proves M5 where there is no
-φ-node of either variable.
+  `incoherent_unsound`. Rather than say that of every store, `constOps` asks
+  every store to take a constant, and a stored φ-node, which the rule reads
+  on the path to the store, not on the path to the load, is outside the class.
+  A φ-node that a φ-node takes after a branch store has its own program
+  (`phi_chain_unsound`, in `Counter.lean`).
 -/
 
 namespace Molint.Memory

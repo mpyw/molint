@@ -819,7 +819,7 @@ func leanMemWriteSources(t *testing.T, dir string) (map[string]string, []string)
 
 // leanMemFixedNames are the functions of leanMemFixedSource.
 var leanMemFixedNames = []string{
-	"WholeLoad", "LaterBlock", "LoopLoads", "LoopLoad", "LoopLoadU", "BareEach", "EarlyLoad", "NoKill", "LoadCheck", "LoadOperand", "Restore", "PhiAfterStore", "LoopPhi",
+	"WholeLoad", "LaterBlock", "LoopLoads", "LoopLoad", "LoopLoadU", "BareEach", "EarlyLoad", "NoKill", "LoadCheck", "LoadOperand", "Restore", "PhiAfterStore", "PhiChain", "LoopPhi",
 }
 
 // leanMemCollect lists the programs the model can read, in a fixed order,
@@ -973,6 +973,7 @@ var leanMemFixedWants = map[string]leanMemFixedWant{
 	"LoadOperand":   {"loadOperand", true, false},
 	"Restore":       {"constOps,loadOperand", true, false},
 	"PhiAfterStore": {"constOps,phiAfterStore", true, false},
+	"PhiChain":      {"phiAfterStore", true, false},
 	"LoopPhi":       {"phiAfterStore", true, false},
 }
 

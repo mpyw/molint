@@ -27,8 +27,9 @@ run.
 | every store ever made counted, not the last (`result_zero_nokill`) | `nokill_unsound` |
 | (clause `deadCheck`) `u == nil` on a load                    | `load_check_unsound`   |
 | (clause `loadOperand`) a φ-node takes a load                 | `load_operand_unsound` |
-| (clause `loadOperand`) a store takes a load                  | `restore_unsound`      |
-| (clause `phiAfterStore`) a store takes a φ-node after a branch store | `phi_after_store_unsound` |
+| (clauses `loadOperand`, `constOps`) a store takes a load     | `restore_unsound`      |
+| (clauses `phiAfterStore`, `constOps`) a store takes a φ-node after a branch store | `phi_after_store_unsound` |
+| (clause `phiAfterStore`) a φ-node takes a φ-node after a branch store, every store a constant | `phi_chain_unsound` |
 
 These theorems replace the former specs `pairing_load_whole` and
 `pairing_bare_return`, written in FSL and removed from the repository.
@@ -230,6 +231,26 @@ def phiAfterStoreProg : Prog where
   fu := true
   fs := true
 
+/-- A φ-node takes a φ-node whose block comes after a store on a branch:
+`var s error; var x *T; if c { s = &E{}; x = nil } else { x = &T{} };
+var y *T; if cond() { y = x } else { y = &T{} }; return y, s`. -/
+def phiChainProg : Prog where
+  blocks :=
+  [
+    ⟨false, false, [], [(.allocS true)]⟩,
+    ⟨false, false, [⟨0, .nilC, .absent, .bad⟩], [(.storeS .good)]⟩,
+    ⟨true, false, [⟨1, .nilC, .absent, .bad⟩, ⟨3, .lit, .absent, .bad⟩], []⟩,
+    ⟨false, false, [⟨0, .nilC, .absent, .bad⟩], []⟩,
+    ⟨false, false, [⟨2, .nilC, .absent, .bad⟩], []⟩,
+    ⟨true, false, [⟨4, (.phi 2), .absent, .bad⟩, ⟨6, .lit, .absent, .bad⟩], [.loadS]⟩,
+    ⟨false, false, [⟨2, .nilC, .absent, .bad⟩], []⟩]
+  ret := 5
+  retP := (.phi 5)
+  retCheck := .absent
+  retS := (.load 5 0)
+  fu := false
+  fs := true
+
 /-! ## The theorems -/
 
 /-- **A load judged whole beside a φ-node is unsound.** The rule that asks
@@ -319,13 +340,26 @@ theorem restore_unsound :
 
 /-- **A store of a φ-node after a branch store is unsound.** The rule reads
 the φ-node's edges without asking which arm the bad store came from: the nil
-edge is the other arm. -/
+edge is the other arm. The program breaks `constOps` too, so that
+`phi_chain_unsound` is what shows `phiAfterStore` is needed. -/
 theorem phi_after_store_unsound :
     phiAfterStoreProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
       ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", false), ("constOps", false)] ∧
       phiAfterStoreProg.reports = true ∧ ¬ ∃ path, phiAfterStoreProg.Returns path := by
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1].getD b 0) (d := 2)
+    (by decide) (by decide) rfl (by decide) (by decide)
+
+/-- **A φ-node that takes a φ-node after a branch store is unsound, even when every store
+is a constant.** The rule reads the load along the edge of the return's φ-node as the stores
+that reach the join, the good one and the bad one, and the join's φ-node along its own edges
+as the nil of the branch that stored the good one: the pair is no run. -/
+theorem phi_chain_unsound :
+    phiChainProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
+      ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", false), ("constOps", true)] ∧
+      phiChainProg.reports = true ∧ ¬ ∃ path, phiChainProg.Returns path := by
+  refine ⟨by decide, by decide, ?_⟩
+  exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1, 3, 4, 3].getD b 0) (d := 4)
     (by decide) (by decide) rfl (by decide) (by decide)
 
 end Molint.Memory
