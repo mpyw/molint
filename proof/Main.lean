@@ -3,6 +3,7 @@ import Molint.Pairing.Rule
 import Molint.ReturnStore.Run
 import Molint.NilValue.Json
 import Molint.Memory.Json
+import Molint.ResultZeroEscape.Rule
 
 /-!
 The model as a program, for the differential tests in the Go packages.
@@ -86,6 +87,43 @@ def returnStore (j : Json) : Except String Json := do
   return Json.mkObj [("reports", toJson prog.reports),
     ("returnsNil", toJson (decide (prog.Returns .nilC)))]
 
+namespace RZEscape
+
+abbrev Op := Molint.ResultZeroEscape.Op
+abbrev Block := Molint.ResultZeroEscape.Block
+abbrev Prog := Molint.ResultZeroEscape.Prog
+
+def opOf (j : Json) : Except String Op :=
+  match j.getStr? with
+  | .ok "plain" => .ok .plain
+  | .ok "call" => .ok .call
+  | .ok "hold" => .ok .hold
+  | .ok "pass" => .ok .pass
+  | .ok "storeZero" => .ok (.store true)
+  | .ok "storeOther" => .ok (.store false)
+  | .ok "alloc" => .ok .alloc
+  | .ok "read" => .ok .read
+  | .ok other => .error s!"unknown instruction {other}"
+  | .error e => .error e
+
+def blockOf (j : Json) : Except String Block := do
+  return { ops := ← (← j.getObjValAs? (List Json) "ops").mapM opOf
+           preds := ← j.getObjValAs? (List Nat) "preds" }
+
+def progOf (j : Json) : Except String Prog := do
+  return { blocks := ← (← j.getObjValAs? (List Json) "blocks").mapM blockOf }
+
+/-- `resultzeroescape`: whether the program passes `Prog.wf`, and the slots
+`[block, index]` of the stores that the rule reports. The rule is run on a
+program that fails the check too: the theorems say nothing of it, but the
+port must still be Go's. -/
+def run (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  return Json.mkObj [("wf", toJson prog.wf),
+    ("reported", toJson (prog.reported.map fun s => [s.1, s.2]))]
+
+end RZEscape
+
 def answer (line : String) : Json :=
   let r : Except String Json := do
     let j ← Json.parse line
@@ -94,6 +132,7 @@ def answer (line : String) : Json :=
     | "returnstore" => returnStore j
     | "nilvalue" => Molint.NilValue.answer j
     | "memory" => Molint.Memory.Json.memory j
+    | "resultzeroescape" => RZEscape.run j
     | other => throw s!"unknown function {other}"
   match r with
   | .ok v => v

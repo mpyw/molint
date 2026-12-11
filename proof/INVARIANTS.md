@@ -144,3 +144,47 @@ The model is `proof/Molint/Memory/`. It extends the program with one pointer var
 | M11 | `Tracer.Is` and `Tracer.load` recurse without end on a variable that a loop stores a load of: `u = &T{}; for cond() { x := u; u = x }; return` in a function with a `defer` and a named result. The analyzer overflows its stack | Open | Found by the generator and not fixed here (`internal/flow/tracer.go:84` calls `load`, `tracer.go:132` calls `Is`, with no visiting set). The generator writes a store of a temporary only outside a loop, so that the test does not crash. A fix needs a visiting set for loads, as `Tracer.phi` has for φs |
 
 Shapes that the test holds a floor for: stores in loops, an `if` before and after a load, a load in a later block than a φ, the second result loaded early and stored after (and the pointer), both loads dominating or neither, and an escaped variable. Each floor is a third of what the last run generated, with the count beside it in `internal/pair_mem_lean_shapes_test.go`.
+
+# Result-zero after the address escapes
+
+This section lists what the rule for a store after the address escapes relies on, and how each item is checked. It covers `flow.EscapedStoresRead` in `internal/flow/escape.go`, `readAfterEscape` in `internal/resultzero.go`, and `proof/Molint/ResultZeroEscape/`. The ids start with `ZE`. The status key and the way the links chain are the same as above, with `TestResultZeroEscapeAgreesWithLean` as the differential test. It generates about 4,500 functions in the shape `var r mo.Result[int]`, statements that take the address out, store, run code or branch, and a read. It reads each one's SSA into the model, and compares the verdict of the model with what `checkResultZero` reports at each store into `r`.
+
+## What each theorem assumes
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| ZES1 | An instruction is one of seven kinds for the variable `r`: plain, a call that may run code, a use of `&r` that runs no code (hold), one that runs code (pass), a store, the allocation, or a direct read | Diff | `leanEscOp` classifies by a list of its own, not by calling the rule. A function with an instruction it does not know is skipped by kind, and any difference with the rule fails the test |
+| ZES2 | `Preds` and `Succs` list the same edges, as many times each | Diff | `leanEscEdges` fails the test on a block where they differ |
+| ZES3 | A store puts the zero `Result` when its value is the zero constant. A call's result and a copy of `r` do not | Diff | `leanEscStored` skips any other value, "a stored value of kind". The tracer's judgement of an arbitrary value is the subject of the result-zero value model, not of this slice |
+| ZES4 | The function has one variable named `r` whose address is taken. A variable with no address taken is lifted by SSA and has no escape | Diff | `leanEscReadFunc` skips "N allocations of r: its address is not taken". About 7% of the generated functions |
+| ZES5 | A load that only feeds stores back into `r` is not a read, and its store-back is a store of a value that is not the zero | Diff | `leanEscOnlyFeedsStores` reads it as the rule's `escapeSelfCopy` does. The `copyBack` statement and the deferred named results generate it, and the analyzer agrees with the model on all of them. It is an accepted miss (ZEG2) |
+| ZES6 | The recover block of a function with a `defer` has no predecessor and is left out. Block 0 starts at the allocation, since nothing before it can touch `r` | Diff | The named results with deferred literals are compared. A recover block that is a predecessor fails the test |
+| ZES7 | Code that runs once the address is out may write `r`, with the zero, with another value, or not at all. Where the address went is not known | Out of scope | A premise of the rule, written in `Run.lean` as `Exec`. Each rejected design in `design/implementation.md` is a counterexample to the opposite premise |
+| ZES8 | `Prog.wf`: the entry exists and has no predecessor, every predecessor is a block, the allocation is the first instruction of the entry and the only one, and every block is reached from the entry | Lean + diff | Decidable. The test asks the model for it on every program. The generated functions are well-formed, except the family of a variable declared in a loop, which must not be. The allocation clause is needed: ZEG1 |
+| ZES9 | The walk of `storesUntil` finds the stores that a search of the graph by rounds finds, and `escapeBefore` the blocks that a search finds | Lean | `Prog.search_sound`, `Prog.search_complete`, `Prog.hits_iff`, `Prog.escapeBefore_iff` |
+| ZES10 | The rule reports at the position of the store, and nowhere else once the address has escaped | Diff | The test compares each store into `r`, and fails on a report inside a function with an escape that is not at one |
+
+## What is proved
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| ZEP1 | **Soundness.** On a program that passes `Prog.wf`, a report means a run reaches a read of `r` after the store, the address was out when the store ran, no code ran since, and `r` holds the stored zero, whatever the holder does | Lean | `Prog.reports_sound` |
+| ZEP2 | **Completeness.** A run that reads the stored zero, with the address out when the store ran and no code since, is reported, on any run and whatever the holder does. It needs only that predecessors are blocks | Lean | `Prog.reports_complete` |
+| ZEP3 | A report is exactly such a run | Lean | `Prog.reports_iff` |
+| ZEP4 | **Interruption means no report.** A store that every walk to a read leaves through an instruction that stops, or that no read sees, is not reported | Lean | `Prog.no_report_when_interrupted`, `Prog.no_report_when_no_clean_read` |
+| ZEP5 | A program with no instruction that uses the address reports nothing | Lean | `Prog.silent_without_escape` |
+| ZEP6 | Each row of "After the address escapes" in `design/rules.md` is a program, and the model reports it as the table says | Lean | `sinkThenZero_reported`, `zeroThenArithmetic_reported`, `initThenDecode_silent`, `zeroThenHold_silent`, `heldThenCall_silent`, `zeroThenOverwrite_silent`, `onePathIsEnough_reported`, `escapeOnOnePath_reported`, `resetInLoop_silent`, `deferRewrites_silent`, `twoZeroes_reported` |
+| ZEP7 | Reporting every zero stored into an escaped variable is unsound | Lean | `every_escaped_store_unsound` |
+| ZEP8 | Stopping only at a call that takes `&r` is unsound, and a holder can erase the zero | Lean | `only_addr_calls_stop_unsound`, `heldThenCall_erased` |
+| ZEP9 | Reporting only when every path from the store is clean is incomplete | Lean | `every_path_clean_incomplete` |
+| ZEP10 | The Lean port is the Go rule, on about 4,200 compared functions, and the design's answer for the first store of each hand-written shape is the analyzer's | Diff | `TestResultZeroEscapeAgreesWithLean`, with a floor for each statement kind and each shape. `scripts/controls.sh` seeds fifteen bugs in the Go code, nine in the port and six in the proofs |
+
+## Gaps
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| ZEG1 | When `r` is declared inside a loop, `for { var r mo.Result[int]; r = zero; holder.p = &r; use(r) }` is reported at the store, though `design/rules.md` lists "the store comes before the escape" as not reported. `escapeBefore` takes the escape that the loop brings back, which is the address of the variable of the round before. No run reads the store with the address out. The zero is the value the read sees, so nothing wrong is reported, but the row is not what the rule does | Lean + diff | `declaredInLoop_reported`, `declaredInLoop_not_wf`, `declaredInLoop_needs_wf` prove it. The test generates the family, 193 functions, and holds the analyzer to the model on them. The Go code is not fixed |
+| ZEG2 | `x := r; r = x; use(r)` after the address escaped is not reported, since the copy only feeds the store back. The zero is still what the read sees | Diff | The `copyBack` statement. The analyzer and the model both stay silent. A report would need the rule to follow the copy |
+| ZEG3 | A function literal that loads `r` reads it later, when it runs. That read is not one of the function's | Out of scope | `loadClosure`: the model takes the making of the closure as plain, as the rule does |
+| ZEG4 | A store of a value that is not the zero constant, such as a parameter or a φ of two values, may still be the zero | Out of scope | The stored value is the flag of the store (ZES3). The tracer's judgement is the subject of the result-zero value model |
+| ZEG5 | `go/ssa` builds the graph and the instructions as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |

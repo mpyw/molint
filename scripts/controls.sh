@@ -88,6 +88,7 @@ rebuild_lean() { (cd proof && lake build molintmodel >/dev/null 2>&1); }
 
 leandiff=(go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal)
 memdiff=(go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal)
+rzescape=(go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal)
 
 # The Go rule. Each bug is a plausible slip in internal/flow/pair.go, and the
 # differential test must see it on some generated function.
@@ -121,6 +122,55 @@ control "a φ checked nil makes no value nil" internal/flow/pair.go \
 control "a check that u is not nil settles nothing" internal/flow/pair.go \
     's/return a, nonNil$/return a, nonNil && false/m' \
     "${leandiff[@]}"
+
+# The Go rule after the address escapes. Each bug is a plausible slip in
+# internal/flow/escape.go, or in the walk it uses, and the differential test
+# must see it on some generated function.
+control "an ordinary call does not stop the walk" internal/flow/escape.go \
+    's/return !ok \|\| !escapePlainBuiltin\(b\.Name\(\)\)/return ok \&\& !escapePlainBuiltin(b.Name())/' \
+    "${rzescape[@]}"
+control "only a call that takes the address stops the walk" internal/flow/escape.go \
+    's/return !ok \|\| !escapePlainBuiltin\(b\.Name\(\)\)/return (!ok || !escapePlainBuiltin(b.Name())) \&\& slices.Contains(in.Call.Args, ssa.Value(a))/' \
+    "${rzescape[@]}"
+control "a channel receive does not stop the walk" internal/flow/escape.go \
+    's/return in\.Op == token\.ARROW/return in.Op == token.ARROW \&\& false/' \
+    "${rzescape[@]}"
+control "a store through a pointer of the same type does not stop the walk" internal/flow/escape.go \
+    's/return escapeMayAlias\(a, in\.Addr\)/return escapeMayAlias(a, in.Addr) \&\& false/' \
+    "${rzescape[@]}"
+control "an instruction the rule does not list does not stop the walk" internal/flow/escape.go \
+    's/(\*ssa\.TypeAssert:\n\t\treturn false\n\t\}\n\treturn )true/${1}false/' \
+    "${rzescape[@]}"
+control "no instruction stops the walk" internal/flow/escape.go \
+    's/bool \{ return escapeInterrupts\(a, in\) \}/bool { return escapeInterrupts(a, in) \&\& false }/' \
+    "${rzescape[@]}"
+control "a load that only stores back into the variable is a read" internal/flow/escape.go \
+    's/return len\(refs\) > 0/return false/' \
+    "${rzescape[@]}"
+control "an escape later in the block of the store counts as before it" internal/flow/escape.go \
+    's/slices\.Index\(b\.Instrs, e\) < slices\.Index/slices.Index(b.Instrs, e) > slices.Index/' \
+    "${rzescape[@]}"
+control "the block of an escape is reached from it with no edge" internal/flow/escape.go \
+    's/work := slices\.Clone\(b\.Succs\)/work := []*ssa.BasicBlock{b}/' \
+    "${rzescape[@]}"
+control "a store is reported whether or not the address escaped before it" internal/resultzero.go \
+    's/if readAfterEscape\(a, in\) \{/if readAfterEscape(a, in) || true {/' \
+    "${rzescape[@]}"
+control "a function literal that only loads the variable takes its address out" internal/flow/tracer.go \
+    's/!tracerFollows\(fn\.FreeVars\[i\], fn\.FreeVars\[i\]\.Referrers\(\), true\)/(!tracerFollows(fn.FreeVars[i], fn.FreeVars[i].Referrers(), true) || true)/' \
+    "${rzescape[@]}"
+control "storing the address in a field does not take it out" internal/flow/tracer.go \
+    's/if onlyLoads \|\| r\.Val == addr \{/if onlyLoads {/' \
+    "${rzescape[@]}"
+control "the walk goes back along the first predecessor only" internal/flow/store.go \
+    's/for _, p := range b\.Preds \{/for _, p := range b.Preds[:min(1, len(b.Preds))] {/' \
+    "${rzescape[@]}"
+control "a store is found only when every path from it is clean" internal/flow/store.go \
+    's/var out \[\]storeDef\n\tseen := /var out []storeDef\n\tdead := false\n\tseen := /; s/if stopped \{\n\t\t\treturn\n\t\t\}/if stopped {\n\t\t\tdead = true\n\t\t\treturn\n\t\t}/; s/walk\(b, end\)\n\treturn out/walk(b, end)\n\tif dead {\n\t\treturn nil\n\t}\n\treturn out/' \
+    "${rzescape[@]}"
+control "the block of the read is not entered again by a loop" internal/flow/store.go \
+    's/walk\(b, end\)\n\treturn out/seen[b] = true\n\twalk(b, end)\n\treturn out/' \
+    "${rzescape[@]}"
 
 # The Lean port. The proofs hold for any rule that passes the checks of
 # Prog.wf, since a theorem is about the rule it reads, so a bug in the port
@@ -223,6 +273,34 @@ control "the generator writes no store of a temporary" internal/pair_mem_lean_ge
     's/w\.store = r\.IntN\(10\)/w.store = 0/' \
     "${memdiff[@]}"
 
+control --lean "the Lean port counts an escape later in the block as before the store" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/decide \(e\.2 < i\)/decide (e.2 > i)/' \
+    "${rzescape[@]}"
+control --lean "the Lean port does not stop at a call that takes the address" proof/Molint/ResultZeroEscape/Model.lean \
+    's/(\| \.call => true\n  \| \.pass => )true/${1}false/' \
+    "${rzescape[@]}"
+control --lean "the Lean port does not stop at a call" proof/Molint/ResultZeroEscape/Model.lean \
+    's/(def Op\.stops : Op → Bool\n  \| \.call => )true/${1}false/' \
+    "${rzescape[@]}"
+control --lean "the Lean port goes back along the first predecessor only" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\| \.opened => prog\.preds q/| .opened => (prog.preds q).take 1/' \
+    "${rzescape[@]}"
+control --lean "the Lean port takes a call that passes the address for a read" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/prog\.slotsWhere \(· == \.read\)/prog.slotsWhere fun o => o == .read || o == .pass/' \
+    "${rzescape[@]}"
+control --lean "the Lean port reports a store the address did not escape before" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/reached\.contains s && prog\.escapeBefore s\.1 s\.2/reached.contains s/' \
+    "${rzescape[@]}"
+control --lean "the Lean port runs out of rounds" proof/Molint/ResultZeroEscape/Model.lean \
+    's/close prog\.n step \(prog\.n \+ 1\) \(closeStep prog\.n step init\)/close prog.n step 1 (closeStep prog.n step init)/' \
+    "${rzescape[@]}"
+control --lean "the Lean model answers that every program of the escape rule is well-formed" proof/Main.lean \
+    's/\("wf", toJson prog\.wf\),\n    \("reported"/("wf", toJson true),\n    ("reported"/' \
+    "${rzescape[@]}"
+control --lean "the Lean port drops the allocation clauses of well-formedness" proof/Molint/ResultZeroEscape/Model.lean \
+    's/  && decide \(prog\.opAt \(0, 0\) = \.alloc\)\n//; s/decide \(prog\.opAt \(b, i\) ≠ \.alloc\) \|\| \(b == 0 && i == 0\)/true/' \
+    "${rzescape[@]}"
+
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
 control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
@@ -250,6 +328,24 @@ control "a proof file is not imported" proof/Molint.lean \
     's/import Molint\.Pairing\.Counter\n//' \
     ./proof/verify.sh
 
+control "a hold of the address is no escape in the rule" proof/Molint/ResultZeroEscape/Model.lean \
+    's/(def Op\.escapes : Op → Bool\n  \| \.hold => )true/${1}false/' \
+    ./proof/verify.sh
+control "the rule runs out of rounds" proof/Molint/ResultZeroEscape/Model.lean \
+    's/close prog\.n step \(prog\.n \+ 1\) \(closeStep prog\.n step init\)/close prog.n step 1 (closeStep prog.n step init)/' \
+    ./proof/verify.sh
+control "the rule takes a call that passes the address for a read" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/prog\.slotsWhere \(· == \.read\)/prog.slotsWhere fun o => o == .read || o == .pass/' \
+    ./proof/verify.sh
+control "well-formedness drops the clause that no other allocation exists" proof/Molint/ResultZeroEscape/Model.lean \
+    's/decide \(prog\.opAt \(b, i\) ≠ \.alloc\) \|\| \(b == 0 && i == 0\)/true/' \
+    ./proof/verify.sh
+control "a proof of the escape rule skips the kernel's check" proof/Molint/ResultZeroEscape/Counter.lean \
+    's/\nnamespace Molint\.ResultZeroEscape\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.ResultZeroEscape\n/' \
+    ./proof/verify.sh
+control "a proof file of the escape rule is not imported" proof/Molint.lean \
+    's/import Molint\.ResultZeroEscape\.Counter\n//' \
+    ./proof/verify.sh
 # The proofs of proof/Molint/Memory. Each bug builds, and breaks a theorem.
 control "the rule reads the first store of a block, not the last, so a store no longer kills the zero" proof/Molint/Memory/Rule.lean \
     's/\(\(List\.range end_\)\.reverse\)\.find\?/(List.range end_).find?/' \
