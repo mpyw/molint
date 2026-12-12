@@ -24,6 +24,12 @@ import Molint.NilValue.Run
 import Molint.NilValue.Graph
 import Molint.NilValue.Sound
 import Molint.NilValue.Complete
+import Molint.Oracle.Walk
+import Molint.Oracle.Reach
+import Molint.Oracle.Runs
+import Molint.Pairing.Runs
+import Molint.Memory.Runs
+import Molint.NilValue.Runs
 import Molint.NilValue.Silent
 import Molint.NilValue.Counter
 import Molint.NilValue.Json

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Molint.Pairing.Rule
+import Molint.Pairing.Runs
 import Molint.LocalStore.Json
 import Molint.ReturnStore.Run
 import Molint.NilValue.Json
@@ -64,6 +65,17 @@ def pairing (j : Json) : Except String Json := do
   let prog ← progOf (← j.getObjVal? "prog")
   let wf := prog.wf
   return Json.mkObj [("wf", toJson wf), ("reports", toJson prog.reports)]
+
+/-- `pairingruns`: the pairs of values that the runs of the program within
+`budget` calls give at its return, and whether the search ran out of `fuel`.
+`cost` is how many calls each block makes. -/
+def pairingRuns (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  let cost ← j.getObjValAs? (List Nat) "cost"
+  let budget ← j.getObjValAs? Nat "budget"
+  let fuel ← j.getObjValAs? Nat "fuel"
+  let (found, cut) := prog.runs cost budget fuel
+  return Json.mkObj [("cut", toJson cut), ("pairs", toJson (found.map fun (p, s) => [p.name, s.name]))]
 
 def operandOf : String → Except String Molint.ReturnStore.Operand
   | "nil" => .ok .nilC
@@ -133,7 +145,10 @@ def answer (line : String) : Json :=
     | "localstore" => Molint.LocalStore.answer j
     | "returnstore" => returnStore j
     | "nilvalue" => Molint.NilValue.answer j
+    | "nilvalueruns" => Molint.NilValue.runsAnswer j
+    | "pairingruns" => pairingRuns j
     | "memory" => Molint.Memory.Json.memory j
+    | "memoryruns" => Molint.Memory.Json.memoryRuns j
     | "resultzeroescape" => RZEscape.run j
     | other => throw s!"unknown function {other}"
   match r with
