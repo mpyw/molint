@@ -232,3 +232,16 @@ This section lists what the rule for the load of one variable that SSA does not 
 | LSG4 | A store of a φ, a conversion or a load into `p` is not modelled | Out of scope | LSS2: the test skips such a function. The nil value model reads a φ, and the memory model reads a load as an operand. This one reads neither. A store back of a load of `p` in a loop is M11 |
 | LSG5 | Several variables in memory are not modelled | Out of scope | The test skips "two variables named p". A second variable adds nothing a store does not already model |
 | LSG6 | `go/ssa` builds the graph and the instructions as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
+
+## The oracle: the run semantics against real execution
+
+A draft family. The Lean run semantics (`Prog.Returns` and its relatives) is held to real Go execution of the generated functions, not only the rule to the analyzer.
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| OR1 | The search over states lists exactly the values the runs within a budget of calls give, when it was not cut | Lean | `NilValue.Prog.runs_iff`, `runs_iff_returns`; `Pairing.Prog.runs_iff`, `runs_iff_returns`; `Memory.Prog.runs_iff`, `runs_iff_returns`; `Oracle.runs_iff`, `Oracle.search_sound`, `Oracle.search_complete` |
+| OR2 | What a real return hands back is in what the model lists, on the same budget | Diff | `TestNilValueMatchesRuns`, `TestResultZeroMatchesRuns`, `TestPairingMatchesRuns` |
+| OR3 | A function that branches on nothing but a choice has exactly the runs the model lists | Diff | the same tests, "no other branch" shapes |
+| OR4 | A run that hands back the zero value from constants is a return the analyzer reports, and with no other branch the analyzer reports exactly those | Diff | the same tests, after the larger budgets |
+
+Not done: the memory pairing, return store, local store and result-zero escape oracles. `Memory.Prog.runs` has no Go test, and the others have no run enumerator. No control in `scripts/controls.sh` seeds a bug in a run semantics or the harness yet.
