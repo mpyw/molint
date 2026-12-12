@@ -54,6 +54,14 @@ import Molint.Memory.Sound
 import Molint.Memory.SoundStep
 import Molint.Memory.SoundTerm
 import Molint.Memory.SoundMain
+import Molint.Memory.CompleteDefs
+import Molint.Memory.CompleteWalk
+import Molint.Memory.CompleteScan
+import Molint.Memory.CompleteRead
+import Molint.Memory.CompleteFound
+import Molint.Memory.CompleteSearch
+import Molint.Memory.CompleteChain
+import Molint.Memory.Complete
 import Molint.ResultZeroEscape.Model
 import Molint.ResultZeroEscape.Rule
 import Molint.ResultZeroEscape.Run
