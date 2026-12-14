@@ -327,12 +327,12 @@ var leanMemShapes = []leanMemShape{
 	{"φ-nodes of two blocks stored (issue #65)", 82, false, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.storedPhiBlocks() > 1
 	}},
-	// observed 427
-	{"φ-nodes of two blocks stored in two blocks of a loop", 142, false, func(c *leanMemCase, g *leanMemGraph) bool {
+	// observed 418
+	{"φ-nodes of two blocks stored in two blocks of a loop", 139, false, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.prog.splitStores(g)
 	}},
-	// observed 139
-	{"φ-nodes of two blocks stored in two blocks of a loop, reported", 46, false, func(c *leanMemCase, g *leanMemGraph) bool {
+	// observed 165
+	{"φ-nodes of two blocks stored in two blocks of a loop, reported", 55, false, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.reports && c.prog.splitStores(g)
 	}},
 }

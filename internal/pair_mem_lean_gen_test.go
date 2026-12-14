@@ -122,7 +122,7 @@ func (g *leanMemGen) function(name string) string {
 		g.line(1, "u, s = %s, %s", g.pointer(), g.secondValue())
 	}
 	switch {
-	case g.rounds.IntN(16) == 0:
+	case g.w.store > 0 && g.rounds.IntN(16) == 0:
 		g.roundsLoop(1)
 		g.ret(1)
 	case !g.block(1, 0, false, 2+g.r.IntN(5)):
@@ -341,10 +341,11 @@ func (g *leanMemGen) loop(depth, loops int) {
 	g.line(depth, "}")
 }
 
-// roundsLoop writes the loop of SplitRounds with values of its own: the
-// header has a φ-node of a temporary of each kind, and the body copies the
-// pointer one into x, may overwrite x, stores x into u, and on a branch of
-// its own stores the other temporary into s. Two stores of different rounds
+// roundsLoop writes the loop of SplitRounds with values of its own, in a
+// function that stores temporaries. The header has a φ-node of a temporary
+// of each kind. The body copies the pointer one into x, may overwrite x,
+// stores x into u, and on a branch of its own stores the other temporary
+// into s. Two stores of different rounds
 // then hold φ-nodes of two blocks, the join's and the header's. The loop
 // that copies the second result into x instead is missed by the rule
 // (proof/INVARIANTS.md, M13), so it is not written.
