@@ -289,7 +289,8 @@ theorem sr_pairGo_const {prog : Prog} {f : Nat} (hf1 : 1 ≤ f) (seen : List Key
       ((pairGo prog 1 [] { ref := op, check := chk, flag := flag } sop).1, seen) := by
   obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
   cases op <;> simp [PRef.isConst] at hop <;> cases sop <;> simp [SRef.isConst] at hsop <;>
-    cases chk <;> simp [pairGo, Alt.settle, blockOf, Prog.followedP, Prog.followedS]
+    cases chk <;> simp [pairGo, Alt.settle, Prog.pairBlock, blockOf, Prog.followedP,
+      Prog.followedS]
 
 /-- The judge of `pairStores` in `pairGo` is `jv`, once there is fuel. -/
 theorem sr_judge {prog : Prog} (hf : prog.WfFacts) {f : Nat} (hf1 : 1 ≤ f) (flag : Bool)
@@ -336,15 +337,15 @@ theorem sr_followedS {prog : Prog} {r : SRef} {gl : Pos} (h : prog.followedS r =
 φ-node that is not judged true, or its key was entered. -/
 def sr_Covered (prog : Prog) (S : List Key) (p0 : Alt) (g : SRef) : Prop :=
   ∀ p nn, p0.settle = (p, nn) →
-    nn = true ∨ (blockOf p g = none ∧ ¬ prog.Leaf p g) ∨
-      (∃ blk, blockOf p g = some blk ∧ ((p.ref, g, p.flag) : Key) ∈ S)
+    nn = true ∨ (prog.pairBlock p g = none ∧ ¬ prog.Leaf p g) ∨
+      (∃ blk, prog.pairBlock p g = some blk ∧ ((p.ref, g, p.flag) : Key) ∈ S)
 
 /-- The settled pair a key stands for. -/
 def sr_alt (κ : Key) : Alt := ⟨κ.1, .absent, κ.2.2⟩
 
 /-- Every step from the entered key `κ` reads a pair that is covered. -/
 def sr_Closed (prog : Prog) (S : List Key) (κ : Key) : Prop :=
-  ∀ blk, blockOf (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
+  ∀ blk, prog.pairBlock (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
     ∀ pa ∈ prog.stepP blk k (sr_alt κ), ∀ ga ∈ prog.stepS blk k κ.2.1, sr_Covered prog S pa ga
 
 /-- The result `r` of a search from the set `S`: it adds keys `ex` to the set, and when it is
@@ -434,7 +435,7 @@ theorem sr_edgeLoop {prog : Prog} {blk : Nat} {p : Alt} {g : SRef}
 `jv` says. It returns `false` only when no pair of stores the walk reaches is judged true, that is,
 when the pair is not a `Prog.Leaf`. -/
 theorem sr_leafRes {prog : Prog} (hf : prog.WfFacts) {p0 p : Alt} {g : SRef} {pl gl : Pos}
-    (hs : p0.settle = (p, false)) (hb : blockOf p g = none)
+    (hs : p0.settle = (p, false)) (hb : prog.pairBlock p g = none)
     (hP : prog.followedP p.ref = some pl) (hG : prog.followedS g = some gl)
     (hpl : pl.blk < prog.n) (hgl : gl.blk < prog.n)
     {J : List Key → Pos → Pos → Bool × List Key}
@@ -469,7 +470,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
     cases nn
     · simp only [Bool.false_eq_true, ↓reduceIte]
       have hp : p.ref.InUniv prog := sr_settle hs hp0
-      cases hb : blockOf p g with
+      cases hb : prog.pairBlock p g with
       | none =>
         simp only
         have hf1 : 1 ≤ f := by omega

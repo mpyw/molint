@@ -584,8 +584,9 @@ func leanCollect(t *testing.T, sink *leanSink, sources map[string]string, paths 
 	return cases, skipped
 }
 
-// leanFixed holds the known false positive: u and err are φs of two blocks,
-// so the program is not coherent, and the rule reports it.
+// leanFixed holds the former false positive of issue #65: u and err are φs of
+// two blocks, so the program is not coherent. The rule takes the later block
+// first, and reports it no more.
 func leanFixed(t *testing.T, cases []*leanCase) {
 	t.Helper()
 	found := 0
@@ -596,8 +597,8 @@ func leanFixed(t *testing.T, cases []*leanCase) {
 		found++
 		prog, _ := json.Marshal(c.prog)
 		t.Logf("Mismatched, as the model reads it: %s", prog)
-		if c.wf || !c.reports || !c.analyzer {
-			t.Errorf("Mismatched: wf %v, the Lean model reports %v, the analyzer reports %v; want false, true, true", c.wf, c.reports, c.analyzer)
+		if c.wf || c.reports || c.analyzer {
+			t.Errorf("Mismatched: wf %v, the Lean model reports %v, the analyzer reports %v; want false, false, false", c.wf, c.reports, c.analyzer)
 		}
 	}
 	if found != 1 {

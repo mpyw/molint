@@ -30,6 +30,7 @@ run.
 | (clauses `loadOperand`, `constOps`) a store takes a load     | `restore_unsound`      |
 | (clauses `phiAfterStore`, `constOps`) a store takes a φ-node after a branch store | `phi_after_store_unsound` |
 | (clause `phiAfterStore`) a φ-node takes a φ-node after a branch store, every store a constant | `phi_chain_unsound` |
+| a load stored back into its variable in a loop (issue #61)  | `storeBack_silent`, `storeBackNil_reported` |
 
 These theorems replace the former specs `pairing_load_whole` and
 `pairing_bare_return`, written in FSL and removed from the repository.
@@ -361,5 +362,51 @@ theorem phi_chain_unsound :
   refine ⟨by decide, by decide, ?_⟩
   exact Prog.no_run_of_search (r := fun b => [0, 1, 2, 1, 3, 4, 3].getD b 0) (d := 4)
     (by decide) (by decide) rfl (by decide) (by decide)
+
+/-! ## A store back in a loop (issue #61)
+
+`x := u; u = x` in a loop stores the load's own value back. The stores that
+reach the load include that store-back, so judging the load meets the load
+again. The Go tracer once recursed without end there, and so did the pairing
+walk for a pair of such loads. Both now keep the loads and pairs being judged,
+and take a cycle back to one as bringing nothing, as for a φ-node. This port
+bounds the depth by fuel instead (`Prog.wholeFuel`, `Prog.fuel`), which gives
+the same verdict, since a value is bad on some run when it is bad along a
+chain of stores that repeats no load. The two programs fail `loadOperand` and
+`constOps`, so no soundness theorem covers them: these theorems give the
+verdict, and `TestMemoryPairingAgreesWithLean` holds the analyzer to it on
+`StoreBack` and `StoreBackNil` and on the generated store-backs in loops. -/
+
+/-- `u = &T{}; s = true; for cond() { x := u; u = x }; return`, with a
+`defer` that keeps `u` and `s` in memory. Block 1 is the loop body, 3 its
+header, 2 the exit. -/
+def storeBackProg : Prog where
+  blocks :=
+  [ ⟨false, false, [], [.allocU, .allocS false, .storeU .lit .absent, .storeS .bad]⟩,
+    ⟨false, false, [⟨3, .nilC, .absent, .bad⟩], [.loadU, .storeU (.load 1 0) .absent]⟩,
+    ⟨false, false, [⟨3, .nilC, .absent, .bad⟩], [.loadU, .loadS]⟩,
+    ⟨false, false, [⟨0, .nilC, .absent, .bad⟩, ⟨1, .nilC, .absent, .bad⟩], []⟩]
+  ret := 2
+  retP := .load 2 0
+  retCheck := .absent
+  retS := .load 2 1
+  fu := true
+  fs := true
+
+/-- **The store-back of `&T{}` is not reported.** -/
+theorem storeBack_silent : storeBackProg.reports = false := by decide
+
+/-- The same with no `u = &T{}`: `u` is nil before the loop, and the
+store-back keeps it. -/
+def storeBackNilProg : Prog :=
+  { storeBackProg with
+    blocks := [⟨false, false, [], [.allocU, .allocS false, .storeS .bad]⟩] ++ storeBackProg.blocks.drop 1 }
+
+/-- **The store-back of nil is reported, and a run returns the pair**: the
+loop runs no round. -/
+theorem storeBackNil_reported :
+    storeBackNilProg.reports = true ∧ ∃ path, storeBackNilProg.Returns path := by
+  refine ⟨by decide, ?_⟩
+  exact Prog.search_sound (d := 3) .nil (by decide)
 
 end Molint.Memory

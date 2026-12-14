@@ -42,10 +42,10 @@ def Prog.Leaf (prog : Prog) (p : Alt) (g : SRef) : Prop :=
 
 /-- A pair is reported: the rule's steps, with no `seen` set and no fuel. -/
 inductive Reaches (prog : Prog) : Alt → SRef → Prop where
-  | done {p0 p : Alt} {g : SRef} : p0.settle = (p, false) → blockOf p g = none →
+  | done {p0 p : Alt} {g : SRef} : p0.settle = (p, false) → prog.pairBlock p g = none →
       prog.Leaf p g → Reaches prog p0 g
   | step {p0 p pa : Alt} {g ga : SRef} {blk k : Nat} : p0.settle = (p, false) →
-      blockOf p g = some blk → k < (prog.edges blk).length →
+      prog.pairBlock p g = some blk → k < (prog.edges blk).length →
       pa ∈ prog.stepP blk k p → ga ∈ prog.stepS blk k g → Reaches prog pa ga →
       Reaches prog p0 g
 

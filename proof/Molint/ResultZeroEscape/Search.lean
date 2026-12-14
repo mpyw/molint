@@ -152,30 +152,18 @@ theorem Prog.search_complete (prog : Prog) {step : Nat → List Nat} {init : Lis
 structure Prog.WfFacts (prog : Prog) : Prop where
   pos : 0 < prog.n
   entry : prog.preds 0 = []
-  alloc0 : prog.opAt (0, 0) = .alloc
   predsLt : ∀ b, ∀ p ∈ prog.preds b, p < prog.n
-  allocOnly : ∀ b i, prog.opAt (b, i) = .alloc → b = 0 ∧ i = 0
   reach : ∀ b, b < prog.n → Star prog.succs 0 b
 
 theorem Prog.wf_facts (prog : Prog) (h : prog.wf = true) : prog.WfFacts := by
   simp only [Prog.wf, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
-    List.isEmpty_iff, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨h1, h2, h3, ?_, ?_, ?_⟩
+    List.isEmpty_iff, List.contains_iff_mem] at h
+  obtain ⟨⟨⟨h1, h2⟩, h4⟩, h5⟩ := h
+  refine ⟨h1, h2, ?_, ?_⟩
   · intro b p hp
     by_cases hb : b < prog.n
-    · exact ((h4 b hb).1) p hp
+    · exact h4 b hb p hp
     · simp [Prog.preds, List.getElem?_eq_none (by simpa [Prog.n] using hb)] at hp
-  · intro b i hi
-    by_cases hb : b < prog.n
-    · by_cases hl : i < prog.len b
-      · have := (h4 b hb).2 i hl
-        rcases this with h | h
-        · exact absurd hi h
-        · exact h
-      · simp [Prog.opAt, List.getD_eq_getElem?_getD,
-          List.getElem?_eq_none (by simpa [Prog.len] using hl)] at hi
-    · simp [Prog.opAt, Prog.ops, List.getElem?_eq_none (by simpa [Prog.n] using hb)] at hi
   · intro b hb
     obtain ⟨x, hx, hxb⟩ := Prog.search_sound prog (h5 b hb)
     simp only [List.mem_singleton] at hx

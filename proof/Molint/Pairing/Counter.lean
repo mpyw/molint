@@ -15,7 +15,8 @@ returns.
 | pointer and second result judged apart                 | `naive_unsound`        |
 | an earlier block judged whole                          | `nonrecursive_unsound` |
 | `u == nil` on `&T{}` counted (a dead check)            | `dead_check_unsound`   |
-| (the coherence clause of `Prog.wf`)                    | `incoherent_unsound`, `incoherent_incomplete` |
+| the block of `g`'s φ taken first (issue #65)           | `firstBlock_unsound`   |
+| (the coherence clause of `Prog.wf`)                    | `incoherent_incomplete` |
 
 These theorems replace the former specs `pairing_naive`, `pairing_nonrecursive`
 and `nil_value_dead_check`, written in FSL and removed from the repository.
@@ -210,15 +211,36 @@ theorem mismatched_header : ∀ path, Valid mismatched path → ∀ u s,
         simp [evalS, hb] at hs
         exact mismatched_header rest hv' u s hu hs
 
-/-- **Without the coherence clause of `Prog.wf`, the rule is unsound.** A
-program whose two results are φ-nodes of different blocks is reported, and
-no run returns the pair. The rule steps both results along one edge of one
-block, and it cannot know that the other result's block has a latest edge
-of its own: here, `u`'s φ-node is read along the header's back edge, `err`
-along its entry edge. -/
-theorem incoherent_unsound :
-    mismatched.wf = false ∧ mismatched.reports = true ∧ ¬ ∃ path, mismatched.Returns path := by
-  refine ⟨by decide, by decide, ?_⟩
+/-- `pair` before issue #65: it takes the edges of the block of `g`'s φ
+first, else of `p`'s, whatever the order of the two blocks. -/
+def pairGoFirstBlock (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
+  | 0, seen, _, _ => (false, seen)
+  | fuel + 1, seen, p0, g =>
+    let s := p0.settle
+    if s.2 then (false, seen)
+    else
+      let p := s.1
+      match blockOf p g with
+      | none => (p.isBad && g.isBad, seen)
+      | some blk =>
+        let key : Key := (p.ref, g, p.flag)
+        if key ∈ seen then (false, seen)
+        else edgeLoop (pairGoFirstBlock prog fuel) prog blk p g
+          (List.range (prog.edges blk).length) (key :: seen)
+
+def Prog.reportsFirstBlock (prog : Prog) : Bool :=
+  (pairGoFirstBlock prog prog.fuel []
+    { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
+
+/-- **Taking the block of `g`'s φ first is unsound.** A program whose two
+results are φ-nodes of different blocks is reported, and no run returns the
+pair. The former rule stepped both results along an edge of the header, the
+block of `err`, and kept `u`, the φ-node of the join after the loop: it read
+`u` at the visit of the join before that visit of the header, a value of
+another round. -/
+theorem firstBlock_unsound :
+    mismatched.reportsFirstBlock = true ∧ ¬ ∃ path, mismatched.Returns path := by
+  refine ⟨by decide, ?_⟩
   rintro ⟨path, h⟩
   obtain ⟨k, rest, e, rfl, he, hv, hp⟩ := h.last (by decide)
   obtain ⟨-, -, ⟨v, hv1, hv2⟩, hs⟩ := h
@@ -235,6 +257,15 @@ theorem incoherent_unsound :
     subst hv1
     simp [PV.reportable] at hv2
   · simp [mismatched, Prog.edges] at he
+
+/-- **The rule takes the later block, and is silent on the same program.**
+The join comes after the header, which dominates it, so the rule takes the
+join's edges first and reads the header's two φ-nodes along one edge. The
+program fails `Prog.wf` only for the coherence clause. -/
+theorem mismatched_silent :
+    mismatched.wf = false ∧ { mismatched with retS := .out }.wf = true ∧
+      mismatched.reports = false ∧ ¬ ∃ path, mismatched.Returns path :=
+  ⟨by decide, by decide, by decide, firstBlock_unsound.2⟩
 
 /-- A pointer φ-node of one block and a second-result φ-node of another,
 where the run reads the first at its latest visit and the second at an
@@ -257,7 +288,9 @@ def incoherentMiss : Prog where
 `u` is the header's φ-node at its latest visit, which took the nil. `err` is the
 latch's φ-node, which read the header's `err` at the first visit, where it
 was bad. The rule pairs the header's two φ-nodes along one edge, and no edge
-of the header gives both. -/
+of the header gives both. The latch's φ-node is used at the return, which the
+latch does not dominate: `PRef.placed` asks only that its block reach the
+use, and go/ssa never builds such a program. -/
 theorem incoherent_incomplete :
     incoherentMiss.wf = false ∧ { incoherentMiss with retP := .out }.wf = true ∧
       incoherentMiss.reports = false ∧ ∃ path, incoherentMiss.Returns path := by

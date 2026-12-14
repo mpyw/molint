@@ -247,8 +247,8 @@ theorem ch_jv {prog : Prog} {pd gd : Pos} {op : PRef} {chk : Check} {sop : SRef}
   obtain ⟨f, hw⟩ := ch_wholeFuel prog
   cases chk <;> cases op <;> simp [PRef.isConst] at hc <;>
     simp [PRef.constVal, Check.apply] at hval <;> (try subst hval) <;>
-    simp_all [PV.reportable, pairGo, Alt.settle, blockOf, Prog.followedP, Prog.followedS,
-      Prog.badP, Prog.badS, Prog.isP, Prog.isS]
+    simp_all [PV.reportable, pairGo, Alt.settle, Prog.pairBlock, blockOf, Prog.followedP,
+      Prog.followedS, Prog.badP, Prog.badS, Prog.isP, Prog.isS]
 
 /-- **A pair with no φ-node that a run returns is judged so.** Two loads of followed
 variables are walked back to the stores the run reads. Anything else is judged whole. -/
@@ -461,7 +461,8 @@ theorem ch_reaches {prog : Prog} (hf : prog.WfFacts) :
     have hck : p.check = .absent := settle_absent hs
     have hinv' : Inv prog (here path) p g := inv_settle hinv hs
     cases hb : blockOf p g with
-    | none => exact .done hs hb (ch_leaf hf hv hinv' hck hb hrp hg)
+    | none =>
+      exact .done hs (prog.pairBlock_coh hinv'.coh ▸ hb) (ch_leaf hf hv hinv' hck hb hrp hg)
     | some blk =>
       have hdom := hinv'.dom_blk hb
       obtain ⟨hp, hgp, hone⟩ := blockOf_cases hb hinv'.coh
@@ -491,7 +492,8 @@ theorem ch_reaches {prog : Prog} (hf : prog.WfFacts) :
       have hlen' : rest.length < n := by
         simp only [List.length_append, List.length_cons] at hlen
         omega
-      exact .step hs hb hklt hpa hga (ih rest hlen' pa ga hvr hinva hrpa hgga)
+      exact .step hs (prog.pairBlock_coh hinv'.coh ▸ hb) hklt hpa hga
+        (ih rest hlen' pa ga hvr hinva hrpa hgga)
 
 /-- **A run that returns the pair is a chain of the rule's steps.** -/
 theorem reaches_of_run {prog : Prog} (hf : prog.WfFacts) :

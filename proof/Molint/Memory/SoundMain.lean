@@ -80,6 +80,7 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
     have back : Sat prog c p g → Sat prog c p0 g := fun ⟨path, hv, hh, hr, hg⟩ =>
       ⟨path, hv, hh, settle_reported hs hpos.dead hr, hg⟩
     apply back
+    rw [prog.pairBlock_coh hposs.coh] at h
     cases hb : blockOf p g with
     | none =>
       simp only [hb] at h

@@ -15,7 +15,7 @@ needs a loop, and follows the shape of a run.
 | ------------------------------------------------------------------- | --------------------- |
 | `placed`: a φ-node at the return whose block does not dominate it   | `phi_not_dominating_unsound` |
 | `constOps`: `u == nil` on a φ-node that no edge can bring a nil through, stored | `dead_phi_check_unsound`     |
-| `constOps`: two stores of φ-nodes of different blocks, in a loop    | `store_phis_incoherent_unsound` |
+| `constOps`: two stores of φ-nodes of different blocks, in a loop (fixed, issue #65) | `storeLoop_firstBlock_unsound`, `storeLoop_silent` |
 
 * `placed` first asked that a φ-node's block *reaches* the use. For a pair of
   φ-nodes that is enough (`Molint.Pairing`), since the rule walks to the
@@ -31,10 +31,12 @@ needs a loop, and follows the shape of a run.
   it stores the φ-node.
 * `coherent` is about the φ-nodes of an edge and of the return. The two stores
   that a pair of loads is read from take the pointer and the second result of
-  one run, and two φ-nodes of different blocks in them are the case of
-  `incoherent_unsound`. Rather than say that of every store, `constOps` asks
-  every store to take a constant, and a stored φ-node, which the rule reads
-  on the path to the store, not on the path to the load, is outside the class.
+  one run, and two φ-nodes of different blocks in them were the case of
+  `Molint.Pairing.firstBlock_unsound`: the rule took the edges of the block of
+  `g`'s φ-node first. It now takes the later block (issue #65), and is silent
+  on `storeLoopProg` (`storeLoop_silent`). `constOps` still asks every store
+  to take a constant, since a stored φ-node is read on the path to the store,
+  not on the path to the load, and the proof of soundness does not follow it.
   A φ-node that a φ-node takes after a branch store has its own program
   (`phi_chain_unsound`, in `Counter.lean`).
 -/
@@ -285,17 +287,51 @@ theorem storeLoop_no_run : ¬ ∃ path, storeLoopProg.Returns path := by
           subst hv1
           exact absurd hrep (by decide)
 
-/-- **`coherent` is about the φ-nodes of an edge and of the return, and the
-stores need it too.** `storeLoopProg` passes `Prog.wf`: the φ-nodes of its
-stores sit in blocks no store comes before, and no edge or return takes two
-φ-nodes of different blocks. The rule reads the stored φ-node of the join
-and the stored φ-node of the header along edges of its own, and reports; no run
-returns the pair. -/
-theorem store_phis_incoherent_unsound :
+/-- `pair` before issue #65: it takes the edges of the block of `g`'s φ
+first, else of `p`'s, whatever the order of the two blocks. -/
+def pairGoFirstBlock (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
+  | 0, seen, _, _ => (false, seen)
+  | fuel + 1, seen, p0, g =>
+    let s := p0.settle
+    if s.2 then (false, seen)
+    else
+      let p := s.1
+      match blockOf p g with
+      | some blk =>
+        let key : Key := (p.ref, g, p.flag)
+        if key ∈ seen then (false, seen)
+        else edgeLoop (pairGoFirstBlock prog fuel) prog blk p g
+          (List.range (prog.edges blk).length) (key :: seen)
+      | none =>
+        match prog.followedP p.ref, prog.followedS g with
+        | some pl, some gl =>
+          prog.pairStores (fun seen pd gd =>
+            match prog.storedU pd, prog.storedS gd with
+            | some (op, chk), some sop =>
+              pairGoFirstBlock prog fuel seen { ref := op, check := chk, flag := p.flag } sop
+            | _, _ => (false, seen)) pl gl seen
+        | _, _ => (prog.badP p && prog.badS g, seen)
+
+def Prog.reportsFirstBlock (prog : Prog) : Bool :=
+  (pairGoFirstBlock prog prog.fuel []
+    { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
+
+/-- **Taking the block of `g`'s φ first is unsound, through stores too.**
+`storeLoopProg` stores the join's φ-node and the header's φ-node, and passes
+every clause of `Prog.wf` but `constOps`. The former rule reads the two along
+edges of the header, and reports; no run returns the pair (issue #65). -/
+theorem storeLoop_firstBlock_unsound :
     storeLoopProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
       ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", true), ("constOps", false)] ∧
-      storeLoopProg.reports = true ∧
+      storeLoopProg.reportsFirstBlock = true ∧
       ¬ ∃ path, storeLoopProg.Returns path :=
   ⟨by decide, by decide, storeLoop_no_run⟩
+
+/-- **The rule takes the later block, and is silent.** The join comes after
+the header, so the rule takes the join's edges first, and reads the header's
+two φ-nodes along one edge. -/
+theorem storeLoop_silent :
+    storeLoopProg.reports = false ∧ ¬ ∃ path, storeLoopProg.Returns path :=
+  ⟨by decide, storeLoop_no_run⟩
 
 end Molint.Memory

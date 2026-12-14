@@ -184,15 +184,8 @@ func (g *leanMemGen) stmt(depth, loops int, breakable bool) bool {
 		{w.load, func() bool { g.load(depth); return false }},
 		{w.temp, func() bool { g.assignTemp(depth); return false }},
 		{w.check, func() bool { g.checkTemp(depth); return false }},
-	}
-	// A temporary is written back only where no loop encloses the store. A
-	// load that a loop stores back into its own variable makes the analyzer
-	// recurse without end (internal/flow/tracer.go:84).
-	if loops == 0 {
-		options = append(options,
-			leanOption{w.store, func() bool { g.store(depth); return false }},
-			leanOption{w.restore, func() bool { g.restore(depth); return false }},
-		)
+		{w.store, func() bool { g.store(depth); return false }},
+		{w.restore, func() bool { g.restore(depth); return false }},
 	}
 	if g.budget > 0 && depth <= leanMaxDepth {
 		options = append(options,
@@ -574,6 +567,45 @@ func Restore(c bool) (u *T, s bool) {
 	e := s
 	s = e
 	return u, s
+}
+
+// StoreBack: a load of u stored back into u in a loop (issue #61). The
+// stores that reach the load include the store-back, whose value is the load.
+func StoreBack() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	s = true
+	for cond() {
+		x := u
+		u = x
+	}
+	return
+}
+
+// StoreBackNil: the same, with u nil before the loop.
+func StoreBackNil() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	s = true
+	for cond() {
+		x := u
+		u = x
+	}
+	return
+}
+
+// StoredPhis: φ-nodes of two blocks stored into u and s (issue #65). x is a
+// φ-node of the join after the loop, b of the loop header.
+func StoredPhis(c bool) (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	x, b := &T{}, true
+	for cond() {
+		x, b = nil, false
+	}
+	if c {
+		x = &T{}
+	}
+	u, s = x, b
+	return
 }
 
 // PhiAfterStore: a φ-node is stored after a store that the φ-node is not

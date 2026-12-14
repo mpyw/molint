@@ -314,6 +314,27 @@ func ZeroThenHold() mo.Result[int] {
 	return r
 }
 
+// Not reported: r is declared in the loop, so each round has a variable of
+// its own. The store comes before the escape of its round's &r. Issue #62.
+func ZeroThenHoldInLoop() {
+	for cond() {
+		var r mo.Result[int]
+		r = mo.Result[int]{}
+		holder.p = &r
+		consume(r)
+	}
+}
+
+// Reported: here the escape of the round's own &r comes before the store.
+func HoldThenZeroInLoop() {
+	for cond() {
+		var r mo.Result[int]
+		holder.p = &r
+		r = mo.Result[int]{} // want `^a zero mo\.Result\[int\] is Ok with a zero value; build it with mo\.Ok or mo\.Err \[result-zero\]$`
+		consume(r)
+	}
+}
+
 // Not reported: close lets a goroutine waiting on ch run, and it may write
 // r.
 func EscapedThenClose(ch chan int) mo.Result[int] {

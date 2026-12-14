@@ -120,7 +120,7 @@ theorem pairGo_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) :
     simp only [hs, Bool.false_eq_true, ite_false]
     cases g with
     | phi z =>
-      simp only [blockOf]
+      simp only [Prog.pairBlock, hr, blockOf]
       split
       · simp
       · exact edgeLoop_false (fun k _ pa hpa ga _ seen => by
@@ -129,7 +129,7 @@ theorem pairGo_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) :
           subst hpa
           exact ih _ _ _ ⟨b, i, hr⟩ hc hfl) _
     | _ =>
-      simp only [blockOf, hr, Prog.followedP, hf]
+      simp only [Prog.pairBlock, blockOf, hr, Prog.followedP, hf]
       simp [Prog.badP, hr, isP_unfollowed hf, hfl]
 
 theorem silent_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) {b i : Nat}
@@ -157,7 +157,7 @@ theorem pairGo_unfollowed_second {prog : Prog} (hf : prog.fs = false) :
       | true => simp
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        cases hb : blockOf p (.load b i) with
+        cases hb : prog.pairBlock p (.load b i) with
         | some blk =>
           simp only []
           split
@@ -255,7 +255,7 @@ theorem pairGo_quiet_second {prog : Prog} (hq : prog.quietS = true) :
       | true => simp
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        cases hb : blockOf p g with
+        cases hb : prog.pairBlock p g with
         | some blk =>
           simp only []
           split

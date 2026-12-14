@@ -52,7 +52,7 @@ theorem silent_pointer_not_nil (prog : Prog) :
     simp only [pairGo, settle_of_not_isNil hc]
     cases hck : (p.check == .notNil)
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      cases hb : blockOf p g with
+      cases hb : prog.pairBlock p g with
       | none =>
         have : p.isBad = false := by
           unfold Alt.isBad
@@ -85,7 +85,7 @@ theorem silent_second_not_bad (prog : Prog) :
     simp only
     cases nn
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      cases hb : blockOf p g with
+      cases hb : prog.pairBlock p g with
       | none =>
         have : g.isBad = false := by rcases hg with rfl | rfl <;> rfl
         simp [this]
@@ -133,7 +133,7 @@ theorem silent_no_bad {prog : Prog} (hn : prog.NoBad) :
     simp only
     cases nn
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      cases hb : blockOf p g with
+      cases hb : prog.pairBlock p g with
       | none =>
         have : g.isBad = false := by cases g <;> simp_all [SRef.isBad]
         simp [this]
@@ -180,7 +180,7 @@ theorem silent_no_nil {prog : Prog} (hn : prog.NoNil) :
     simp only [pairGo, settle_of_not_isNil hc]
     cases hck : (p.check == .notNil)
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      cases hb : blockOf p g with
+      cases hb : prog.pairBlock p g with
       | none =>
         have : p.isBad = false := by
           unfold Alt.isBad

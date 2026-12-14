@@ -57,8 +57,7 @@ that no run returns, and each clause below has such a program in
   outside for the pointer, the nil error, a good error or a value from outside
   for the second result. A store of a φ-node or of a load takes a value that
   depends on the run, which the rule reads on the path it walks to the store
-  (`store_phis_incoherent_unsound`, `restore_unsound`,
-  `phi_after_store_unsound`).
+  (`restore_unsound`, `phi_after_store_unsound`).
 -/
 
 namespace Molint.Memory

@@ -135,6 +135,22 @@ theorem blockOf_some {p : Alt} {g : SRef} {blk : Nat} (h : blockOf p g = some bl
     rcases hr : p.ref with _ | _ | _ | z <;> simp [hr] at h
     rw [h]
 
+theorem Prog.pairBlock_coh (prog : Prog) {p : Alt} {g : SRef} (h : p.ref.coh g = true) :
+    prog.pairBlock p g = blockOf p g := by
+  unfold Prog.pairBlock
+  rcases hr : p.ref with _ | _ | _ | w <;> cases g <;> simp_all [PRef.coh, blockOf]
+
+theorem Prog.pairBlock_none (prog : Prog) {p : Alt} {g : SRef} :
+    prog.pairBlock p g = none ↔ blockOf p g = none := by
+  unfold Prog.pairBlock blockOf
+  rcases hr : p.ref with _ | _ | _ | w <;> cases g <;> simp <;> split <;> simp
+
+theorem Prog.pairBlock_some (prog : Prog) {p : Alt} {g : SRef} {blk : Nat}
+    (h : prog.pairBlock p g = some blk) : g = .phi blk ∨ p.ref = .phi blk := by
+  unfold Prog.pairBlock blockOf at h
+  rcases hr : p.ref with _ | _ | _ | w <;> cases g <;> simp [hr] at h <;>
+    (try split at h) <;> simp_all
+
 theorem blockOf_none {p : Alt} {g : SRef} (h : blockOf p g = none) :
     (∀ z, g ≠ .phi z) ∧ (∀ z, p.ref ≠ .phi z) := by
   unfold blockOf at h
@@ -314,6 +330,7 @@ theorem pairGo_sound {prog : Prog} (hwf : prog.wf = true) :
     have back : Sat prog c p g → Sat prog c p0 g := fun ⟨path, hv, hh, hr, hg⟩ =>
       ⟨path, hv, hh, settle_reported hs hpos.dead hr, hg⟩
     apply back
+    rw [prog.pairBlock_coh hposs.coh] at h
     cases hb : blockOf p g with
     | none =>
       simp only [hb, Bool.and_eq_true] at h

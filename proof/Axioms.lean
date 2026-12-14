@@ -272,6 +272,9 @@ import Molint
 #print axioms Molint.Memory.Prog.order_of_not_before
 #print axioms Molint.Memory.Prog.out_run
 #print axioms Molint.Memory.Prog.pair_value
+#print axioms Molint.Memory.Prog.pairBlock_coh
+#print axioms Molint.Memory.Prog.pairBlock_none
+#print axioms Molint.Memory.Prog.pairBlock_some
 #print axioms Molint.Memory.Prog.pairStores_cases
 #print axioms Molint.Memory.Prog.pairStores_complete
 #print axioms Molint.Memory.Prog.phiBlk_s
@@ -450,10 +453,12 @@ import Molint
 #print axioms Molint.Memory.SRef.placed_const
 #print axioms Molint.Memory.SRef.placed_of
 #print axioms Molint.Memory.stepS_quiet
-#print axioms Molint.Memory.store_phis_incoherent_unsound
+#print axioms Molint.Memory.storeBack_silent
+#print axioms Molint.Memory.storeBackNil_reported
 #print axioms Molint.Memory.storedS_quiet
 #print axioms Molint.Memory.storeLoop_evalP
 #print axioms Molint.Memory.storeLoop_evalS
+#print axioms Molint.Memory.storeLoop_firstBlock_unsound
 #print axioms Molint.Memory.storeLoop_header
 #print axioms Molint.Memory.storeLoop_join
 #print axioms Molint.Memory.storeLoop_last
@@ -461,6 +466,7 @@ import Molint
 #print axioms Molint.Memory.storeLoop_retCheck
 #print axioms Molint.Memory.storeLoop_retP
 #print axioms Molint.Memory.storeLoop_retS
+#print axioms Molint.Memory.storeLoop_silent
 #print axioms Molint.Memory.terminal_sound
 #print axioms Molint.Memory.Valid.cons_iff
 #print axioms Molint.Memory.Valid.suffix
@@ -566,8 +572,8 @@ import Molint
 #print axioms Molint.Pairing.evalS_const
 #print axioms Molint.Pairing.evalS_visit
 #print axioms Molint.Pairing.filter_via
+#print axioms Molint.Pairing.firstBlock_unsound
 #print axioms Molint.Pairing.incoherent_incomplete
-#print axioms Molint.Pairing.incoherent_unsound
 #print axioms Molint.Pairing.isBad_of_reported
 #print axioms Molint.Pairing.isBad_of_run
 #print axioms Molint.Pairing.isBad_reported
@@ -575,6 +581,7 @@ import Molint
 #print axioms Molint.Pairing.isNil_idem
 #print axioms Molint.Pairing.length_flatMap_const
 #print axioms Molint.Pairing.mismatched_header
+#print axioms Molint.Pairing.mismatched_silent
 #print axioms Molint.Pairing.naive_unsound
 #print axioms Molint.Pairing.nonrec_header
 #print axioms Molint.Pairing.nonrecursive_unsound
@@ -596,6 +603,9 @@ import Molint
 #print axioms Molint.Pairing.Prog.keys_length
 #print axioms Molint.Pairing.Prog.mem_leaving
 #print axioms Molint.Pairing.Prog.mem_obs
+#print axioms Molint.Pairing.Prog.pairBlock_coh
+#print axioms Molint.Pairing.Prog.pairBlock_none
+#print axioms Molint.Pairing.Prog.pairBlock_some
 #print axioms Molint.Pairing.Prog.reachFrom_reach
 #print axioms Molint.Pairing.Prog.rem_lt
 #print axioms Molint.Pairing.Prog.rem_mono
@@ -642,11 +652,13 @@ import Molint
 #print axioms Molint.Pairing.visit_of_evalS
 #print axioms Molint.ResultZeroEscape.along_append
 #print axioms Molint.ResultZeroEscape.along_block
+#print axioms Molint.ResultZeroEscape.along_block_clear
 #print axioms Molint.ResultZeroEscape.along_inv
-#print axioms Molint.ResultZeroEscape.along_ne
 #print axioms Molint.ResultZeroEscape.along_seg
 #print axioms Molint.ResultZeroEscape.along_snoc
 #print axioms Molint.ResultZeroEscape.along_star
+#print axioms Molint.ResultZeroEscape.along_star_clear
+#print axioms Molint.ResultZeroEscape.anyRound_unsound
 #print axioms Molint.ResultZeroEscape.calls_append
 #print axioms Molint.ResultZeroEscape.close_closed
 #print axioms Molint.ResultZeroEscape.close_closed_of_closed
@@ -657,11 +669,11 @@ import Molint
 #print axioms Molint.ResultZeroEscape.closeStep_lt
 #print axioms Molint.ResultZeroEscape.closeStep_nodup
 #print axioms Molint.ResultZeroEscape.declaredInLoop_len
-#print axioms Molint.ResultZeroEscape.declaredInLoop_needs_wf
-#print axioms Molint.ResultZeroEscape.declaredInLoop_not_wf
 #print axioms Molint.ResultZeroEscape.declaredInLoop_preds
-#print axioms Molint.ResultZeroEscape.declaredInLoop_reported
+#print axioms Molint.ResultZeroEscape.declaredInLoop_reportedAnyRound
+#print axioms Molint.ResultZeroEscape.declaredInLoop_silent
 #print axioms Molint.ResultZeroEscape.declaredInLoop_store_first
+#print axioms Molint.ResultZeroEscape.declaredInLoop_wf
 #print axioms Molint.ResultZeroEscape.deferRewrites_silent
 #print axioms Molint.ResultZeroEscape.esc_path
 #print axioms Molint.ResultZeroEscape.escapeOnOnePath_reported
@@ -678,6 +690,7 @@ import Molint
 #print axioms Molint.ResultZeroEscape.Hit.entry
 #print axioms Molint.ResultZeroEscape.Hit.next
 #print axioms Molint.ResultZeroEscape.Hit.store
+#print axioms Molint.ResultZeroEscape.holdThenZeroInLoop_reported
 #print axioms Molint.ResultZeroEscape.initThenDecode_reportsEvery
 #print axioms Molint.ResultZeroEscape.initThenDecode_silent
 #print axioms Molint.ResultZeroEscape.initThenDecode_wf
@@ -688,7 +701,6 @@ import Molint
 #print axioms Molint.ResultZeroEscape.mem_exec
 #print axioms Molint.ResultZeroEscape.mem_readAll
 #print axioms Molint.ResultZeroEscape.mem_seg
-#print axioms Molint.ResultZeroEscape.Next.ne_entry
 #print axioms Molint.ResultZeroEscape.onePathIsEnough_reported
 #print axioms Molint.ResultZeroEscape.onePathIsEnough_wf
 #print axioms Molint.ResultZeroEscape.only_addr_calls_stop_unsound
@@ -697,6 +709,7 @@ import Molint
 #print axioms Molint.ResultZeroEscape.Prog.found_eq
 #print axioms Molint.ResultZeroEscape.Prog.hits_iff
 #print axioms Molint.ResultZeroEscape.Prog.lt_of_mem_preds
+#print axioms Molint.ResultZeroEscape.Prog.mem_clearSuccs
 #print axioms Molint.ResultZeroEscape.Prog.mem_nexts
 #print axioms Molint.ResultZeroEscape.Prog.mem_openPreds
 #print axioms Molint.ResultZeroEscape.Prog.mem_reads
@@ -706,6 +719,9 @@ import Molint
 #print axioms Molint.ResultZeroEscape.Prog.no_clean_read_of_silent
 #print axioms Molint.ResultZeroEscape.Prog.no_report_when_interrupted
 #print axioms Molint.ResultZeroEscape.Prog.no_report_when_no_clean_read
+#print axioms Molint.ResultZeroEscape.Prog.noAlloc_iff
+#print axioms Molint.ResultZeroEscape.Prog.NoAlloc.empty
+#print axioms Molint.ResultZeroEscape.Prog.NoAlloc.snoc
 #print axioms Molint.ResultZeroEscape.Prog.opAt_end
 #print axioms Molint.ResultZeroEscape.Prog.opAt_lt
 #print axioms Molint.ResultZeroEscape.Prog.reachable_iff
@@ -734,6 +750,7 @@ import Molint
 #print axioms Molint.ResultZeroEscape.scan_succ_clean
 #print axioms Molint.ResultZeroEscape.scan_succ_store
 #print axioms Molint.ResultZeroEscape.seg_mem
+#print axioms Molint.ResultZeroEscape.seg_noAlloc
 #print axioms Molint.ResultZeroEscape.sinkThenZero_reported
 #print axioms Molint.ResultZeroEscape.Star.tail
 #print axioms Molint.ResultZeroEscape.Star.trans

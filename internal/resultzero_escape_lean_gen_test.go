@@ -612,7 +612,7 @@ func leanEscRandomFuncs(seed uint64, n int, named, inLoop bool) []leanEscFunc {
 		name := fmt.Sprintf("RZ%d", len(out))
 		text, star, kinds := leanEscFuncText(name, body, named, inLoop, ret)
 		out = append(out, leanEscFunc{
-			name: name, family: leanEscFamily(named, inLoop), text: text, star: star, kinds: kinds, wf: !inLoop,
+			name: name, family: leanEscFamily(named, inLoop), text: text, star: star, kinds: kinds, wf: true,
 		})
 	}
 

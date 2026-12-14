@@ -39,7 +39,7 @@ func EscapedStoresRead(a *ssa.Alloc) []*ssa.Store {
 		b := load.Block()
 		for _, d := range storesUntil(a, b, slices.Index(b.Instrs, r), stop) {
 			st, ok := d.instr.(*ssa.Store)
-			if ok && !slices.Contains(out, st) && escapeBefore(escapes, st) {
+			if ok && !slices.Contains(out, st) && escapeBefore(a, escapes, st) {
 				out = append(out, st)
 			}
 		}
@@ -62,24 +62,41 @@ func escapeSelfCopy(a *ssa.Alloc, load *ssa.UnOp) bool {
 	return len(refs) > 0
 }
 
-// escapeBefore reports whether one of escapes may run before st: earlier in
-// its block, or in a block from which st's block can be reached.
-func escapeBefore(escapes []ssa.Instruction, st *ssa.Store) bool {
+// escapeBefore reports whether one of escapes may run before st with the
+// address of the variable st writes: earlier in its block, or in a block
+// from which st's block can be reached. A path that runs the allocation of a
+// again on the way makes a new variable, as a variable declared in a loop
+// is made anew in each round, so the escape of the variable before does not
+// count.
+func escapeBefore(a *ssa.Alloc, escapes []ssa.Instruction, st *ssa.Store) bool {
 	target := st.Block()
+	at := slices.Index(target.Instrs, ssa.Instruction(st))
+	// allocIn reports whether a is made in b between from and to.
+	allocIn := func(b *ssa.BasicBlock, from, to int) bool {
+		i := slices.Index(b.Instrs, ssa.Instruction(a))
+		return b == a.Block() && from < i && i < to
+	}
 	for _, e := range escapes {
 		b := e.Block()
-		if b == target && slices.Index(b.Instrs, e) < slices.Index(b.Instrs, ssa.Instruction(st)) {
-			return true
+		from := slices.Index(b.Instrs, e)
+		if b == target && from < at {
+			if !allocIn(b, from, at) {
+				return true
+			}
+			continue
+		}
+		if allocIn(b, from, len(b.Instrs)) {
+			continue
 		}
 		seen := make(map[*ssa.BasicBlock]bool)
 		work := slices.Clone(b.Succs)
 		for len(work) > 0 {
 			n := work[len(work)-1]
 			work = work[:len(work)-1]
-			if n == target {
+			if n == target && !allocIn(n, -1, at) {
 				return true
 			}
-			if !seen[n] {
+			if !seen[n] && !allocIn(n, -1, len(n.Instrs)) {
 				seen[n] = true
 				work = append(work, n.Succs...)
 			}

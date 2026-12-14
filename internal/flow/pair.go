@@ -34,13 +34,7 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 	if pNonNil || gNonNil {
 		return false
 	}
-	var blk *ssa.BasicBlock
-	if phi, ok := g.v.(*ssa.Phi); ok {
-		blk = phi.Block()
-	} else if phi, ok := p.v.(*ssa.Phi); ok {
-		blk = phi.Block()
-	}
-	if blk != nil {
+	if blk := pairBlock(p.v, g.v); blk != nil {
 		key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
 		if seen[key] {
 			return false
@@ -60,10 +54,36 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 	}
 	if pa, pl := pairFollowedLoad(pt, p.v); pa != nil {
 		if ga, gl := pairFollowedLoad(gt, g.v); ga != nil {
+			// A store back of a load in a loop brings the pair of loads
+			// back, as a loop brings a pair of φs back.
+			key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
+			if seen[key] {
+				return false
+			}
+			seen[key] = true
 			return pairStores(pt, gt, pa, pl, p.checkedNil, ga, gl, g.checkedNil, seen)
 		}
 	}
 	return pairBad(pt, p) && pairBad(gt, g)
+}
+
+// pairBlock is the block whose edges pair takes next: the block of the φ
+// among p and g that comes last. Both values are defined where the pair is
+// read, so where both are φs one block dominates the other, and the run
+// visits it last. Taking the edges of the other block would read the later φ
+// at an earlier visit, a value of another round.
+func pairBlock(p, g ssa.Value) *ssa.BasicBlock {
+	pp, pok := p.(*ssa.Phi)
+	gp, gok := g.(*ssa.Phi)
+	switch {
+	case gok && pok && gp.Block() != pp.Block() && gp.Block().Dominates(pp.Block()):
+		return pp.Block()
+	case gok:
+		return gp.Block()
+	case pok:
+		return pp.Block()
+	}
+	return nil
 }
 
 // pairAlt is one value a pair may hold along an edge, with where it is

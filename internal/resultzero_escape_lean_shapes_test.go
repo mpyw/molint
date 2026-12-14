@@ -151,13 +151,13 @@ var leanEscShapeList = []leanEscShape{
 	{"the design says the first store is silent", 48, func(c *leanEscCase) bool {
 		return c.f.first != nil && !*c.f.first
 	}},
-	// observed 108
-	{"declared in a loop, reported (not well formed)", 27, func(c *leanEscCase) bool {
-		return c.f.family == "declared in a loop" && c.reportsSome() && !c.wf
+	// observed 77
+	{"declared in a loop, reported", 19, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop" && c.reportsSome() && c.wf
 	}},
-	// observed 85
-	{"declared in a loop, silent (not well formed)", 21, func(c *leanEscCase) bool {
-		return c.f.family == "declared in a loop" && !c.reportsSome() && !c.wf
+	// observed 116
+	{"declared in a loop, silent", 29, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop" && !c.reportsSome() && c.wf
 	}},
 	// observed 243
 	{"a named result", 60, func(c *leanEscCase) bool { return c.f.family == "named result" }},

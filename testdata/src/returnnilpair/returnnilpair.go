@@ -725,3 +725,71 @@ func PairLoadAfterJoinStoreNil(c bool) (*T, error) {
 	}
 	return u, err // want `^PairLoadAfterJoinStoreNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
+
+// ===== Values of different visits =====
+
+type E struct{}
+
+func (*E) Error() string { return "e" }
+
+// Not reported: the deferred literal keeps u and s in memory, and a loop
+// loads u and stores it back. The stores that reach the load include the
+// store-back, whose value is the load itself. Issue #61.
+func PairStoreBackInLoop() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	for cond() {
+		x := u
+		u = x
+	}
+	return
+}
+
+// The same with u nil before the loop: the store-back keeps the nil.
+func PairStoreBackInLoopNil() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	for cond() {
+		x := u
+		u = x
+	}
+	return // want `^PairStoreBackInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// Not reported: x is a φ of the join after the loop and e a φ of the loop
+// header. Where x is nil, the loop ran and e is &E{}. Issue #65.
+func PairPhisOfTwoBlocks(b bool) (*T, error) {
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, &E{}
+	}
+	if b {
+		x = &T{}
+	}
+	return x, e
+}
+
+// The same, with the two φs stored into the named results.
+func PairStoredPhisOfTwoBlocks(b bool) (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, &E{}
+	}
+	if b {
+		x = &T{}
+	}
+	u, s = x, e
+	return
+}
+
+// Reported: the loop body sets x to nil with a nil error.
+func PairPhisOfTwoBlocksNil(b bool) (*T, error) {
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, nil
+	}
+	if b {
+		x = &T{}
+	}
+	return x, e // want `^PairPhisOfTwoBlocksNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
