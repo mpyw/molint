@@ -245,3 +245,14 @@ A draft family. The Lean run semantics (`Prog.Returns` and its relatives) is hel
 | OR4 | A run that hands back the zero value from constants is a return the analyzer reports, and with no other branch the analyzer reports exactly those | Diff | the same tests, after the larger budgets |
 
 Not done: the memory pairing, return store, local store and result-zero escape oracles. `Memory.Prog.runs` has no Go test, and the others have no run enumerator. No control in `scripts/controls.sh` seeds a bug in a run semantics or the harness yet.
+
+### The oracle of the local store rule
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| LSO1 | The listing of `Prog.runs` is exactly the values the runs within a budget of calls read at the judged load, when the search was not cut | Lean | `LocalStore.Prog.runs_iff` |
+| LSO2 | Some run within the budget loads a nil value that the rule reports exactly when the listing holds one, and a listed one on a followed variable is a report | Lean | `LocalStore.Prog.runs_iff_returns`, `Prog.reports_of_runs` |
+| LSO3 | What a real load hands back, after the deferred calls of a named result ran, is in what the model lists | Diff | `TestLocalStoreMatchesRuns`. Where a literal stores into the variable on a condition, only the values of any run are compared (the extractor reads the literal as an unconditional store, and the oracle asks with a store from outside) |
+| LSO4 | A function that branches on nothing but `cond()` has exactly the runs the model lists, for a variable that is followed or not | Diff | the same test, "no other branch" shapes |
+| LSO5 | A run of a followed variable that hands back nil from constants is a load the analyzer reports. For a variable that is not followed the analyzer is silent by design, and nothing is claimed | Diff | the same test; shapes "followed ..." and "not followed ..." |
+| LSO6 | The generated `keep(&p)` stores a value from outside and counts one choice, as the model reads a call that takes the address (`setsOut`) | Diff | the header of `oracle_localstore_lean_test.go`, control "the generated program's keep does not store" |

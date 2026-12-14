@@ -61,6 +61,10 @@ type leanLSEvent struct {
 	Op  string `json:"op,omitempty"`
 	Chk string `json:"chk,omitempty"`
 	Eff string `json:"eff,omitempty"`
+	// lit and addr say what a hold is, for the oracle: the literal that runs,
+	// or a call that takes the address. They are not sent to the model.
+	lit  *ssa.Function
+	addr bool
 }
 
 type leanLSBlock struct {
@@ -235,6 +239,8 @@ func leanLSCheck(st nilcheck.State) string {
 // leanLSHolder is code that holds the address of p, and what it does to it.
 type leanLSHolder struct {
 	effect string
+	lit    *ssa.Function
+	addr   bool
 }
 
 // leanLSHolders finds what holds the address of a: the literals that capture
@@ -266,7 +272,7 @@ func leanLSHolders(fn *ssa.Function, a *ssa.Alloc) map[ssa.Value]leanLSHolder {
 						}
 					}
 				}
-				out[mc] = leanLSHolder{effect: effect}
+				out[mc] = leanLSHolder{effect: effect, lit: lit}
 			}
 		}
 	}
@@ -281,7 +287,7 @@ func leanLSCallHolds(c *ssa.CallCommon, a *ssa.Alloc, holders map[ssa.Value]lean
 		return h, true
 	}
 	if slices.Contains(c.Args, ssa.Value(a)) {
-		return leanLSHolder{effect: "setsOut"}, true
+		return leanLSHolder{effect: "setsOut", addr: true}, true
 	}
 
 	return leanLSHolder{}, false
@@ -381,12 +387,12 @@ func leanLSReadFunc(fn *ssa.Function) []leanLSReturn {
 				// The deferred calls run last first.
 				for _, d := range slices.Backward(defers) {
 					if h, ok := leanLSCallHolds(&d.Call, variable, holders); ok {
-						blk.Events = append(blk.Events, leanLSEvent{K: "hold", Eff: h.effect})
+						blk.Events = append(blk.Events, leanLSEvent{K: "hold", Eff: h.effect, lit: h.lit, addr: h.addr})
 					}
 				}
 			case *ssa.Call:
 				if h, ok := leanLSCallHolds(&in.Call, variable, holders); ok {
-					blk.Events = append(blk.Events, leanLSEvent{K: "hold", Eff: h.effect})
+					blk.Events = append(blk.Events, leanLSEvent{K: "hold", Eff: h.effect, lit: h.lit, addr: h.addr})
 				}
 			case *ssa.Return:
 				if len(in.Results) != 1 || !in.Pos().IsValid() {

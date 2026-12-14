@@ -66,6 +66,12 @@ type leanOracleFlavor struct {
 	arg, unused map[string]string
 	// mo is whether the functions import samber/mo.
 	mo bool
+	// late is whether a function with named results is recorded after its
+	// deferred calls ran, which is what its caller gets. A deferred call that
+	// is registered first runs last, so the record is one, and each return
+	// only says which return it is. Without it the record is made at the
+	// return statement, before the deferred calls.
+	late bool
 }
 
 // leanOracleFunc is one generated function made ready to run.
@@ -126,12 +132,19 @@ func leanOracleRewrite(fl *leanOracleFlavor, text string) (*leanOracleFunc, erro
 		return true
 	})
 	out := &leanOracleFunc{name: decl.Name.Name}
-	edits := make([]leanOracleEdit, 0, len(rets))
+	edits := make([]leanOracleEdit, 0, len(rets)+1)
+	late := fl.late && len(names) > 0
+	if late {
+		at := fset.Position(decl.Body.Lbrace).Offset - len(prefix) + 1
+		edits = append(edits, leanOracleEdit{at, at, fmt.Sprintf("retLine := 0; defer func() { %s(retLine, %s) }(); ", rec, strings.Join(names, ", "))})
+	}
 	for _, r := range rets {
 		line := fset.Position(r.Pos()).Line - 2
 		out.rets = append(out.rets, line)
 		off := func(p token.Pos) int { return fset.Position(p).Offset - len(prefix) }
 		switch {
+		case late:
+			edits = append(edits, leanOracleEdit{off(r.Pos()), off(r.Pos()), fmt.Sprintf("retLine = %d; ", line)})
 		case len(r.Results) > 0:
 			edits = append(edits,
 				leanOracleEdit{off(r.Results[0].Pos()), off(r.Results[0].Pos()), fmt.Sprintf("%s(%d, ", rec, line)},
