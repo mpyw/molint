@@ -1,0 +1,2 @@
+# Keep the Lean proofs out of the language stats, so the repository shows as Go.
+proof/** linguist-detectable=false
