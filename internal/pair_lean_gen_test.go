@@ -37,9 +37,8 @@ func h() bool { return true }
 
 `
 
-// leanFixedSource is the program that the analyzer reported wrongly before
-// issue #65 was fixed: u and err are φs of different blocks, a loop header's
-// and a join's.
+// leanFixedSource is the program that the analyzer reports wrongly: u and err
+// are φs of different blocks, a loop header's and a join's.
 const leanFixedSource = `func Mismatched(b bool) (*T, error) {
 	u, err := &T{}, error(nil)
 	for cond() {

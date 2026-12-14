@@ -30,10 +30,10 @@ theorem inv_settle {prog : Prog} {c : Nat} {p0 p : Alt} {g : SRef} (hpos : Inv p
 /-- **The recursion of the rule is sound at every depth.** A pair it reports holds at the block
 it is read at. -/
 theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
-    ∀ (later : Bool) (fuel : Nat) (seen : List Key) (p : Alt) (g : SRef) (c : Nat),
-      Inv prog c p g → (pairGo prog later fuel seen p g).1 = true → Sat prog c p g := by
-  intro later fuel
-  induction fuel generalizing later with
+    ∀ (fuel : Nat) (seen : List Key) (p : Alt) (g : SRef) (c : Nat),
+      Inv prog c p g → (pairGo prog fuel seen p g).1 = true → Sat prog c p g := by
+  intro fuel
+  induction fuel with
   | zero => intro seen p g c _ h; simp [pairGo] at h
   | succ fuel ih =>
     intro seen p0 g c hpos h
@@ -59,7 +59,7 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
             · rfl
             · have := hpos.flag hf'
               simp [hr, PRef.isLoad] at this
-          simp [pairGo_unfollowed_pointer hfu later (fuel + 1) seen p0 g ⟨b, i, hr⟩ hc hfl] at h
+          simp [pairGo_unfollowed_pointer hfu (fuel + 1) seen p0 g ⟨b, i, hr⟩ hc hfl] at h
       · rfl
     simp only [pairGo] at h
     rcases hs : p0.settle with ⟨p, nn⟩
@@ -80,7 +80,6 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
     have back : Sat prog c p g → Sat prog c p0 g := fun ⟨path, hv, hh, hr, hg⟩ =>
       ⟨path, hv, hh, settle_reported hs hpos.dead hr, hg⟩
     apply back
-    rw [prog.pairBlock_coh hposs.coh] at h
     cases hb : blockOf p g with
     | none =>
       simp only [hb] at h
@@ -108,7 +107,7 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
           by_cases hk : ((p.ref, g, p.flag) : Key) ∈ seen
           · simp [hk] at h
           · simp only [hk, ite_false] at h
-            exact pairStores_sound hf later fuel (fun l seen p' g' c' => ih l seen p' g' c') hposs hck hpf hgf _ h
+            exact pairStores_sound hf fuel (fun seen p' g' c' => ih seen p' g' c') hposs hck hpf hgf _ h
     | some blk =>
       simp only [hb] at h
       by_cases hk : ((p.ref, g, p.flag) : Key) ∈ seen
@@ -119,7 +118,7 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
         have hek : (prog.edges blk)[k]? = some (prog.edges blk)[k] :=
           List.getElem?_eq_getElem hklt
         exact sat_of_step hf hposs hck hb hek hfu hfs hpa hga
-          (ih later s _ _ _ (inv_step hf hposs hb hek hfu hfs hpa hga) hs')
+          (ih s _ _ _ (inv_step hf hposs hb hek hfu hfs hpa hga) hs')
 
 /-- **Soundness of the memory rule.** On a program that passes `Prog.wf`, a report means that
 some run returns a nil pointer with the bad constant as the second result. -/
@@ -127,7 +126,7 @@ theorem Prog.reports_sound {prog : Prog} (hwf : prog.wf = true)
     (h : prog.reports = true) : ∃ path, prog.Returns path := by
   have hf := prog.wf_facts hwf
   obtain ⟨path, hv, hh, hr, hg⟩ :=
-    pairGo_sound hf true prog.fuel [] { ref := prog.retP, check := prog.retCheck, flag := false }
+    pairGo_sound hf prog.fuel [] { ref := prog.retP, check := prog.retCheck, flag := false }
       prog.retS prog.ret
       ⟨hf.retLt, hf.retU.1, hf.retS, hf.retCoh, hf.retU.2, fun h => by simp at h⟩ h
   exact ⟨path, hv, hh, hr, hg⟩

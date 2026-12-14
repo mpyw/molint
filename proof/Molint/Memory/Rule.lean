@@ -123,7 +123,8 @@ def PRef.mayBeNil : PRef → Bool
   | .lit => false
   | _ => true
 
-/-- The φ of `g` if `g` is one, else the φ of `p`. -/
+/-- The block whose edges `pair` takes next: the φ of `g` if `g` is one,
+else the φ of `p`. -/
 def blockOf (p : Alt) (g : SRef) : Option Nat :=
   match g with
   | .phi z => some z
@@ -131,16 +132,6 @@ def blockOf (p : Alt) (g : SRef) : Option Nat :=
     match p.ref with
     | .phi z => some z
     | _ => none
-
-/-- `pairBlock` (internal/flow/pair.go): the block whose edges `pair` takes
-next. When `later` holds, both values are read at one point, and the block
-of the φ that comes last goes first: where `p` and `g` are φs of different
-blocks and the block of `g` dominates that of `p`, the block of `p`. Else
-`blockOf`, as for every pair before issue #65. -/
-def Prog.pairBlock (prog : Prog) (later : Bool) (p : Alt) (g : SRef) : Option Nat :=
-  match p.ref, g with
-  | .phi w, .phi z => if later ∧ z ≠ w ∧ prog.dominates z w = true then some w else some z
-  | _, _ => blockOf p g
 
 /-- The key of `pairKey`. -/
 abbrev Key := PRef × SRef × Bool
@@ -246,19 +237,17 @@ def predsLoop (rec : WState → Nat → List WState → List Key → Bool × Lis
       let r := rec n (len p) (n :: ws) ks
       if r.1 then r else predsLoop rec s len ps r.2.1 r.2.2
 
-/-- The `walk` of `pairStoresFrom`. `judge` is called with the `seen` set of
-pairs, whether the two stores were found in one visit of a block (in the
-scan of this call, with neither found before it), and the last store of each
-variable that the walk found. -/
+/-- The `walk` of `pairStoresFrom`. `judge` is called with the last store of
+each variable that the walk found, and with the `seen` set of pairs. -/
 def Prog.walkFrom (prog : Prog) (la ea : Var) (el : Pos)
-    (judge : List Key → Bool → Pos → Pos → Bool × List Key) :
+    (judge : List Key → Pos → Pos → Bool × List Key) :
     Nat → WState → Nat → List WState → List Key → Bool × List WState × List Key
   | 0, _, _, ws, ks => (false, ws, ks)
   | f + 1, s0, end_, ws, ks =>
     let s := prog.scanState la ea el s0.b s0 end_
     match s.ld, s.ed with
     | some ld, some ed =>
-      let r := judge ks (s0.ld.isNone && s0.ed.isNone) ld ed
+      let r := judge ks ld ed
       (r.1, ws, r.2)
     | _, _ =>
       predsLoop (prog.walkFrom la ea el judge f) s prog.len (prog.preds s.b) ws ks
@@ -270,21 +259,20 @@ def Prog.walkFuel (prog : Prog) : Nat := 2 * prog.n * (prog.size + 1) * (prog.si
 load `ll` of `la`, past the earlier load `el` of `ea`, and hands `judge` the
 last store into each variable before its own load, along each path. -/
 def Prog.storesFrom (prog : Prog) (la ea : Var) (ll el : Pos)
-    (judge : List Key → Bool → Pos → Pos → Bool × List Key) (ks : List Key) : Bool × List Key :=
+    (judge : List Key → Pos → Pos → Bool × List Key) (ks : List Key) : Bool × List Key :=
   let r := prog.walkFrom la ea el judge prog.walkFuel ⟨ll.blk, none, none, false⟩ ll.idx [] ks
   (r.1, r.2.2)
 
 /-- `pairStores` (internal/flow/pair.go:197). Where one load comes first on
 every path to the other, the walk starts at the later one. Where neither
-does, both orders are walked. `judge ks one pd gd` is the pair of the stores
-into `u` and into `s`, and `one` whether the walk found them in one visit of
-a block. -/
-def Prog.pairStores (prog : Prog) (judge : List Key → Bool → Pos → Pos → Bool × List Key)
+does, both orders are walked. `judge pd gd` is the pair of the stores into
+`u` and into `s`. -/
+def Prog.pairStores (prog : Prog) (judge : List Key → Pos → Pos → Bool × List Key)
     (pl gl : Pos) (ks : List Key) : Bool × List Key :=
   let r1 := if !prog.loadBefore pl gl then prog.storesFrom .u .s pl gl judge ks else (false, ks)
   if r1.1 then r1
   else if !prog.loadBefore gl pl then
-    prog.storesFrom .s .u gl pl (fun ks one gd pd => judge ks one pd gd) r1.2
+    prog.storesFrom .s .u gl pl (fun ks gd pd => judge ks pd gd) r1.2
   else (false, r1.2)
 
 /-! ## A value, whole -/
@@ -359,34 +347,29 @@ def edgeLoop (rec : List Key → Alt → SRef → Bool × List Key) (prog : Prog
       (prog.stepP blk k p) seen) ks seen
 
 /-- `pair` (internal/flow/pair.go:28). Reports whether some path makes `p`
-bad and `g` bad at once. `later` says that both are read at one point
-(`Prog.pairBlock`). Two stores that the walk of `pairStores` found in
-different visits of blocks may be of different rounds, and their pair is
-judged with `later` false, with a `seen` set of its own. -/
-def pairGo (prog : Prog) : Bool → Nat → List Key → Alt → SRef → Bool × List Key
-  | _, 0, seen, _, _ => (false, seen)
-  | later, fuel + 1, seen, p0, g =>
+bad and `g` bad at once. -/
+def pairGo (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
+  | 0, seen, _, _ => (false, seen)
+  | fuel + 1, seen, p0, g =>
     let s := p0.settle
     if s.2 then (false, seen)
     else
       let p := s.1
-      match prog.pairBlock later p g with
+      match blockOf p g with
       | some blk =>
         let key : Key := (p.ref, g, p.flag)
         if key ∈ seen then (false, seen)
-        else edgeLoop (pairGo prog later fuel) prog blk p g
+        else edgeLoop (pairGo prog fuel) prog blk p g
           (List.range (prog.edges blk).length) (key :: seen)
       | none =>
         match prog.followedP p.ref, prog.followedS g with
         | some pl, some gl =>
           let key : Key := (p.ref, g, p.flag)
           if key ∈ seen then (false, seen)
-          else prog.pairStores (fun seen one pd gd =>
+          else prog.pairStores (fun seen pd gd =>
             match prog.storedU pd, prog.storedS gd with
             | some (op, chk), some sop =>
-              if later && !one then
-                ((pairGo prog false fuel [] { ref := op, check := chk, flag := p.flag } sop).1, seen)
-              else pairGo prog later fuel seen { ref := op, check := chk, flag := p.flag } sop
+              pairGo prog fuel seen { ref := op, check := chk, flag := p.flag } sop
             | _, _ => (false, seen)) pl gl (key :: seen)
         | _, _ => (prog.badP p && prog.badS g, seen)
 
@@ -398,7 +381,7 @@ def Prog.fuel (prog : Prog) : Nat :=
 /-- What `return-nil` says of the return of `prog`: the return judged at
 its own site, where `retCheck` is what the branches on the way say. -/
 def Prog.reports (prog : Prog) : Bool :=
-  (pairGo prog true prog.fuel []
+  (pairGo prog prog.fuel []
     { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
 
 end Molint.Memory

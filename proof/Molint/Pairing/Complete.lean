@@ -475,7 +475,6 @@ theorem pairGo_search {prog : Prog} (hwf : prog.wf = true) :
     · simp only [Bool.false_eq_true, ↓reduceIte]
       have hposs : Pos prog c p g := hpos.settle hs
       have hcheck : p.check = .absent := settle_absent hs
-      rw [prog.pairBlock_coh hposs.coh]
       cases hb : blockOf p g with
       | none =>
         refine ⟨[], by simp, by simp, fun hf => ⟨?_, by simp⟩⟩

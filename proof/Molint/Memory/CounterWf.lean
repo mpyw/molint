@@ -15,8 +15,8 @@ needs a loop, and follows the shape of a run.
 | ------------------------------------------------------------------- | --------------------- |
 | `placed`: a φ-node at the return whose block does not dominate it   | `phi_not_dominating_unsound` |
 | `constOps`: `u == nil` on a φ-node that no edge can bring a nil through, stored | `dead_phi_check_unsound`     |
-| `constOps`: two stores of φ-nodes of different blocks, in a loop (fixed, issue #65) | `storeLoop_firstBlock_unsound`, `storeLoop_silent` |
-| `constOps`: two stores of φ-nodes of different blocks, in different rounds | `split_alwaysLater_incomplete`, `split_reported` |
+| `constOps`: two stores of φ-nodes of different blocks, in a loop    | `store_phis_incoherent_unsound` |
+| `constOps`: two stores of φ-nodes of different blocks, in different rounds (reported, and a run returns it) | `split_reported` |
 
 * `placed` first asked that a φ-node's block *reaches* the use. For a pair of
   φ-nodes that is enough (`Molint.Pairing`), since the rule walks to the
@@ -32,12 +32,10 @@ needs a loop, and follows the shape of a run.
   it stores the φ-node.
 * `coherent` is about the φ-nodes of an edge and of the return. The two stores
   that a pair of loads is read from take the pointer and the second result of
-  one run, and two φ-nodes of different blocks in them were the case of
-  `Molint.Pairing.firstBlock_unsound`: the rule took the edges of the block of
-  `g`'s φ-node first. It now takes the later block (issue #65), and is silent
-  on `storeLoopProg` (`storeLoop_silent`). `constOps` still asks every store
-  to take a constant, since a stored φ-node is read on the path to the store,
-  not on the path to the load, and the proof of soundness does not follow it.
+  one run, and two φ-nodes of different blocks in them are the case of
+  `incoherent_unsound`. Rather than say that of every store, `constOps` asks
+  every store to take a constant, and a stored φ-node, which the rule reads
+  on the path to the store, not on the path to the load, is outside the class.
   A φ-node that a φ-node takes after a branch store has its own program
   (`phi_chain_unsound`, in `Counter.lean`).
 -/
@@ -288,69 +286,26 @@ theorem storeLoop_no_run : ¬ ∃ path, storeLoopProg.Returns path := by
           subst hv1
           exact absurd hrep (by decide)
 
-/-- `pair` before issue #65 took the edges of the block of `g`'s φ first, else
-of `p`'s, whatever the order of the two blocks: `pairGo` with `later` false,
-as it still judges a pair of stores of two visits. -/
-def Prog.reportsFirstBlock (prog : Prog) : Bool :=
-  (pairGo prog false prog.fuel []
-    { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
-
-/-- **Taking the block of `g`'s φ first is unsound, through stores too.**
-`storeLoopProg` stores the join's φ-node and the header's φ-node, and passes
-every clause of `Prog.wf` but `constOps`. The former rule reads the two along
-edges of the header, and reports; no run returns the pair (issue #65). -/
-theorem storeLoop_firstBlock_unsound :
+/-- **`coherent` is about the φ-nodes of an edge and of the return, and the
+stores need it too.** `storeLoopProg` passes `Prog.wf`: the φ-nodes of its
+stores sit in blocks no store comes before, and no edge or return takes two
+φ-nodes of different blocks. The rule reads the stored φ-node of the join
+and the stored φ-node of the header along edges of its own, and reports; no run
+returns the pair. -/
+theorem store_phis_incoherent_unsound :
     storeLoopProg.wfParts = [("shape", true), ("placed", true), ("alloc", true), ("coherent", true),
       ("deadCheck", true), ("loadOperand", true), ("phiAfterStore", true), ("constOps", false)] ∧
-      storeLoopProg.reportsFirstBlock = true ∧
+      storeLoopProg.reports = true ∧
       ¬ ∃ path, storeLoopProg.Returns path :=
   ⟨by decide, by decide, storeLoop_no_run⟩
 
-/-- **The rule takes the later block, and is silent.** The join comes after
-the header, so the rule takes the join's edges first, and reads the header's
-two φ-nodes along one edge. -/
-theorem storeLoop_silent :
-    storeLoopProg.reports = false ∧ ¬ ∃ path, storeLoopProg.Returns path :=
-  ⟨by decide, storeLoop_no_run⟩
-
 /-! ## Two stores of different rounds
 
-The rule of fe84761 took the later block for every pair, the values of two
-stores too. A store reads its value where it runs, and two stores that the
-walk of `pairStores` finds in different visits of blocks may run in
-different rounds of a loop. Then neither block comes last, and the check
-or the edge that the later block's rule reads belongs to another round. -/
-
-/-- `pair` as fe84761 had it: the block of the later φ-node goes first for every pair, the
-values of two stores of different visits too. -/
-def pairGoAlwaysLater (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
-  | 0, seen, _, _ => (false, seen)
-  | fuel + 1, seen, p0, g =>
-    let s := p0.settle
-    if s.2 then (false, seen)
-    else
-      let p := s.1
-      match prog.pairBlock true p g with
-      | some blk =>
-        let key : Key := (p.ref, g, p.flag)
-        if key ∈ seen then (false, seen)
-        else edgeLoop (pairGoAlwaysLater prog fuel) prog blk p g
-          (List.range (prog.edges blk).length) (key :: seen)
-      | none =>
-        match prog.followedP p.ref, prog.followedS g with
-        | some pl, some gl =>
-          let key : Key := (p.ref, g, p.flag)
-          if key ∈ seen then (false, seen)
-          else prog.pairStores (fun seen _ pd gd =>
-            match prog.storedU pd, prog.storedS gd with
-            | some (op, chk), some sop =>
-              pairGoAlwaysLater prog fuel seen { ref := op, check := chk, flag := p.flag } sop
-            | _, _ => (false, seen)) pl gl (key :: seen)
-        | _, _ => (prog.badP p && prog.badS g, seen)
-
-def Prog.reportsAlwaysLater (prog : Prog) : Bool :=
-  (pairGoAlwaysLater prog prog.fuel []
-    { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
+`split_reported` is no counterexample: the rule is right on it. It holds the
+verdict that a fix of `store_phis_incoherent_unsound` (issue #65) must keep. A
+fix that took the edges of the block of the later φ-node first, for every
+pair, read the two stored φ-nodes along one edge of the join, then of the
+header: values of one round. A run stores them in different rounds. -/
 
 /-- `SplitRounds` of internal/pair_mem_lean_gen_test.go:
 ```go
@@ -386,17 +341,10 @@ def splitProg : Prog where
   fu := true
   fs := true
 
-/-- **The later block for every pair misses a run.** A run stores the bad `e` of the
-first round into `s`, and the nil `x0` of the second round into `u`. The store of
-`u` is in a later visit of block 4 than the store of `s`, but the rule of fe84761
-read the two stored φ-nodes along one edge of block 4, then of the header: a pair
-of one round, which is never both. -/
-theorem split_alwaysLater_incomplete :
-    splitProg.reportsAlwaysLater = false ∧ ∃ path, splitProg.Returns path :=
+/-- **The rule reports it, and a run returns the pair.** A run stores the bad
+`e` of the first round into `s`, and the nil `x0` of the second round into
+`u`. -/
+theorem split_reported : splitProg.reports = true ∧ ∃ path, splitProg.Returns path :=
   ⟨by decide, Prog.search_sound (d := 11) .nil (by decide)⟩
-
-/-- **The rule reports it.** The two stores are of different visits, so the rule
-takes the block of the second result's φ-node first, as before issue #65. -/
-theorem split_reported : splitProg.reports = true := by decide
 
 end Molint.Memory

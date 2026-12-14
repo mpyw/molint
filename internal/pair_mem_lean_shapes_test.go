@@ -214,11 +214,11 @@ func (p *leanMemProg) storeAfter(g *leanMemGraph, b, i int, kind string) bool {
 var leanMemShapes = []leanMemShape{
 	// observed 9354
 	{"error results", 3118, false, func(c *leanMemCase, _ *leanMemGraph) bool { return !c.boolS }},
-	// observed 9458
+	// observed 9462
 	{"bool results", 3152, false, func(c *leanMemCase, _ *leanMemGraph) bool { return c.boolS }},
-	// observed 4683
+	// observed 4686
 	{"reported", 1561, false, func(c *leanMemCase, _ *leanMemGraph) bool { return c.reports }},
-	// observed 14129
+	// observed 14130
 	{"silent", 4709, false, func(c *leanMemCase, _ *leanMemGraph) bool { return !c.reports }},
 	// observed 2454
 	{"reported, well formed", 818, true, func(c *leanMemCase, _ *leanMemGraph) bool { return c.reports }},
@@ -311,57 +311,18 @@ var leanMemShapes = []leanMemShape{
 	{"a store from outside", 2442, true, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.hasStoreOf("U", "out") || c.prog.hasStoreOf("S", "out")
 	}},
-	// observed 1988
+	// observed 1990
 	{"a φ-node stored", 662, false, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.hasStoreOf("U", "phi") || c.prog.hasStoreOf("S", "phi")
 	}},
-	// observed 1462
+	// observed 1464
 	{"a load stored back in a loop (issue #61)", 487, false, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.loadStoredInLoop(g)
 	}},
-	// observed 409
+	// observed 410
 	{"a load stored back in a loop, reported", 136, false, func(c *leanMemCase, g *leanMemGraph) bool {
 		return c.reports && c.loadStoredInLoop(g)
 	}},
-	// observed 246
-	{"φ-nodes of two blocks stored (issue #65)", 82, false, func(c *leanMemCase, _ *leanMemGraph) bool {
-		return c.prog.storedPhiBlocks() > 1
-	}},
-	// observed 418
-	{"φ-nodes of two blocks stored in two blocks of a loop", 139, false, func(c *leanMemCase, g *leanMemGraph) bool {
-		return c.prog.splitStores(g)
-	}},
-	// observed 165
-	{"φ-nodes of two blocks stored in two blocks of a loop, reported", 55, false, func(c *leanMemCase, g *leanMemGraph) bool {
-		return c.reports && c.prog.splitStores(g)
-	}},
-}
-
-// splitStores reports whether a store of a φ-node into u and one into s,
-// of φ-nodes of different blocks, are in different blocks that reach each
-// other: a run may make them in different rounds.
-func (p *leanMemProg) splitStores(g *leanMemGraph) bool {
-	type store struct{ at, phi int }
-	var us, ss []store
-	for b, blk := range p.Blocks {
-		for _, e := range blk.Events {
-			switch {
-			case e.E == "storeU" && e.Op.name == "phi":
-				us = append(us, store{b, e.Op.block})
-			case e.E == "storeS" && e.Op.name == "phi":
-				ss = append(ss, store{b, e.Op.block})
-			}
-		}
-	}
-	for _, x := range us {
-		for _, y := range ss {
-			if x.at != y.at && x.phi != y.phi && g.reach[x.at][y.at] && g.reach[y.at][x.at] {
-				return true
-			}
-		}
-	}
-
-	return false
 }
 
 // loadStoredInLoop reports whether a block on a cycle stores a load: a store
@@ -376,20 +337,6 @@ func (c *leanMemCase) loadStoredInLoop(g *leanMemGraph) bool {
 	}
 
 	return false
-}
-
-// storedPhiBlocks counts the blocks of the φ-nodes that stores take.
-func (p *leanMemProg) storedPhiBlocks() int {
-	blocks := map[int]bool{}
-	for _, blk := range p.Blocks {
-		for _, e := range blk.Events {
-			if (e.E == "storeU" || e.E == "storeS") && e.Op.name == "phi" {
-				blocks[e.Op.block] = true
-			}
-		}
-	}
-
-	return len(blocks)
 }
 
 func (c *leanMemCase) storeInLoop(g *leanMemGraph) bool {

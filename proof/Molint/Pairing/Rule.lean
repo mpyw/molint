@@ -66,7 +66,8 @@ def SRef.isBad : SRef → Bool
   | .bad => true
   | _ => false
 
-/-- The φ of `g` if `g` is one, else the φ of `p`. -/
+/-- The block whose edges `pair` takes next: the φ of `g` if `g` is one,
+else the φ of `p`. -/
 def blockOf (p : Alt) (g : SRef) : Option Nat :=
   match g with
   | .phi z => some z
@@ -74,15 +75,6 @@ def blockOf (p : Alt) (g : SRef) : Option Nat :=
     match p.ref with
     | .phi z => some z
     | _ => none
-
-/-- `pairBlock` (internal/flow/pair.go): the block whose edges `pair` takes
-next, the block of the φ that comes last. Where `p` and `g` are φs of
-different blocks and the block of `g` dominates that of `p`, the block of
-`p`. Else `blockOf`. -/
-def Prog.pairBlock (prog : Prog) (p : Alt) (g : SRef) : Option Nat :=
-  match p.ref, g with
-  | .phi w, .phi z => if z ≠ w ∧ prog.dominates z w = true then some w else some z
-  | _, _ => blockOf p g
 
 /-- `pairStep` for `u` along edge `k` into `blk`: a φ of `blk` gives its
 operand on that edge, with the check on it. Any other value is as it was. -/
@@ -128,7 +120,7 @@ def pairGo (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Ke
     if s.2 then (false, seen)
     else
       let p := s.1
-      match prog.pairBlock p g with
+      match blockOf p g with
       | none => (p.isBad && g.isBad, seen)
       | some blk =>
         let key : Key := (p.ref, g, p.flag)

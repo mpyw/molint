@@ -316,8 +316,8 @@ theorem sc_preds (prog : Prog) (la ea : Var) (el : Pos) (Jb : Pos → Pos → Bo
 /-- **The walk with any fuel meets `sc_Spec`**: a walk with fuel for more states than are left
 returns false only when it is done with every state it entered. -/
 theorem sc_walk (prog : Prog) (hpred : ∀ b, ∀ p ∈ prog.preds b, p < prog.n) (la ea : Var) (el : Pos)
-    (judge : List Key → Bool → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
-    (hJ : ∀ ks o pd gd, judge ks o pd gd = (Jb pd gd, ks)) :
+    (judge : List Key → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
+    (hJ : ∀ ks pd gd, judge ks pd gd = (Jb pd gd, ks)) :
     ∀ f, sc_Spec prog la ea el Jb (prog.walkFrom la ea el judge f) f
   | 0 => by
     intro s end_ ws ks _ hnd hok hf _
@@ -363,8 +363,8 @@ theorem sc_walk (prog : Prog) (hpred : ∀ b, ∀ p ∈ prog.preds b, p < prog.n
 
 /-- **One walk of `pairStores` returns true when a path reaches a pair the judge says true of.** -/
 theorem sc_storesFrom (prog : Prog) (hpred : ∀ b, ∀ p ∈ prog.preds b, p < prog.n) (la ea : Var)
-    (ll el : Pos) (judge : List Key → Bool → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
-    (hJ : ∀ ks o pd gd, judge ks o pd gd = (Jb pd gd, ks)) (hll : ll.blk < prog.n) {ld ed : Pos}
+    (ll el : Pos) (judge : List Key → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
+    (hJ : ∀ ks pd gd, judge ks pd gd = (Jb pd gd, ks)) (hll : ll.blk < prog.n) {ld ed : Pos}
     (hfd : prog.Found la ea el ld ed ⟨ll.blk, none, none, false⟩ ll.idx) (hj : Jb ld ed = true)
     (ks : List Key) : (prog.storesFrom la ea ll el judge ks).1 = true := by
   unfold Prog.storesFrom
@@ -383,8 +383,8 @@ theorem sc_storesFrom (prog : Prog) (hpred : ∀ b, ∀ p ∈ prog.preds b, p < 
 /-- **`pairStores` returns true when its walk reaches a pair of stores that the judge says true of.** -/
 theorem Prog.pairStores_complete (prog : Prog)
     (hpred : ∀ b, ∀ p ∈ prog.preds b, p < prog.n)
-    (J : List Key → Bool → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
-    (hJ : ∀ ks o pd gd, J ks o pd gd = (Jb pd gd, ks))
+    (J : List Key → Pos → Pos → Bool × List Key) (Jb : Pos → Pos → Bool)
+    (hJ : ∀ ks pd gd, J ks pd gd = (Jb pd gd, ks))
     {pl gl pd gd : Pos} (hpl : pl.blk < prog.n) (hgl : gl.blk < prog.n)
     (hps : prog.PS pl gl pd gd) (hj : Jb pd gd = true) (ks : List Key) :
     (prog.pairStores J pl gl ks).1 = true := by
@@ -397,7 +397,7 @@ theorem Prog.pairStores_complete (prog : Prog)
     | true => simp only [h1, ite_true]
     | false =>
       simp only [h1, Bool.false_eq_true, ite_false, hb, Bool.not_false, ite_true]
-      exact sc_storesFrom prog hpred .s .u gl pl (fun ks o gd pd => J ks o pd gd) (fun gd pd => Jb pd gd)
-        (fun ks o a b => hJ ks o b a) hgl hfd hj r1.2
+      exact sc_storesFrom prog hpred .s .u gl pl (fun ks gd pd => J ks pd gd) (fun gd pd => Jb pd gd)
+        (fun ks a b => hJ ks b a) hgl hfd hj r1.2
 
 end Molint.Memory

@@ -777,8 +777,9 @@ func PairStoreBackBothInLoopNil() (u *T, s error) {
 	return // want `^PairStoreBackBothInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
 
-// Not reported: x is a φ of the join after the loop and e a φ of the loop
-// header. Where x is nil, the loop ran and e is &E{}. Issue #65.
+// A known false report, issue #65: x is a φ of the join after the loop and e
+// a φ of the loop header. Where x is nil, the loop ran and e is &E{}, so no
+// run returns (nil, nil). The rule pairs x with the e of another round.
 func PairPhisOfTwoBlocks(b bool) (*T, error) {
 	x, e := &T{}, error(nil)
 	for cond() {
@@ -787,10 +788,10 @@ func PairPhisOfTwoBlocks(b bool) (*T, error) {
 	if b {
 		x = &T{}
 	}
-	return x, e
+	return x, e // want `^PairPhisOfTwoBlocks returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
 
-// The same, with the two φs stored into the named results.
+// The same known false report, with the two φs stored into the named results.
 func PairStoredPhisOfTwoBlocks(b bool) (u *T, s error) {
 	defer func() { _, _ = u, s }()
 	x, e := &T{}, error(nil)
@@ -801,7 +802,7 @@ func PairStoredPhisOfTwoBlocks(b bool) (u *T, s error) {
 		x = &T{}
 	}
 	u, s = x, e
-	return
+	return // want `^PairStoredPhisOfTwoBlocks returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
 
 // Reported: the loop body sets x to nil with a nil error.
@@ -841,4 +842,30 @@ func Split() (u *T, s error) {
 		e = nil
 	}
 	return // want `^Split returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// Reported: f keeps s in memory, and p is a φ of the loop header. Round one
+// stores &E{} into s and sets p to nil. Round two stores a nil y into s and
+// returns the p of round one with it. A fix of issue #65 must still report it.
+func Rounds() (*T, error) {
+	var s error
+	f := func() { _ = s }
+	f()
+	p := &T{}
+	for cond() {
+		var y error
+		if cond() {
+			y = &E{}
+		}
+		s = y
+		if cond() {
+			return p, s // want `^Rounds returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+		}
+		var q *T
+		if y == nil {
+			q = &T{}
+		}
+		p = q
+	}
+	return &T{}, nil
 }

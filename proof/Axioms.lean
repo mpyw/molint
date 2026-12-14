@@ -272,9 +272,6 @@ import Molint
 #print axioms Molint.Memory.Prog.order_of_not_before
 #print axioms Molint.Memory.Prog.out_run
 #print axioms Molint.Memory.Prog.pair_value
-#print axioms Molint.Memory.Prog.pairBlock_coh
-#print axioms Molint.Memory.Prog.pairBlock_none
-#print axioms Molint.Memory.Prog.pairBlock_some
 #print axioms Molint.Memory.Prog.pairStores_cases
 #print axioms Molint.Memory.Prog.pairStores_complete
 #print axioms Molint.Memory.Prog.phiBlk_s
@@ -417,7 +414,6 @@ import Molint
 #print axioms Molint.Memory.silent_quiet_second
 #print axioms Molint.Memory.silent_unfollowed_pointer
 #print axioms Molint.Memory.silent_unfollowed_second
-#print axioms Molint.Memory.split_alwaysLater_incomplete
 #print axioms Molint.Memory.split_reported
 #print axioms Molint.Memory.split_visit
 #print axioms Molint.Memory.sr_Closed.mono
@@ -455,12 +451,12 @@ import Molint
 #print axioms Molint.Memory.SRef.placed_const
 #print axioms Molint.Memory.SRef.placed_of
 #print axioms Molint.Memory.stepS_quiet
+#print axioms Molint.Memory.store_phis_incoherent_unsound
 #print axioms Molint.Memory.storeBack_silent
 #print axioms Molint.Memory.storeBackNil_reported
 #print axioms Molint.Memory.storedS_quiet
 #print axioms Molint.Memory.storeLoop_evalP
 #print axioms Molint.Memory.storeLoop_evalS
-#print axioms Molint.Memory.storeLoop_firstBlock_unsound
 #print axioms Molint.Memory.storeLoop_header
 #print axioms Molint.Memory.storeLoop_join
 #print axioms Molint.Memory.storeLoop_last
@@ -468,7 +464,6 @@ import Molint
 #print axioms Molint.Memory.storeLoop_retCheck
 #print axioms Molint.Memory.storeLoop_retP
 #print axioms Molint.Memory.storeLoop_retS
-#print axioms Molint.Memory.storeLoop_silent
 #print axioms Molint.Memory.terminal_sound
 #print axioms Molint.Memory.Valid.cons_iff
 #print axioms Molint.Memory.Valid.suffix
@@ -574,8 +569,8 @@ import Molint
 #print axioms Molint.Pairing.evalS_const
 #print axioms Molint.Pairing.evalS_visit
 #print axioms Molint.Pairing.filter_via
-#print axioms Molint.Pairing.firstBlock_unsound
 #print axioms Molint.Pairing.incoherent_incomplete
+#print axioms Molint.Pairing.incoherent_unsound
 #print axioms Molint.Pairing.isBad_of_reported
 #print axioms Molint.Pairing.isBad_of_run
 #print axioms Molint.Pairing.isBad_reported
@@ -583,7 +578,6 @@ import Molint
 #print axioms Molint.Pairing.isNil_idem
 #print axioms Molint.Pairing.length_flatMap_const
 #print axioms Molint.Pairing.mismatched_header
-#print axioms Molint.Pairing.mismatched_silent
 #print axioms Molint.Pairing.naive_unsound
 #print axioms Molint.Pairing.nonrec_header
 #print axioms Molint.Pairing.nonrecursive_unsound
@@ -605,9 +599,6 @@ import Molint
 #print axioms Molint.Pairing.Prog.keys_length
 #print axioms Molint.Pairing.Prog.mem_leaving
 #print axioms Molint.Pairing.Prog.mem_obs
-#print axioms Molint.Pairing.Prog.pairBlock_coh
-#print axioms Molint.Pairing.Prog.pairBlock_none
-#print axioms Molint.Pairing.Prog.pairBlock_some
 #print axioms Molint.Pairing.Prog.reachFrom_reach
 #print axioms Molint.Pairing.Prog.rem_lt
 #print axioms Molint.Pairing.Prog.rem_mono

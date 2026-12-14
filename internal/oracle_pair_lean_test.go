@@ -187,16 +187,12 @@ func TestPairingMatchesRuns(t *testing.T) {
 		t.FailNow()
 	}
 	cases, _ := leanCollect(t, sink, sources, paths)
-	// No report is excused for failing Prog.wf (wfFn is empty): the rule takes
-	// the later of two φ-nodes' blocks (issue #65), so a report on a program
-	// whose two results are φ-nodes of different blocks has a run too, and no
-	// generated program has a dead check that the analyzer reports.
 	fam := &leanOracleFamily{
 		fl: leanOraclePairFlavor, zero: [2]bool{true, true}, sources: sources, infos: infos,
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
 		request: leanOraclePairRequest("pairingruns"), model: leanOraclePairModel,
 		fixedPkg: "fixed", fixed: leanOraclePairFixed(), floors: leanOraclePairFloors,
-		minFunctions: 3000, minSeveral: 1287, minDeepened: 39, maxUndecided: 0,
+		minFunctions: 3000, minSeveral: 1287, minDeepened: 39, maxUndecided: 0, wfFn: "pairing",
 	}
 	for _, c := range cases {
 		fam.rets[c.pkg+"."+c.fn] = append(fam.rets[c.pkg+"."+c.fn],

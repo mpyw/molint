@@ -30,12 +30,12 @@ rejected rules do. -/
 def Prog.anyOrderReports (prog : Prog) : Bool :=
   match prog.retP, prog.retS with
   | .load b i, .load b' j =>
-    let judge : List Key → Bool → Pos → Pos → Bool × List Key := fun ks _ pd gd =>
+    let judge : List Key → Pos → Pos → Bool × List Key := fun ks pd gd =>
       (match prog.storedU pd, prog.storedS gd with
         | some (.nilC, _), some .bad => true
         | _, _ => false, ks)
     (prog.storesFrom .u .s ⟨b, i⟩ ⟨b', j⟩ judge []).1 ||
-      (prog.storesFrom .s .u ⟨b', j⟩ ⟨b, i⟩ (fun ks o gd pd => judge ks o pd gd) []).1
+      (prog.storesFrom .s .u ⟨b', j⟩ ⟨b, i⟩ (fun ks gd pd => judge ks pd gd) []).1
   | _, _ => false
 
 /-- The rule that reads a load along each edge of a φ-node, though the

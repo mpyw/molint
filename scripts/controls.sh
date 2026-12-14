@@ -127,22 +127,8 @@ control "a φ is followed along its first edge only" internal/flow/pair.go \
     's/range blk\.Preds \{/range blk.Preds[:1] {/' \
     "${leandiff[@]}"
 control "the block is the pointer's before the result's" internal/flow/pair.go \
-    's/\tcase gok:\n\t\treturn gp\.Block\(\)\n\tcase pok:\n\t\treturn pp\.Block\(\)/\tcase pok:\n\t\treturn pp.Block()\n\tcase gok:\n\t\treturn gp.Block()/' \
+    's/if phi, ok := g\.v\.\(\*ssa\.Phi\); ok \{/if phi, ok := p.v.(*ssa.Phi); ok {/; s/\} else if phi, ok := p\.v\.\(\*ssa\.Phi\); ok \{/} else if phi, ok := g.v.(*ssa.Phi); ok {/' \
     "${leandiff[@]}"
-# Issue #65: two φs of different blocks are paired along the edges of the
-# block that comes last.
-control "the block is the result's φ's, though the pointer's φ comes later" internal/flow/pair.go \
-    's/\tcase later && gok && pok && gp\.Block\(\) != pp\.Block\(\) && gp\.Block\(\)\.Dominates\(pp\.Block\(\)\):\n\t\treturn pp\.Block\(\)\n//' \
-    "${leandiff[@]}"
-# The later φ's block is right only when both values are read at one point.
-# Two stores of different visits may be of different rounds (SplitRounds),
-# and two of one visit are not (StoredPhis).
-control "two stores of different visits are judged as read at one point" internal/flow/pair.go \
-    's/oneVisit := !s\.lok && !s\.eok/oneVisit := true/' \
-    "${memdiff[@]}"
-control "two stores of one visit are judged in the order before issue #65" internal/flow/pair.go \
-    's/if later && !oneVisit \{/if later {/' \
-    "${memdiff[@]}"
 control "a pair is bad when either value is" internal/flow/pair.go \
     's/return pairBad\(pt, p\) && pairBad\(gt, g\)/return pairBad(pt, p) || pairBad(gt, g)/' \
     "${leandiff[@]}"
@@ -250,10 +236,7 @@ control --lean "the Lean port forgets a φ that was checked to be nil" proof/Mol
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC/' \
     "${leandiff[@]}"
 control --lean "the Lean port takes the pointer's block before the result's" proof/Molint/Pairing/Rule.lean \
-    's/\| \.phi w, \.phi z => if z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi w, .phi _ => some w/' \
-    "${leandiff[@]}"
-control --lean "the Lean port takes the result's block, though the pointer's φ comes later" proof/Molint/Pairing/Rule.lean \
-    's/\| \.phi w, \.phi z => if z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
+    's/  match g with\n  \| \.phi z => some z\n  \| _ =>\n    match p\.ref with\n    \| \.phi z => some z\n    \| _ => none/  match p.ref with\n  | .phi z => some z\n  | _ =>\n    match g with\n    | .phi z => some z\n    | _ => none/' \
     "${leandiff[@]}"
 control --lean "the Lean port stops at the first edge" proof/Molint/Pairing/Rule.lean \
     's/if r\.1 then \(true, r\.2\) else edgeLoop rec prog blk p g ks r\.2/if r.1 then (true, r.2) else (false, r.2)/' \
@@ -336,9 +319,6 @@ control "a pair of loads already walked is walked again" internal/flow/pair.go \
     's/\t\t\tif seen\[key\] \{\n\t\t\t\treturn false/\t\t\tif false \&\& seen[key] {\n\t\t\t\treturn false/' \
     "${memdiff[@]}"
 
-control --lean "the Lean memory port takes the result's block, though the pointer's φ comes later" proof/Molint/Memory/Rule.lean \
-    's/\| \.phi w, \.phi z => if later ∧ z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
-    "${memdiff[@]}"
 control --lean "the Lean memory port counts a store into the earlier variable before its load" proof/Molint/Memory/Rule.lean \
     's/if s1\.passed && s1\.ed\.isNone && prog\.stores ea ⟨b, i⟩/if s1.ed.isNone \&\& prog.stores ea ⟨b, i⟩/' \
     "${memdiff[@]}"
@@ -347,12 +327,6 @@ control --lean "the Lean memory port drops the path that enters the φ's block" 
     "${memdiff[@]}"
 control --lean "the Lean memory port walks one order of two loads" proof/Molint/Memory/Rule.lean \
     's/else if !prog\.loadBefore gl pl then/else if false then/' \
-    "${memdiff[@]}"
-control --lean "the Lean memory port judges two stores of different visits as read at one point" proof/Molint/Memory/Rule.lean \
-    's/if later && !one then/if false then/' \
-    "${memdiff[@]}"
-control --lean "the Lean memory port judges two stores of one visit in the order before issue #65" proof/Molint/Memory/Rule.lean \
-    's/if later && !one then/if later then/' \
     "${memdiff[@]}"
 control --lean "the Lean memory port walks the load that comes first as the later one too" proof/Molint/Memory/Rule.lean \
     's/let r1 := if !prog\.loadBefore pl gl then prog\.storesFrom \.u \.s pl gl judge ks else \(false, ks\)/let r1 := prog.storesFrom .u .s pl gl judge ks/' \
@@ -435,9 +409,6 @@ control "the rule runs out of depth, so a run is missed" proof/Molint/Pairing/Ru
 control "a pair already seen is reported, so a report is false" proof/Molint/Pairing/Rule.lean \
     's/if key ∈ seen then \(false, seen\)/if key ∈ seen then (true, seen)/' \
     ./proof/verify.sh
-control "the rule takes the result's block, though the pointer's φ comes later, so a silence theorem breaks" proof/Molint/Pairing/Rule.lean \
-    's/\| \.phi w, \.phi z => if z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
-    ./proof/verify.sh
 control "well-formedness drops the coherence clause" proof/Molint/Pairing/Model.lean \
     's/  && prog\.retP\.deadFree prog\.retCheck\n  && prog\.retS\.placed prog prog\.ret\n  && prog\.retP\.coh prog\.retS\n/  \&\& prog.retP.deadFree prog.retCheck\n  \&\& prog.retS.placed prog prog.ret\n/' \
     ./proof/verify.sh
@@ -499,12 +470,6 @@ control "well-formedness drops the clause on a φ after a store" proof/Molint/Me
     ./proof/verify.sh
 control "a search that finds no run proves nothing, and the search proof sees it" proof/Molint/Memory/Brute.lean \
     's/if \(\(prog\.edges c\)\[k\]\?\.map Edge\.pred\) == some \(here path\) then some ⟨c, k⟩ else none/if false then some ⟨c, k⟩ else none/' \
-    ./proof/verify.sh
-control "the memory rule judges two stores of different visits as read at one point, so split_reported breaks" proof/Molint/Memory/Rule.lean \
-    's/if later && !one then/if false then/' \
-    ./proof/verify.sh
-control "the memory rule takes the result's block, though the pointer's φ comes later, so a silence theorem breaks" proof/Molint/Memory/Rule.lean \
-    's/\| \.phi w, \.phi z => if later ∧ z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
     ./proof/verify.sh
 control "a memory proof skips the kernel's check" proof/Molint/Memory/Counter.lean \
     's/\nnamespace Molint\.Memory\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.Memory\n/' \

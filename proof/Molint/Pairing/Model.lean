@@ -128,20 +128,6 @@ def Prog.reachFrom (prog : Prog) (a : Nat) : Nat → List Nat
   | 0 => [a]
   | f + 1 => prog.grow (prog.reachFrom a f)
 
-/-- One round of a breadth-first search that never enters `avoid`. -/
-def Prog.growAvoid (prog : Prog) (avoid : Nat) (seen : List Nat) : List Nat :=
-  seen ++ (List.range prog.n).filter fun c =>
-    decide (c ∉ seen) && decide (c ≠ avoid) && (prog.edges c).any fun e => seen.contains e.pred
-
-/-- The blocks found from the entry in `fuel` rounds, never `avoid`. -/
-def Prog.reachAvoid (prog : Prog) (avoid : Nat) : Nat → List Nat
-  | 0 => if avoid = 0 then [] else [0]
-  | f + 1 => prog.growAvoid avoid (prog.reachAvoid avoid f)
-
-/-- `Dominates` of go/ssa: every path from the entry to `b` passes `a`. -/
-def Prog.dominates (prog : Prog) (a b : Nat) : Bool :=
-  a == b || !((prog.reachAvoid a prog.n).contains b)
-
 /-- A φ operand of `u` brought along an edge from `q`: a φ-node must exist,
 and its block must reach `q`, so that some run visits it before. -/
 def PRef.placed (prog : Prog) (q : Nat) : PRef → Bool
@@ -153,10 +139,8 @@ def SRef.placed (prog : Prog) (q : Nat) : SRef → Bool
   | _ => true
 
 /-- Two results that are both φ-nodes are φ-nodes of one block. The rule
-steps both along one edge of one block. For φ-nodes of different blocks it
-takes the block of the later one, and the proofs do not cover that:
-`incoherent_incomplete` is a run it misses, and `firstBlock_unsound` the
-report with no run that the rule made before issue #65. -/
+steps both along one edge of one block, so it does not know where two
+φ-nodes of different blocks meet. `incoherent_unsound` is the counterexample. -/
 def PRef.coh : PRef → SRef → Bool
   | .phi a, .phi b => a == b
   | _, _ => true
