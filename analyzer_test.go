@@ -30,7 +30,7 @@ func TestAnalyzer(t *testing.T) {
 }
 
 func TestReturnError(t *testing.T) {
-	restore := setFlag(t, "return-error", "true")
+	restore := setAnalyzerFlag(t, "return-error", "true")
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "returnerror")
 	restore()
 	// With the flag back to its default, the same kinds of code report
@@ -44,10 +44,10 @@ func TestReturnError(t *testing.T) {
 // run.
 func TestFieldNil(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "fieldnilstore")
-	restoreCompare := setFlag(t, "field-nil-compare", "true")
+	restoreCompare := setAnalyzerFlag(t, "field-nil-compare", "true")
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "fieldnilcompare")
 	restoreCompare()
-	restoreStore := setFlag(t, "field-nil-store", "false")
+	restoreStore := setAnalyzerFlag(t, "field-nil-store", "false")
 	// With field-nil-store off and field-nil-compare back to its default,
 	// the same kinds of code report nothing.
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "fieldniloff")
@@ -60,7 +60,7 @@ func TestFieldNil(t *testing.T) {
 // rather than once.
 func TestReturnBoolOff(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "returnbool")
-	restore := setFlag(t, "return-bool", "false")
+	restore := setAnalyzerFlag(t, "return-bool", "false")
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "returnbooloff")
 	restore()
 	analysistest.Run(t, analysistest.TestData(), molint.Analyzer, "returnbool")
@@ -91,9 +91,9 @@ func TestFlags(t *testing.T) {
 	}
 }
 
-// setFlag sets a flag of the analyzer. It returns a function that restores
-// the default, which also runs when the test ends.
-func setFlag(t *testing.T, name, value string) func() {
+// setAnalyzerFlag sets a flag of the analyzer. It returns a function that
+// restores the default, which also runs when the test ends.
+func setAnalyzerFlag(t *testing.T, name, value string) func() {
 	t.Helper()
 	f := molint.Analyzer.Flags.Lookup(name)
 	if f == nil {
