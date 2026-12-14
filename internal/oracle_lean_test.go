@@ -17,6 +17,7 @@ package internal
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -33,6 +34,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mpyw/molint/internal/leanmodel"
 	"github.com/mpyw/molint/internal/leanmodel/rt"
@@ -287,6 +289,10 @@ func leanOracleExplore(t *testing.T, fl *leanOracleFlavor, pkgs []leanOraclePack
 	return leanOracleRunShards(t, bin, names, budget)
 }
 
+// leanOracleRunLimit bounds one run of the binary on a group of packages.
+// A whole run takes seconds.
+const leanOracleRunLimit = 3 * time.Minute
+
 // leanOracleRunShards runs the binary on groups of packages at once.
 func leanOracleRunShards(t *testing.T, bin string, names []string, budget int) map[string]rt.Report {
 	t.Helper()
@@ -303,10 +309,18 @@ func leanOracleRunShards(t *testing.T, bin string, names []string, budget int) m
 		go func() {
 			defer wg.Done()
 			var stderr bytes.Buffer
-			cmd := exec.Command(bin, append([]string{strconv.Itoa(budget)}, group...)...)
+			// A generated program that never ends would hold the test, and a
+			// control, until the CI job's limit. Fail it here, naming the
+			// packages, so that a hang shows up as a failure.
+			ctx, cancel := context.WithTimeout(context.Background(), leanOracleRunLimit)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, bin, append([]string{strconv.Itoa(budget)}, group...)...)
 			cmd.Stderr = &stderr
+			cmd.WaitDelay = 10 * time.Second
 			outs[s], errs[s] = cmd.Output()
-			if errs[s] != nil {
+			if ctx.Err() != nil {
+				errs[s] = fmt.Errorf("the generated programs %v did not end within %v", group, leanOracleRunLimit)
+			} else if errs[s] != nil {
 				errs[s] = fmt.Errorf("%w\n%s", errs[s], stderr.String())
 			}
 		}()
