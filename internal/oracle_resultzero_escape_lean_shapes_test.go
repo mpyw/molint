@@ -133,6 +133,10 @@ var leanOracleEscShapeList = []leanOracleEscShape{
 	{"a named result", 3, func(r *leanOracleEscCase) bool { return r.f.family == "named result" }},
 	// observed 121
 	{"declared in a loop", 30, func(r *leanOracleEscCase) bool { return r.f.family == "declared in a loop" }},
+	// observed 69
+	{"declared in a loop with no condition", 17, func(r *leanOracleEscCase) bool {
+		return r.f.family == "declared in a loop with no condition"
+	}},
 	// observed 751
 	{"a random function", 187, func(r *leanOracleEscCase) bool { return r.f.family == "random" }},
 	// observed 1076

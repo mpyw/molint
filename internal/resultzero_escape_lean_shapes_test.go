@@ -63,6 +63,30 @@ func (c *leanEscCase) hasCycle() bool {
 	return false
 }
 
+// escapeBeforeAlloc reports whether a block has an escape before the
+// allocation of r, as the φ-node of a loop with no condition is, and a store
+// of the zero after the allocation in the same block (same) or in another
+// block (!same). These are the two tests of escapeBefore that issue #62
+// needs.
+func (c *leanEscCase) escapeBeforeAlloc(same bool) bool {
+	for b, blk := range c.prog.Blocks {
+		alloc := slices.Index(blk.Ops, "alloc")
+		if alloc < 0 || !slices.ContainsFunc(blk.Ops[:alloc], func(op string) bool { return leanEscEscapes[op] }) {
+			continue
+		}
+		if same {
+			return slices.Contains(blk.Ops[alloc:], "storeZero")
+		}
+		for o, other := range c.prog.Blocks {
+			if o != b && slices.Contains(other.Ops, "storeZero") {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // countOp counts the ops of one name in the program.
 func (c *leanEscCase) countOp(name string) int {
 	n := 0
@@ -151,13 +175,29 @@ var leanEscShapeList = []leanEscShape{
 	{"the design says the first store is silent", 48, func(c *leanEscCase) bool {
 		return c.f.first != nil && !*c.f.first
 	}},
-	// observed 108
-	{"declared in a loop, reported (not well formed)", 27, func(c *leanEscCase) bool {
-		return c.f.family == "declared in a loop" && c.reportsSome() && !c.wf
+	// observed 77
+	{"declared in a loop, reported", 19, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop" && c.reportsSome() && c.wf
 	}},
-	// observed 85
-	{"declared in a loop, silent (not well formed)", 21, func(c *leanEscCase) bool {
-		return c.f.family == "declared in a loop" && !c.reportsSome() && !c.wf
+	// observed 116
+	{"declared in a loop, silent", 29, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop" && !c.reportsSome() && c.wf
+	}},
+	// observed 38
+	{"declared in a loop with no condition, reported", 9, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop with no condition" && c.reportsSome() && c.wf
+	}},
+	// observed 62
+	{"declared in a loop with no condition, silent", 15, func(c *leanEscCase) bool {
+		return c.f.family == "declared in a loop with no condition" && !c.reportsSome() && c.wf
+	}},
+	// observed 43
+	{"an escape before the allocation in its block, and a store of the zero in that block", 10, func(c *leanEscCase) bool {
+		return c.escapeBeforeAlloc(true)
+	}},
+	// observed 52
+	{"an escape before the allocation in its block, and a store of the zero in another block", 13, func(c *leanEscCase) bool {
+		return c.escapeBeforeAlloc(false)
 	}},
 	// observed 243
 	{"a named result", 60, func(c *leanEscCase) bool { return c.f.family == "named result" }},

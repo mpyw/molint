@@ -188,7 +188,21 @@ control "a load that only stores back into the variable is a read" internal/flow
     's/return len\(refs\) > 0/return false/' \
     "${rzescape[@]}"
 control "an escape later in the block of the store counts as before it" internal/flow/escape.go \
-    's/slices\.Index\(b\.Instrs, e\) < slices\.Index/slices.Index(b.Instrs, e) > slices.Index/' \
+    's/if b == target && from < at \{/if b == target \&\& from > at {/' \
+    "${rzescape[@]}"
+# Issue #62: a variable declared in a loop is made again each round, so an
+# escape of an earlier round is not before the store.
+control "an escape of an earlier round counts as before the store" internal/flow/escape.go \
+    's/return b == a\.Block\(\) && from < i && i < to/return b == nil \&\& from < i \&\& i < to/' \
+    "${rzescape[@]}"
+# In a loop with no condition, or a goto back over the declaration, a φ-node
+# at the top of the block that makes r takes the address of the round
+# before: an escape before the allocation in its own block.
+control "an escape before the allocation in the block of the store counts as before the store" internal/flow/escape.go \
+    's/if !allocIn\(b, from, at\) \{/if true {/' \
+    "${rzescape[@]}"
+control "an escape before the allocation in its block reaches the stores of other blocks" internal/flow/escape.go \
+    's/if allocIn\(b, from, len\(b\.Instrs\)\) \{/if false {/' \
     "${rzescape[@]}"
 control "the block of an escape is reached from it with no edge" internal/flow/escape.go \
     's/work := slices\.Clone\(b\.Succs\)/work := []*ssa.BasicBlock{b}/' \
@@ -300,6 +314,11 @@ control "the allocation is no store of the zero value" internal/flow/store.go \
     's/if in == a \{/if in == a \&\& false {/' \
     "${memdiff[@]}"
 
+# Issue #61: a load stored back in a loop brings the pair of loads back.
+control "a pair of loads already walked is walked again" internal/flow/pair.go \
+    's/\t\t\tif seen\[key\] \{\n\t\t\t\treturn false/\t\t\tif false \&\& seen[key] {\n\t\t\t\treturn false/' \
+    "${memdiff[@]}"
+
 control --lean "the Lean memory port counts a store into the earlier variable before its load" proof/Molint/Memory/Rule.lean \
     's/if s1\.passed && s1\.ed\.isNone && prog\.stores ea ⟨b, i⟩/if s1.ed.isNone \&\& prog.stores ea ⟨b, i⟩/' \
     "${memdiff[@]}"
@@ -358,11 +377,19 @@ control --lean "the Lean port reports a store the address did not escape before"
 control --lean "the Lean port runs out of rounds" proof/Molint/ResultZeroEscape/Model.lean \
     's/close prog\.n step \(prog\.n \+ 1\) \(closeStep prog\.n step init\)/close prog.n step 1 (closeStep prog.n step init)/' \
     "${rzescape[@]}"
-control --lean "the Lean model answers that every program of the escape rule is well-formed" proof/Main.lean \
-    's/\("wf", toJson prog\.wf\),\n    \("reported"/("wf", toJson true),\n    ("reported"/' \
+# Every generated function is well-formed, a variable declared in a loop
+# too, so the test sees an answer of false only.
+control --lean "the Lean model answers that no program of the escape rule is well-formed" proof/Main.lean \
+    's/\("wf", toJson prog\.wf\),\n    \("reported"/("wf", toJson false),\n    ("reported"/' \
     "${rzescape[@]}"
-control --lean "the Lean port drops the allocation clauses of well-formedness" proof/Molint/ResultZeroEscape/Model.lean \
-    's/  && decide \(prog\.opAt \(0, 0\) = \.alloc\)\n//; s/decide \(prog\.opAt \(b, i\) ≠ \.alloc\) \|\| \(b == 0 && i == 0\)/true/' \
+control --lean "the Lean port counts an escape of an earlier round as before the store" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\(List\.range m\)\.all fun k => decide \(k < j\) \|\| prog\.opAt \(b, k\) != \.alloc/true/' \
+    "${rzescape[@]}"
+control --lean "the Lean port counts an escape before the allocation in the block of the store" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\(e\.1 == b && decide \(e\.2 < i\) && prog\.noAlloc b \(e\.2 \+ 1\) i\)/(e.1 == b \&\& decide (e.2 < i))/' \
+    "${rzescape[@]}"
+control --lean "the Lean port lets an escape before the allocation reach other blocks" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\|\| \(prog\.noAlloc e\.1 \(e\.2 \+ 1\) \(prog\.len e\.1\) && /|| (/' \
     "${rzescape[@]}"
 
 # The proofs. Each bug builds the model but breaks a theorem, which
@@ -419,8 +446,8 @@ control "the rule runs out of rounds" proof/Molint/ResultZeroEscape/Model.lean \
 control "the rule takes a call that passes the address for a read" proof/Molint/ResultZeroEscape/Rule.lean \
     's/prog\.slotsWhere \(· == \.read\)/prog.slotsWhere fun o => o == .read || o == .pass/' \
     ./proof/verify.sh
-control "well-formedness drops the clause that no other allocation exists" proof/Molint/ResultZeroEscape/Model.lean \
-    's/decide \(prog\.opAt \(b, i\) ≠ \.alloc\) \|\| \(b == 0 && i == 0\)/true/' \
+control "the rule counts an escape of an earlier round as before the store, so a silence theorem breaks" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\(List\.range m\)\.all fun k => decide \(k < j\) \|\| prog\.opAt \(b, k\) != \.alloc/true/' \
     ./proof/verify.sh
 control "a proof of the escape rule skips the kernel's check" proof/Molint/ResultZeroEscape/Counter.lean \
     's/\nnamespace Molint\.ResultZeroEscape\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.ResultZeroEscape\n/' \
@@ -472,6 +499,16 @@ control "an answer found not bad is kept after a cycle was assumed" internal/flo
 control "an edge is judged at the end of the block it comes from, not on the edge" internal/flow/tracer.go \
     's/t\.Is\(e, siteEdge\(b\.Preds\[i\], b\)\)/t.Is(e, SiteAt(b.Preds[i]))/' \
     "${nvdiff[@]}"
+
+# Issue #61: a load stored back in a loop reaches itself through its
+# stores. The fixtures of testdata/src/returnnilpair and returnnil hold it.
+analyzer=(go test -count=1 -run 'TestAnalyzer$' .)
+control "a load met again through its stores is judged again" internal/flow/tracer.go \
+    's/\tif t\.loading\[key\] \{\n\t\tt\.assumed\+\+\n\t\treturn false\n\t\}\n//' \
+    "${analyzer[@]}"
+control "an answer found not bad is kept after a cycle back to a load was assumed" internal/flow/tracer.go \
+    's/(if t\.loading\[key\] \{\n)\t\tt\.assumed\+\+\n/$1/' \
+    "${analyzer[@]}"
 
 # result-zero runs the same tracer with the zero mo.Result in place of nil.
 # The test holds checkResultZero to the same model.

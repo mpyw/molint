@@ -50,8 +50,9 @@ theorem Prog.wholeFuel_pos (prog : Prog) : ∃ f, prog.wholeFuel = f + 1 := by
   exact ⟨_, (Nat.succ_pred_eq_of_pos this).symm⟩
 
 /-- A pointer judged nil, whose operand is a constant: the value it brings is a reported nil. -/
-theorem isP_const_reported {prog : Prog} {f : Nat} {vis : List Nat} {op : PRef} {chk : Check}
-    (hc : op.isConst = true) (hd : op.deadFree chk = true) (h : prog.isP f vis op chk = true) :
+theorem isP_const_reported {prog : Prog} {f : Nat} {vis : List Nat} {lv : List Pos} {op : PRef}
+    {chk : Check} (hc : op.isConst = true) (hd : op.deadFree chk = true)
+    (h : prog.isP f vis lv op chk = true) :
     ∃ v, op.constVal.bind chk.apply = some v ∧ v.reportable = true := by
   cases f with
   | zero => simp [Prog.isP] at h
@@ -99,7 +100,7 @@ theorem badP_load {prog : Prog} (hf : prog.WfFacts) {b i : Nat} {p : Alt}
   simp only [Bool.false_and, Bool.or_false] at h
   obtain ⟨f, hw⟩ := prog.wholeFuel_pos
   rw [hw] at h
-  simp only [Prog.isP, Bool.and_eq_true, List.any_eq_true] at h
+  simp only [Prog.isP, List.not_mem_nil, if_false, Bool.and_eq_true, List.any_eq_true] at h
   obtain ⟨hfu, d, hd, hh⟩ := h
   refine ⟨hfu, d, prog.storesReaching_reads .u hd, ?_⟩
   cases hs : prog.storedU d with
@@ -119,7 +120,7 @@ theorem badS_load {prog : Prog} (hf : prog.WfFacts) {b i : Nat}
   unfold Prog.badS at h
   obtain ⟨f, hw⟩ := prog.wholeFuel_pos
   rw [hw] at h
-  simp only [Prog.isS, Bool.and_eq_true, List.any_eq_true] at h
+  simp only [Prog.isS, List.not_mem_nil, if_false, Bool.and_eq_true, List.any_eq_true] at h
   obtain ⟨hfs, d, hd, hh⟩ := h
   refine ⟨hfs, d, prog.storesReaching_reads .s hd, ?_⟩
   cases hs : prog.storedS d with

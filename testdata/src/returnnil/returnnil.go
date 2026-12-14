@@ -959,3 +959,34 @@ func PhiReturnedTwice(c, d bool) *T {
 func Receive(ch chan *T) *T {
 	return <-ch
 }
+
+// ===== A load stored back in a loop =====
+
+// The closure keeps u in memory. Judging `return x` meets the φ y through the
+// store u = y, and meets x again through y: a cycle back to the load, taken
+// as bringing nothing (issue #61). y is still nil on the round after u = nil,
+// so `return y` is reported, though it was judged first without the nil.
+func LoadCycle(c bool) *T {
+	u := &T{}
+	f := func() { _ = u }
+	f()
+	for cond() {
+		x := u
+		if cond() {
+			return x // want `^LoadCycle returns a nil \*T; return mo\.Option\[\*T\] instead \[return-nil\]$`
+		}
+		y := x
+		if c {
+			y = &T{}
+		}
+		if cond() {
+			return y // want `^LoadCycle returns a nil \*T; return mo\.Option\[\*T\] instead \[return-nil\]$`
+		}
+		if cond() {
+			u = y
+			continue
+		}
+		u = nil
+	}
+	return &T{}
+}

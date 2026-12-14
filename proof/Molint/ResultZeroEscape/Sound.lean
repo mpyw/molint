@@ -66,31 +66,89 @@ theorem seg_mem {b : Nat} : ∀ {j m k : Nat}, j ≤ k → k < j + m → (b, k) 
     · exact .inl (by rw [hk])
     · exact .inr (seg_mem (by omega) (by omega))
 
-/-- A walk from the entry to a slot after an instruction that uses the
-address, which it passes. -/
+/-- The walk of `along_block` through a block that does not allocate `r`
+has no allocation on it. -/
+theorem along_block_clear {prog : Prog} {b : Nat} (hc : prog.NoAlloc b 0 (prog.len b)) :
+    ∀ q ∈ seg b 0 (prog.len b) ++ [(b, prog.len b)], prog.opAt q ≠ .alloc := by
+  intro q hq
+  rcases List.mem_append.mp hq with hq | hq
+  · obtain ⟨h1, h2, h3⟩ := mem_seg hq
+    have : q = (b, q.2) := Prod.ext h1 rfl
+    rw [this]
+    exact hc q.2 (Nat.zero_le _) (by omega)
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    simp [Prog.opAt_end]
+
+/-- A walk through blocks that do not allocate `r`. -/
+theorem along_star_clear {prog : Prog} {x c : Nat} (h : Star prog.clearSuccs x c) :
+    ∃ ps, Along prog (x, 0) ps (c, 0) ∧ ∀ q ∈ ps, prog.opAt q ≠ .alloc := by
+  induction h with
+  | refl => exact ⟨[], .nil, by simp⟩
+  | @head x y z hy _ ih =>
+    obtain ⟨ps, hps, hna⟩ := ih
+    obtain ⟨hc, hs⟩ := Prog.mem_clearSuccs.mp hy
+    have hp := Prog.mem_succs.mp hs
+    refine ⟨_, along_append (along_block hp) hps, fun q hq => ?_⟩
+    rcases List.mem_append.mp hq with hq | hq
+    · exact along_block_clear hc q hq
+    · exact hna q hq
+
+theorem seg_noAlloc {prog : Prog} {b j m : Nat} (h : prog.NoAlloc b j (j + m)) :
+    ∀ q ∈ seg b j m, prog.opAt q ≠ .alloc := by
+  intro q hq
+  obtain ⟨h1, h2, h3⟩ := mem_seg hq
+  have : q = (b, q.2) := Prod.ext h1 rfl
+  rw [this]
+  exact h q.2 h2 h3
+
+/-- A walk from the entry to a slot, that passes an instruction that uses the
+address and then no allocation of `r`. -/
 theorem esc_path {prog : Prog} (hf : prog.WfFacts) {b i : Nat} (hi : i ≤ prog.len b)
     (h : prog.EscBefore b i) :
-    ∃ ps, Along prog (0, 0) ps (b, i) ∧ ∃ q ∈ ps, (prog.opAt q).escapes = true := by
+    ∃ pre e post, Along prog (0, 0) (pre ++ e :: post) (b, i) ∧
+      (prog.opAt e).escapes = true ∧ ∀ q ∈ post, prog.opAt q ≠ .alloc := by
   obtain ⟨e, he, h⟩ := h
   have hne : prog.opAt e ≠ .plain := fun h => by simp [h, Op.escapes] at he
   obtain ⟨he2, he1⟩ := Prog.opAt_lt hne
   obtain ⟨ps0, hps0⟩ := along_star (hf.reach e.1 he1)
-  have hlast : ∀ b', i ≤ prog.len b' → Along prog (b', 0) (seg b' 0 i) (b', i) := by
-    intro b' hb'
-    have := along_seg (prog := prog) (b := b') (j := 0) (m := i) (by omega)
-    rwa [Nat.zero_add] at this
-  rcases h with ⟨h1, h2⟩ | ⟨d, hd, hs⟩
+  have hpre := along_seg (prog := prog) (b := e.1) (j := 0) (m := e.2) (by omega)
+  rw [Nat.zero_add] at hpre
+  have hto : Along prog (0, 0) (ps0 ++ seg e.1 0 e.2) e := along_append hps0 hpre
+  have hstep : Along prog e [e] (e.1, e.2 + 1) := .cons (.inBlock he2) .nil
+  rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, d, hd, hs⟩
   · have hb : e.1 = b := h1
     subst hb
-    refine ⟨ps0 ++ seg e.1 0 i, along_append hps0 (hlast e.1 hi), e, ?_, he⟩
-    refine List.mem_append.mpr (.inr ?_)
-    exact seg_mem (b := e.1) (j := 0) (m := i) (k := e.2) (Nat.zero_le _) (by omega)
-  · obtain ⟨ps2, hps2⟩ := along_star hs
-    have hblk := along_block (prog := prog) (Prog.mem_succs.mp hd)
-    refine ⟨ps0 ++ ((seg e.1 0 (prog.len e.1) ++ [(e.1, prog.len e.1)]) ++ (ps2 ++ seg b 0 i)),
-      along_append hps0 (along_append hblk (along_append hps2 (hlast b hi))), e, ?_, he⟩
-    refine List.mem_append.mpr (.inr (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl ?_)))))
-    exact seg_mem (b := e.1) (j := 0) (m := prog.len e.1) (k := e.2) (Nat.zero_le _) (by omega)
+    have hrest := along_seg (prog := prog) (b := e.1) (j := e.2 + 1) (m := i - (e.2 + 1))
+      (by omega)
+    have e' : e.2 + 1 + (i - (e.2 + 1)) = i := by omega
+    rw [e'] at hrest
+    refine ⟨ps0 ++ seg e.1 0 e.2, e, seg e.1 (e.2 + 1) (i - (e.2 + 1)), ?_, he,
+      seg_noAlloc (by rw [e']; exact h3)⟩
+    have := along_append hto (along_append hstep hrest)
+    simpa using this
+  · obtain ⟨ps2, hps2, hna2⟩ := along_star_clear hs
+    have hrest := along_seg (prog := prog) (b := e.1) (j := e.2 + 1)
+      (m := prog.len e.1 - (e.2 + 1)) (by omega)
+    have e' : e.2 + 1 + (prog.len e.1 - (e.2 + 1)) = prog.len e.1 := by omega
+    rw [e'] at hrest
+    have hjump : Along prog (e.1, prog.len e.1) [(e.1, prog.len e.1)] (d, 0) :=
+      .cons (.jump (Prog.mem_succs.mp hd)) .nil
+    have hlast := along_seg (prog := prog) (b := b) (j := 0) (m := i) (by omega)
+    rw [Nat.zero_add] at hlast
+    refine ⟨ps0 ++ seg e.1 0 e.2, e,
+      seg e.1 (e.2 + 1) (prog.len e.1 - (e.2 + 1)) ++ ([(e.1, prog.len e.1)] ++ (ps2 ++ seg b 0 i)),
+      ?_, he, ?_⟩
+    · have := along_append hto (along_append hstep
+        (along_append hrest (along_append hjump (along_append hps2 hlast))))
+      simpa using this
+    · intro q hq
+      simp only [List.mem_append, List.mem_singleton] at hq
+      rcases hq with hq | rfl | hq | hq
+      · exact seg_noAlloc (by rw [e']; exact h1) q hq
+      · simp [Prog.opAt_end]
+      · exact hna2 q hq
+      · exact seg_noAlloc (by rw [Nat.zero_add]; exact h2) q hq
 
 /-- The walk back from a slot, read forward: a walk from the store to the
 slot, over instructions that are clean. -/

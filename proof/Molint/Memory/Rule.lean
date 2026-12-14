@@ -281,11 +281,12 @@ def Prog.pairStores (prog : Prog) (judge : List Key → Pos → Pos → Bool × 
 value may be nil on some path. A check at the site decides first. A φ is
 judged at each of its edges, and one that is being judged is not bad (a
 loop brings only what the other edges bring). A load of a followed variable
-is bad when a store that reaches it is (`Tracer.load`). `vis` holds the φs
-being judged. -/
-def Prog.isP (prog : Prog) : Nat → List Nat → PRef → Check → Bool
-  | 0, _, _, _ => false
-  | f + 1, vis, r, chk =>
+is bad when a store that reaches it is (`Tracer.load`), and one that is
+being judged is not bad (a store back of it brings only what the other
+stores bring). `vis` holds the φs being judged, and `lv` the loads. -/
+def Prog.isP (prog : Prog) : Nat → List Nat → List Pos → PRef → Check → Bool
+  | 0, _, _, _, _ => false
+  | f + 1, vis, lv, r, chk =>
     match chk with
     | .notNil => false
     | .isNil => true
@@ -296,28 +297,30 @@ def Prog.isP (prog : Prog) : Nat → List Nat → PRef → Check → Bool
       | .out => false
       | .phi z =>
         if z ∈ vis then false
-        else (prog.edges z).any fun e => prog.isP f (z :: vis) e.uop e.ucheck
+        else (prog.edges z).any fun e => prog.isP f (z :: vis) lv e.uop e.ucheck
       | .load b i =>
-        prog.fu && (prog.storesReaching .u ⟨b, i⟩).any fun d =>
+        if (⟨b, i⟩ : Pos) ∈ lv then false
+        else prog.fu && (prog.storesReaching .u ⟨b, i⟩).any fun d =>
           match prog.storedU d with
-          | some (op, chk') => prog.isP f vis op chk'
+          | some (op, chk') => prog.isP f vis (⟨b, i⟩ :: lv) op chk'
           | none => false
 
 /-- `Tracer.Is` on the second result. -/
-def Prog.isS (prog : Prog) : Nat → List Nat → SRef → Bool
-  | 0, _, _ => false
-  | f + 1, vis, r =>
+def Prog.isS (prog : Prog) : Nat → List Nat → List Pos → SRef → Bool
+  | 0, _, _, _ => false
+  | f + 1, vis, lv, r =>
     match r with
     | .bad => true
     | .good => false
     | .out => false
     | .phi z =>
       if z ∈ vis then false
-      else (prog.edges z).any fun e => prog.isS f (z :: vis) e.sop
+      else (prog.edges z).any fun e => prog.isS f (z :: vis) lv e.sop
     | .load b i =>
-      prog.fs && (prog.storesReaching .s ⟨b, i⟩).any fun d =>
+      if (⟨b, i⟩ : Pos) ∈ lv then false
+      else prog.fs && (prog.storesReaching .s ⟨b, i⟩).any fun d =>
         match prog.storedS d with
-        | some op => prog.isS f vis op
+        | some op => prog.isS f vis (⟨b, i⟩ :: lv) op
         | none => false
 
 /-- How deep a value is judged. -/
@@ -326,10 +329,10 @@ def Prog.wholeFuel (prog : Prog) : Nat := (prog.n + 2) * (prog.size + 2)
 /-- `pairBad` for `u` (internal/flow/pair.go:96), where it is no φ any
 more. A value read from a φ checked to be nil is nil when it can be. -/
 def Prog.badP (prog : Prog) (a : Alt) : Bool :=
-  prog.isP prog.wholeFuel [] a.ref .absent || (a.flag && a.ref.mayBeNil)
+  prog.isP prog.wholeFuel [] [] a.ref .absent || (a.flag && a.ref.mayBeNil)
 
 /-- `pairBad` for the second result. -/
-def Prog.badS (prog : Prog) (g : SRef) : Bool := prog.isS prog.wholeFuel [] g
+def Prog.badS (prog : Prog) (g : SRef) : Bool := prog.isS prog.wholeFuel [] [] g
 
 /-! ## The recursion -/
 
@@ -361,16 +364,17 @@ def pairGo (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Ke
       | none =>
         match prog.followedP p.ref, prog.followedS g with
         | some pl, some gl =>
-          prog.pairStores (fun seen pd gd =>
+          let key : Key := (p.ref, g, p.flag)
+          if key ∈ seen then (false, seen)
+          else prog.pairStores (fun seen pd gd =>
             match prog.storedU pd, prog.storedS gd with
             | some (op, chk), some sop =>
               pairGo prog fuel seen { ref := op, check := chk, flag := p.flag } sop
-            | _, _ => (false, seen)) pl gl seen
+            | _, _ => (false, seen)) pl gl (key :: seen)
         | _, _ => (prog.badP p && prog.badS g, seen)
 
-/-- Enough depth: each call that is a φ adds a pair that is new, and there
-are at most `2 (n + 3 + e)²` of them, for `e` events. A call of
-`pairStores` is followed by at most one other. -/
+/-- Enough depth: each call that goes on adds a pair that is new, and there
+are at most `2 (n + 3 + e)²` of them, for `e` events. -/
 def Prog.fuel (prog : Prog) : Nat :=
   4 * (prog.n + 3 + prog.size) * (prog.n + 3 + prog.size) + 8
 

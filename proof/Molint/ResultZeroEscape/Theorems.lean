@@ -16,42 +16,16 @@ value or none, so "every state" is "whatever the holder does".
 
 namespace Molint.ResultZeroEscape
 
-theorem Next.ne_entry {prog : Prog} (hf : prog.WfFacts) {p p' : Slot}
-    (hn : Next prog p p') : p' ≠ (0, 0) := by
-  cases hn with
-  | inBlock hi => simp
-  | @jump b c hp =>
-    intro h
-    have hc : c = 0 := by simpa using (Prod.mk.inj h).1
-    subst hc
-    simp [hf.entry] at hp
-
-theorem along_ne {prog : Prog} (hf : prog.WfFacts) :
-    ∀ {ps : List Slot} {p q : Slot}, Along prog p ps q → p ≠ (0, 0) → ∀ x ∈ ps, x ≠ (0, 0)
-  | _, _, _, .nil, _, x, hx => by simp at hx
-  | _, p, _, .cons hn ha, hp, x, hx => by
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact hp
-    · exact along_ne hf ha (Next.ne_entry hf hn) x hx
-
-/-- A run from the entry that passes an instruction that uses the address
-has the address out where it ends. The allocation is the first instruction
-of the entry, and the only one. -/
-theorem out_of_path {prog : Prog} (hf : prog.WfFacts) {ps : List Slot} {q : Slot} {s : St}
-    (hps : Along prog (0, 0) ps q) (hesc : ∃ x ∈ ps, (prog.opAt x).escapes = true)
-    (hr : Runs prog ps St.init s) : s.out = true := by
-  cases hps with
-  | nil => obtain ⟨x, hx, _⟩ := hesc; simp at hx
-  | cons hn ha =>
-    cases hr with
-    | cons hx hr' =>
-      have hne := along_ne hf ha (Next.ne_entry hf hn)
-      refine runs_out hr' (fun x hx h => ?_) ?_
-      · exact hne x hx (let ⟨h1, h2⟩ := hf.allocOnly x.1 x.2 h; Prod.ext h1 h2)
-      · obtain ⟨x, hx, he⟩ := hesc
-        rcases List.mem_cons.mp hx with rfl | hx
-        · simp [hf.alloc0, Op.escapes] at he
-        · exact ⟨x, hx, he⟩
+/-- A run from the entry that passes an instruction that uses the address,
+and then no allocation of `r`, has the address out where it ends. -/
+theorem out_of_path {prog : Prog} {pre post : List Slot} {e : Slot} {s : St}
+    (he : (prog.opAt e).escapes = true) (hna : ∀ q ∈ post, prog.opAt q ≠ .alloc)
+    (hr : Runs prog (pre ++ e :: post) St.init s) : s.out = true := by
+  obtain ⟨s1, _, hs2⟩ := runs_split hr
+  refine runs_out hs2 (fun q hq => ?_) ⟨e, List.mem_cons_self .., he⟩
+  rcases List.mem_cons.mp hq with rfl | hq
+  · intro h; simp [h, Op.escapes] at he
+  · exact hna q hq
 
 /-- **Soundness: a report means a run reads the zero that the store wrote,
 after the address escaped, with no code run since, whatever the holder
@@ -74,12 +48,13 @@ theorem Prog.reports_sound (prog : Prog) (hwf : prog.wf = true) {b i : Nat}
   obtain ⟨qs, hqs, hcl⟩ := hit_run hhit (by
     have := (Prog.opAt_lt (prog := prog) (s := rd) (by simp [hrdop])).1
     omega)
-  obtain ⟨ps1, hps1, hesc1⟩ :=
+  obtain ⟨pre, e, post, hps1, he, hna⟩ :=
     esc_path hf (Nat.le_of_lt hi) ((Prog.escapeBefore_iff prog).mp hesc)
-  refine ⟨rd, ps1 ++ (b, i) :: qs, hrdop, along_append hps1 hqs, runs_total prog _ _, ?_⟩
+  refine ⟨rd, (pre ++ e :: post) ++ (b, i) :: qs, hrdop, along_append hps1 hqs,
+    runs_total prog _ _, ?_⟩
   intro s hs
   obtain ⟨s1, hs1, hs2⟩ := runs_split hs
-  have hout : s1.out = true := out_of_path hf hps1 hesc1 hs1
+  have hout : s1.out = true := out_of_path he hna hs1
   cases hs2 with
   | @cons _ _ _ s2 _ hx hr =>
     have hx' : Exec (b, i) (.store true) s1 s2 := by simpa [hop] using hx

@@ -60,6 +60,13 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 	}
 	if pa, pl := pairFollowedLoad(pt, p.v); pa != nil {
 		if ga, gl := pairFollowedLoad(gt, g.v); ga != nil {
+			// A store back of a load in a loop brings the pair of loads
+			// back, as a loop brings a pair of φs back.
+			key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
+			if seen[key] {
+				return false
+			}
+			seen[key] = true
 			return pairStores(pt, gt, pa, pl, p.checkedNil, ga, gl, g.checkedNil, seen)
 		}
 	}

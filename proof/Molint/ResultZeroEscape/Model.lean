@@ -29,11 +29,11 @@ generated function's real SSA into this model:
   zero `Result` (`Op.store true`). A value that is not the zero constant, or a
   call's result, is outside the model (ASSUME-4 of the former spec).
 
-`Prog.wf` is the decidable check that every theorem assumes. Its last
-clause, that the allocation of `r` is the first instruction of the entry
-block and the only one, is the one that costs something: for a variable
-declared in a loop the Go rule reports a store that comes before the
-escape. `Counter.lean` shows it.
+`Prog.wf` is the decidable check that every theorem assumes. It asks
+nothing of the allocation of `r`: a variable declared in a loop is
+allocated in the loop, and a run that passes the allocation again has a new
+variable, with its address not out (`Exec.alloc`). `Counter.lean` has the
+program of issue #62, which the rule once reported.
 -/
 
 namespace Molint.ResultZeroEscape
@@ -153,17 +153,11 @@ program assumes it.
 
 * the entry block exists and has no predecessor;
 * every predecessor is a block;
-* the first instruction of the entry is the allocation of `r`, and no other
-  instruction is one. Everything the theorems say starts there;
 * every block can be reached from the entry. -/
 def Prog.wf (prog : Prog) : Bool :=
   decide (0 < prog.n)
   && (prog.preds 0).isEmpty
-  && decide (prog.opAt (0, 0) = .alloc)
-  && (List.range prog.n).all (fun b =>
-        (prog.preds b).all (· < prog.n)
-        && (List.range (prog.len b)).all fun i =>
-            decide (prog.opAt (b, i) ≠ .alloc) || (b == 0 && i == 0))
+  && (List.range prog.n).all (fun b => (prog.preds b).all (· < prog.n))
   && (List.range prog.n).all (fun b => (prog.search prog.succs [0]).contains b)
 
 end Molint.ResultZeroEscape

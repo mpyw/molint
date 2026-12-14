@@ -725,3 +725,147 @@ func PairLoadAfterJoinStoreNil(c bool) (*T, error) {
 	}
 	return u, err // want `^PairLoadAfterJoinStoreNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
+
+// ===== Values of different visits =====
+
+type E struct{}
+
+func (*E) Error() string { return "e" }
+
+// Not reported: the deferred literal keeps u and s in memory, and a loop
+// loads u and stores it back. The stores that reach the load include the
+// store-back, whose value is the load itself. Issue #61.
+func PairStoreBackInLoop() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	for cond() {
+		x := u
+		u = x
+	}
+	return
+}
+
+// The same with u nil before the loop: the store-back keeps the nil.
+func PairStoreBackInLoopNil() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	for cond() {
+		x := u
+		u = x
+	}
+	return // want `^PairStoreBackInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// Not reported: both results are stored back in the loop, so pairing the
+// two loads meets the same pair of loads again. Issue #61.
+func PairStoreBackBothInLoop() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	for cond() {
+		x, y := u, s
+		u, s = x, y
+	}
+	return
+}
+
+// The same with u nil before the loop.
+func PairStoreBackBothInLoopNil() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	for cond() {
+		x, y := u, s
+		u, s = x, y
+	}
+	return // want `^PairStoreBackBothInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// A known false report, issue #65: x is a φ of the join after the loop and e
+// a φ of the loop header. Where x is nil, the loop ran and e is &E{}, so no
+// run returns (nil, nil). The rule pairs x with the e of another round.
+func PairPhisOfTwoBlocks(b bool) (*T, error) {
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, &E{}
+	}
+	if b {
+		x = &T{}
+	}
+	return x, e // want `^PairPhisOfTwoBlocks returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// The same known false report, with the two φs stored into the named results.
+func PairStoredPhisOfTwoBlocks(b bool) (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, &E{}
+	}
+	if b {
+		x = &T{}
+	}
+	u, s = x, e
+	return // want `^PairStoredPhisOfTwoBlocks returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// Reported: the loop body sets x to nil with a nil error.
+func PairPhisOfTwoBlocksNil(b bool) (*T, error) {
+	x, e := &T{}, error(nil)
+	for cond() {
+		x, e = nil, nil
+	}
+	if b {
+		x = &T{}
+	}
+	return x, e // want `^PairPhisOfTwoBlocksNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+func c1() bool { return true }
+func c2() bool { return true }
+
+// Reported: u and s are stored in different rounds. A run with c1 in round
+// one stores the nil x into u, and a run with c2 in round two stores the
+// nil e into s. The check on e in round one says nothing of the e that s
+// gets in round two.
+func Split() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u, s = &T{}, &E{}
+	e := error(&E{})
+	for cond() {
+		x := &T{}
+		if e != nil {
+			x = nil
+		}
+		if c1() {
+			u = x
+		}
+		if c2() {
+			s = e
+		}
+		e = nil
+	}
+	return // want `^Split returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
+// Reported: f keeps s in memory, and p is a φ of the loop header. Round one
+// stores &E{} into s and sets p to nil. Round two stores a nil y into s and
+// returns the p of round one with it. A fix of issue #65 must still report it.
+func Rounds() (*T, error) {
+	var s error
+	f := func() { _ = s }
+	f()
+	p := &T{}
+	for cond() {
+		var y error
+		if cond() {
+			y = &E{}
+		}
+		s = y
+		if cond() {
+			return p, s // want `^Rounds returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+		}
+		var q *T
+		if y == nil {
+			q = &T{}
+		}
+		p = q
+	}
+	return &T{}, nil
+}

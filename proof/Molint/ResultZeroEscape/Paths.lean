@@ -215,46 +215,90 @@ theorem Hit.store {prog : Prog} {p p' : Slot} {z : Bool} (hn : Next prog p p')
 
 /-! ## The escape -/
 
+/-- No instruction `j` to `m - 1` of block `b` allocates `r`. -/
+def Prog.NoAlloc (prog : Prog) (b j m : Nat) : Prop :=
+  ∀ k, j ≤ k → k < m → prog.opAt (b, k) ≠ .alloc
+
+theorem Prog.noAlloc_iff (prog : Prog) {b j m : Nat} :
+    prog.noAlloc b j m = true ↔ prog.NoAlloc b j m := by
+  unfold Prog.noAlloc Prog.NoAlloc
+  simp only [List.all_eq_true, List.mem_range, Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne,
+    ne_eq]
+  constructor
+  · intro h k hj hk
+    rcases h k hk with h | h
+    · omega
+    · exact h
+  · intro h k hk
+    by_cases hj : k < j
+    · exact .inl hj
+    · exact .inr (h k (by omega) hk)
+
+theorem Prog.NoAlloc.empty (prog : Prog) (b j : Nat) : prog.NoAlloc b j j :=
+  fun _ h1 h2 => absurd h2 (by omega)
+
+theorem Prog.NoAlloc.snoc {prog : Prog} {b j m : Nat} (h : prog.NoAlloc b j m)
+    (hm : prog.opAt (b, m) ≠ .alloc) : prog.NoAlloc b j (m + 1) := by
+  intro k h1 h2
+  by_cases hk : k = m
+  · subst hk; exact hm
+  · exact h k h1 (by omega)
+
+theorem Prog.mem_clearSuccs {prog : Prog} {c d : Nat} :
+    d ∈ prog.clearSuccs c ↔ prog.NoAlloc c 0 (prog.len c) ∧ d ∈ prog.succs c := by
+  unfold Prog.clearSuccs
+  rw [← Prog.noAlloc_iff]
+  cases prog.noAlloc c 0 (prog.len c) <;> simp
+
 /-- `escapeBefore`: some instruction that uses the address is earlier in the
-block of slot `(b, i)`, or in a block that reaches it by one edge or more. -/
+block of slot `(b, i)`, or in a block that reaches it by one edge or more,
+and no allocation of `r` is between the two. -/
 def Prog.EscBefore (prog : Prog) (b i : Nat) : Prop :=
   ∃ e : Slot, (prog.opAt e).escapes = true ∧
-    ((e.1 = b ∧ e.2 < i) ∨ ∃ d ∈ prog.succs e.1, Star prog.succs d b)
+    ((e.1 = b ∧ e.2 < i ∧ prog.NoAlloc b (e.2 + 1) i) ∨
+     (prog.NoAlloc e.1 (e.2 + 1) (prog.len e.1) ∧ prog.NoAlloc b 0 i ∧
+       ∃ d ∈ prog.succs e.1, Star prog.clearSuccs d b))
 
 theorem Prog.escapeBefore_iff (prog : Prog) {b i : Nat} :
     prog.escapeBefore b i = true ↔ prog.EscBefore b i := by
   unfold Prog.escapeBefore Prog.EscBefore
   simp only [List.any_eq_true, Prog.mem_slotsWhere (p := Op.escapes) (by decide),
-    Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.contains_iff_mem]
+    Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.contains_iff_mem,
+    Prog.noAlloc_iff]
+  have hlt : ∀ x y, y ∈ prog.clearSuccs x → y < prog.n :=
+    fun x y hy => Prog.succs_lt (Prog.mem_clearSuccs.mp hy).2
   constructor
-  · rintro ⟨e, he, h | h⟩
-    · exact ⟨e, he, .inl h⟩
-    · obtain ⟨d, hd, hs⟩ := Prog.search_sound prog h
-      exact ⟨e, he, .inr ⟨d, hd, hs⟩⟩
-  · rintro ⟨e, he, h | ⟨d, hd, hs⟩⟩
-    · exact ⟨e, he, .inl h⟩
-    · refine ⟨e, he, .inr ?_⟩
-      exact Prog.search_complete prog (fun x hx => Prog.succs_lt hx)
-        (fun x y hy => Prog.succs_lt hy) hd hs
+  · rintro ⟨e, he, ⟨⟨h1, h2⟩, h3⟩ | ⟨⟨h1, h2⟩, h3⟩⟩
+    · exact ⟨e, he, .inl ⟨h1, h2, h3⟩⟩
+    · obtain ⟨d, hd, hs⟩ := Prog.search_sound prog h3
+      exact ⟨e, he, .inr ⟨h1, h2, d, hd, hs⟩⟩
+  · rintro ⟨e, he, ⟨h1, h2, h3⟩ | ⟨h1, h2, d, hd, hs⟩⟩
+    · exact ⟨e, he, .inl ⟨⟨h1, h2⟩, h3⟩⟩
+    · refine ⟨e, he, .inr ⟨⟨h1, h2⟩, ?_⟩⟩
+      exact Prog.search_complete prog (fun x hx => Prog.succs_lt hx) hlt hd hs
 
+/-- An instruction that is not the allocation keeps the escape. -/
 theorem EscBefore.next {prog : Prog} {p p' : Slot} (hn : Next prog p p')
-    (h : prog.EscBefore p.1 p.2) : prog.EscBefore p'.1 p'.2 := by
+    (ha : prog.opAt p ≠ .alloc) (h : prog.EscBefore p.1 p.2) : prog.EscBefore p'.1 p'.2 := by
   obtain ⟨e, he, h⟩ := h
   cases hn with
-  | inBlock hi =>
-    rcases h with ⟨h1, h2⟩ | h
-    · exact ⟨e, he, .inl ⟨h1, by omega⟩⟩
-    · exact ⟨e, he, .inr h⟩
+  | @inBlock b i hi =>
+    rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
+    · exact ⟨e, he, .inl ⟨h1, by omega, h3.snoc ha⟩⟩
+    · exact ⟨e, he, .inr ⟨h1, h2.snoc ha, h3⟩⟩
   | @jump b c hp =>
     have hc : c ∈ prog.succs b := Prog.mem_succs.mpr hp
-    rcases h with ⟨h1, h2⟩ | ⟨d, hd, hs⟩
-    · exact ⟨e, he, .inr ⟨c, h1 ▸ hc, .refl c⟩⟩
-    · exact ⟨e, he, .inr ⟨d, hd, hs.tail hc⟩⟩
+    rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, d, hd, hs⟩
+    · have hb : e.1 = b := h1
+      subst hb
+      exact ⟨e, he, .inr ⟨h3, Prog.NoAlloc.empty prog c 0, c, hc, .refl c⟩⟩
+    · exact ⟨e, he, .inr ⟨h1, Prog.NoAlloc.empty prog c 0, d, hd,
+        hs.tail (Prog.mem_clearSuccs.mpr ⟨h2, hc⟩)⟩⟩
 
 theorem EscBefore.self {prog : Prog} {p p' : Slot} (hn : Next prog p p')
     (he : (prog.opAt p).escapes = true) : prog.EscBefore p'.1 p'.2 := by
   cases hn with
-  | inBlock hi => exact ⟨_, he, .inl ⟨rfl, Nat.lt_succ_self _⟩⟩
+  | inBlock hi => exact ⟨_, he, .inl ⟨rfl, Nat.lt_succ_self _, Prog.NoAlloc.empty prog _ _⟩⟩
   | jump hp => simp [Prog.opAt_end, Op.escapes] at he
 
 end Molint.ResultZeroEscape

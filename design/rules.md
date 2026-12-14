@@ -258,7 +258,7 @@ A variable whose address escapes is not followed, as [Nil values](#nil-values) s
 | Any other instruction not listed below | Yes |
 | Arithmetic, a conversion, a field or element read of another value, a store into another variable, a map lookup or update, a branch | No |
 
-A path that ends brings nothing. The store is reported when some path from it reaches a read. The address has escaped when a use of it that stops the following, such as `&r` passed to a call or stored, may run before the store. A store before that is the initializing store, and it is not a use.
+A path that ends brings nothing. The store is reported when some path from it reaches a read. The address has escaped when a use of it that stops the following, such as `&r` passed to a call or stored, may run before the store. A store before that is the initializing store, and it is not a use. A variable declared in a loop is a new one each round, so the use of an earlier round's address does not count.
 
 | Code | Reported |
 | --- | --- |
@@ -269,6 +269,8 @@ A path that ends brings nothing. The store is reported when some path from it re
 | `holder.p = &r; r = mo.Result[int]{}; fill(); return r` | No. `fill` may write r through `holder.p` |
 | `r = mo.Result[int]{}; sink(&r)` | No |
 | `r = mo.Result[int]{}; holder.p = &r; return r` | No. The store comes before the escape |
+| `for { var r mo.Result[int]; r = mo.Result[int]{}; holder.p = &r; use(r) }` | No. The store comes before the escape of its round's r |
+| `for { var r mo.Result[int]; holder.p = &r; r = mo.Result[int]{}; use(r) }` | Yes, at the store |
 | `defer func() { r = mo.Ok(1) }(); r = mo.Result[int]{}; return r`, with r a named result | No. The deferred call runs before the result is read |
 
 A `return r` of a named result in a function with a `defer` stores the result back into r, runs the deferred calls, and loads r again. The first load only stores r into itself, so it is not a read.

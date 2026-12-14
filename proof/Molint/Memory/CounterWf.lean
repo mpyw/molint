@@ -16,6 +16,7 @@ needs a loop, and follows the shape of a run.
 | `placed`: a φ-node at the return whose block does not dominate it   | `phi_not_dominating_unsound` |
 | `constOps`: `u == nil` on a φ-node that no edge can bring a nil through, stored | `dead_phi_check_unsound`     |
 | `constOps`: two stores of φ-nodes of different blocks, in a loop    | `store_phis_incoherent_unsound` |
+| `constOps`: two stores of φ-nodes of different blocks, in different rounds (reported, and a run returns it) | `split_reported` |
 
 * `placed` first asked that a φ-node's block *reaches* the use. For a pair of
   φ-nodes that is enough (`Molint.Pairing`), since the rule walks to the
@@ -297,5 +298,53 @@ theorem store_phis_incoherent_unsound :
       storeLoopProg.reports = true ∧
       ¬ ∃ path, storeLoopProg.Returns path :=
   ⟨by decide, by decide, storeLoop_no_run⟩
+
+/-! ## Two stores of different rounds
+
+`split_reported` is no counterexample: the rule is right on it. It holds the
+verdict that a fix of `store_phis_incoherent_unsound` (issue #65) must keep. A
+fix that took the edges of the block of the later φ-node first, for every
+pair, read the two stored φ-nodes along one edge of the join, then of the
+header: values of one round. A run stores them in different rounds. -/
+
+/-- `SplitRounds` of internal/pair_mem_lean_gen_test.go:
+```go
+u, s = &T{}, false // u and s in memory, a defer loads them
+x0, e := &T{}, true
+for cond() {
+    x := x0
+    if cond() { x = &T{} }
+    u = x
+    if cond() { s = e }
+    x0, e = nil, false
+}
+return
+```
+Blocks: 0 entry, 1 the loop's header (a φ-node of `x0` and of `e`), 2 its
+body, 3 `x = &T{}`, 4 the join (a φ-node of `x`, and `u = x`), 5 `s = e`,
+6 the latch, 7 the exit, with the loads. -/
+def splitProg : Prog where
+  blocks :=
+  [ ⟨false, false, [], [.allocU, .allocS false, .storeU .lit .absent, .storeS .good]⟩,
+    ⟨true, true, [⟨0, .lit, .absent, .bad⟩, ⟨6, .nilC, .absent, .good⟩], []⟩,
+    ⟨false, false, [⟨1, .out, .absent, .out⟩], []⟩,
+    ⟨false, false, [⟨2, .out, .absent, .out⟩], []⟩,
+    ⟨true, false, [⟨2, .phi 1, .absent, .out⟩, ⟨3, .lit, .absent, .out⟩],
+      [.storeU (.phi 4) .absent]⟩,
+    ⟨false, false, [⟨4, .out, .absent, .out⟩], [.storeS (.phi 1)]⟩,
+    ⟨false, false, [⟨4, .out, .absent, .out⟩, ⟨5, .out, .absent, .out⟩], []⟩,
+    ⟨false, false, [⟨1, .out, .absent, .out⟩], [.loadU, .loadS]⟩]
+  ret := 7
+  retP := .load 7 0
+  retCheck := .absent
+  retS := .load 7 1
+  fu := true
+  fs := true
+
+/-- **The rule reports it, and a run returns the pair.** A run stores the bad
+`e` of the first round into `s`, and the nil `x0` of the second round into
+`u`. -/
+theorem split_reported : splitProg.reports = true ∧ ∃ path, splitProg.Returns path :=
+  ⟨by decide, Prog.search_sound (d := 11) .nil (by decide)⟩
 
 end Molint.Memory

@@ -80,12 +80,29 @@ def Prog.reads (prog : Prog) : List Slot := prog.slotsWhere (· == .read)
 def Prog.readStores (prog : Prog) : List Slot :=
   prog.reads.flatMap fun r => prog.hits r.1 r.2
 
+/-- The allocation of `r` is none of instructions `j` to `m - 1` of block
+`b` (`allocIn` of `escapeBefore`). -/
+def Prog.noAlloc (prog : Prog) (b j m : Nat) : Bool :=
+  (List.range m).all fun k => decide (k < j) || prog.opAt (b, k) != .alloc
+
+/-- The blocks the reach of `escapeBefore` goes on to from `c`: none when `c`
+makes `r` anew, since a path through the allocation reaches a new variable. -/
+def Prog.clearSuccs (prog : Prog) (c : Nat) : List Nat :=
+  if prog.noAlloc c 0 (prog.len c) then prog.succs c else []
+
 /-- `escapeBefore` (internal/flow/escape.go:67): some escape is earlier in
 the block of the store, or in a block from which that block is reached by
-one edge or more. -/
+one edge or more, with no allocation of `r` between the two. A variable
+declared in a loop is made anew in each round, and the escape of the round
+before is the address of another variable. An escape may come before the
+allocation in its own block: a φ-node at the top of the block that declares
+the variable takes the address of the round before, in a loop with no
+condition or a goto back over the declaration. -/
 def Prog.escapeBefore (prog : Prog) (b i : Nat) : Bool :=
   (prog.slotsWhere Op.escapes).any fun e =>
-    (e.1 == b && decide (e.2 < i)) || (prog.search prog.succs (prog.succs e.1)).contains b
+    (e.1 == b && decide (e.2 < i) && prog.noAlloc b (e.2 + 1) i)
+    || (prog.noAlloc e.1 (e.2 + 1) (prog.len e.1) && prog.noAlloc b 0 i
+        && (prog.search prog.clearSuccs (prog.succs e.1)).contains b)
 
 /-- What `checkResultZero` says of the store at slot `(b, i)`: it stores the
 zero, a direct read reaches it, and the address escaped before it. -/

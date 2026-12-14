@@ -31,16 +31,18 @@ theorem Inv.init (prog : Prog) (p : Slot) : Inv prog p St.init := by
 theorem Inv.exec {prog : Prog} {p p' : Slot} {s s1 : St} (hn : Next prog p p')
     (hx : Exec p (prog.opAt p) s s1) (hi : Inv prog p s) : Inv prog p' s1 := by
   obtain ⟨hout, hsrc⟩ := hi
+  have hna : ∀ {o : Op}, prog.opAt p = o → o ≠ .alloc → prog.opAt p ≠ .alloc :=
+    fun h1 h2 => h1 ▸ h2
   generalize hop : prog.opAt p = op at hx
   cases hx with
   | plain =>
     have hc : (prog.opAt p).clean = true := by rw [hop]; rfl
-    refine ⟨fun h => EscBefore.next hn (hout h), fun sl hsl => ?_⟩
+    refine ⟨fun h => EscBefore.next hn (hna hop (by simp)) (hout h), fun sl hsl => ?_⟩
     obtain ⟨h1, h2, h3⟩ := hsrc sl hsl
     exact ⟨fun hq => Hit.next hn hc (h1 hq), h2, h3⟩
   | read =>
     have hc : (prog.opAt p).clean = true := by rw [hop]; rfl
-    refine ⟨fun h => EscBefore.next hn (hout h), fun sl hsl => ?_⟩
+    refine ⟨fun h => EscBefore.next hn (hna hop (by simp)) (hout h), fun sl hsl => ?_⟩
     obtain ⟨h1, h2, h3⟩ := hsrc sl hsl
     exact ⟨fun hq => Hit.next hn hc (h1 hq), h2, h3⟩
   | hold =>
@@ -51,16 +53,16 @@ theorem Inv.exec {prog : Prog} {p p' : Slot} {s s1 : St} (hn : Next prog p p')
     exact ⟨fun hq => Hit.next hn hc (h1 hq), h2, h3⟩
   | alloc => exact Inv.init prog p'
   | store z =>
-    refine ⟨fun h => EscBefore.next hn (hout h), fun sl hsl => ?_⟩
+    refine ⟨fun h => EscBefore.next hn (hna hop (by simp)) (hout h), fun sl hsl => ?_⟩
     simp only [Option.some.injEq] at hsl
     subst hsl
     exact ⟨fun _ => Hit.store hn hop, fun h => hout h, z, hop, rfl⟩
   | callKeep =>
-    refine ⟨fun h => EscBefore.next hn (hout h), fun sl hsl => ?_⟩
+    refine ⟨fun h => EscBefore.next hn (hna hop (by simp)) (hout h), fun sl hsl => ?_⟩
     obtain ⟨_, h2, h3⟩ := hsrc sl hsl
     exact ⟨fun hq => by simp at hq, h2, h3⟩
   | callWrite z h =>
-    refine ⟨fun h => EscBefore.next hn (hout h), fun sl hsl => ?_⟩
+    refine ⟨fun h => EscBefore.next hn (hna hop (by simp)) (hout h), fun sl hsl => ?_⟩
     simp at hsl
   | passKeep =>
     have he : (prog.opAt p).escapes = true := by rw [hop]; rfl

@@ -22,6 +22,9 @@ type Tracer struct {
 	// visiting holds the φs being judged. A cycle back to one is taken as
 	// not bad: going round a loop brings only what the other edges bring.
 	visiting map[*ssa.Phi]bool
+	// loading holds the loads being judged, for the same reason: a store
+	// back of a load in a loop brings only what the other stores bring.
+	loading map[tracerLoad]bool
 	// assumed counts the cycles taken as not bad so far.
 	assumed int
 	// decided remembers each φ judged. A bad φ is bad whatever was assumed.
@@ -126,8 +129,27 @@ func (t *Tracer) phi(phi *ssa.Phi) bool {
 	return bad
 }
 
+// tracerLoad is a load of a, or the call that a range-over-func body reads a
+// through.
+type tracerLoad struct {
+	a    *ssa.Alloc
+	load ssa.Instruction
+}
+
 // load reports whether a store that reaches the load brings a bad constant.
+// A store of the load's own value, as in x := u; u = x in a loop, is a cycle
+// back to it, taken as not bad as a φ's is.
 func (t *Tracer) load(a *ssa.Alloc, load ssa.Instruction) bool {
+	key := tracerLoad{a, load}
+	if t.loading[key] {
+		t.assumed++
+		return false
+	}
+	if t.loading == nil {
+		t.loading = make(map[tracerLoad]bool)
+	}
+	t.loading[key] = true
+	defer delete(t.loading, key)
 	for _, d := range storesReaching(a, load) {
 		if t.Is(d.value, SiteAt(d.block)) {
 			return true

@@ -187,24 +187,45 @@ theorem every_path_clean_incomplete :
       (by decide : onePathIsEnough.reports 0 2 = true)
   exact ⟨rd, ps, s, hrd, hps, hs, hr⟩
 
-/-! ## A variable declared in a loop
+/-! ## A variable declared in a loop (issue #62)
 
-`wf` asks that the allocation of `r` be the first instruction of the entry.
-Where `r` is declared in a loop body, the allocation is in the loop, and the
-escape that `escapeBefore` finds may belong to the variable of the round
-before. The rule reports the store of `for { var r; r = zero; holder.p = &r;
-use(r) }`, which design/rules.md lists as not reported ("the store comes
-before the escape"). The program has nothing that runs code between the store
-and the read, so the report does no harm, but the store was not made after the
-address escaped, and the row of design/rules.md is not what the rule does. -/
+Where `r` is declared in a loop body, the allocation is in the loop, and each
+round has a variable of its own. `for { var r; r = zero; holder.p = &r;
+use(r) }` stores the zero before its round's escape, and design/rules.md
+lists that as not reported ("the store comes before the escape"). The rule
+once took the escape that the loop brings back, which is the address of the
+variable of the round before, and reported the store. `escapeBefore` now
+stops at the allocation. The former rule is `Prog.reportedAnyRound`, and
+`anyRound_unsound` shows a store it reports and no run reads. -/
 
 def declaredInLoop : Prog :=
   ⟨[⟨[.plain], []⟩,
     ⟨[.alloc, .store true, .hold, .read], [0, 1]⟩]⟩
 
-theorem declaredInLoop_reported : declaredInLoop.reported = [(1, 1)] := by decide
+theorem declaredInLoop_wf : declaredInLoop.wf = true := by decide
 
-theorem declaredInLoop_not_wf : declaredInLoop.wf = false := by decide
+theorem declaredInLoop_silent : declaredInLoop.reported = [] := by decide
+
+/-- `for { var r; holder.p = &r; r = zero; use(r) }`: the round's own escape
+comes before the store. -/
+def holdThenZeroInLoop : Prog :=
+  ⟨[⟨[.plain], []⟩,
+    ⟨[.alloc, .hold, .store true, .read], [0, 1]⟩]⟩
+
+theorem holdThenZeroInLoop_reported : holdThenZeroInLoop.reported = [(1, 2)] := by decide
+
+/-- The former `escapeBefore`, which counts an escape from which the store's
+block is reached, whatever allocation is on the way. -/
+def Prog.escapeBeforeAnyRound (prog : Prog) (b i : Nat) : Bool :=
+  (prog.slotsWhere Op.escapes).any fun e =>
+    (e.1 == b && decide (e.2 < i)) || (prog.search prog.succs (prog.succs e.1)).contains b
+
+def Prog.reportedAnyRound (prog : Prog) : List Slot :=
+  (prog.slotsWhere fun o => o == .store true).filter fun s =>
+    prog.readStores.contains s && prog.escapeBeforeAnyRound s.1 s.2
+
+theorem declaredInLoop_reportedAnyRound : declaredInLoop.reportedAnyRound = [(1, 1)] := by
+  decide
 
 /-- An invariant of a run, shown step by step. -/
 theorem along_inv {prog : Prog} (J : Slot → St → Prop)
@@ -287,14 +308,14 @@ theorem declaredInLoop_store_first :
         cases hx
         exact ⟨fun h => absurd h hnotp, h2⟩
 
-/-- So the soundness claim, that the address was out when the store ran, is
-false for this program, though the rule reports the store: no run reads the
-store with the address out. The claim needs `wf`. -/
-theorem declaredInLoop_needs_wf :
-    declaredInLoop.reported = [(1, 1)] ∧ declaredInLoop.wf = false ∧
+/-- **Counting the escape of any round is unsound.** The former rule reports
+the store of `declaredInLoop`, a program that passes `wf`, and no run reads
+the store with the address out. -/
+theorem anyRound_unsound :
+    declaredInLoop.reportedAnyRound = [(1, 1)] ∧ declaredInLoop.wf = true ∧
     ∀ rd ps s, declaredInLoop.opAt rd = .read → Along declaredInLoop (0, 0) ps rd →
       Runs declaredInLoop ps St.init s → ¬ s.reads (1, 1) := by
-  refine ⟨declaredInLoop_reported, declaredInLoop_not_wf, ?_⟩
+  refine ⟨declaredInLoop_reportedAnyRound, declaredInLoop_wf, ?_⟩
   intro rd ps s _ ha hr ⟨_, h2, h3, _⟩
   have := declaredInLoop_store_first ps rd s ha hr h2
   rw [this] at h3
