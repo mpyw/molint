@@ -61,8 +61,10 @@ control() {
     # A command that fails on the unmodified tree would catch every bug, so
     # each distinct command must first pass with none seeded.
     if ! grep -qxF -- "$*" <<<"$baselined"; then
-        if ! "$@" >/dev/null 2>&1; then
+        local out
+        if ! out=$("$@" 2>&1); then
             echo "BROKEN $name: the check fails with no bug seeded"
+            tail -n 20 <<<"$out" | sed 's/^/    /'
             failed=1
             return
         fi
@@ -89,7 +91,9 @@ control() {
     fi
     cp "$backup" "$file"
     rm -f "$backup"
-    if $lean && ! rebuild_lean; then
+    # verify.sh builds molintmodel too, so a bug seeded in proof/ for it is
+    # in the model until it is built again, and the next check would run it.
+    if { $lean || [[ $file == proof/* ]]; } && ! rebuild_lean; then
         echo "BROKEN $name: the Lean model doesn't build once $file is restored"
         failed=1
     fi
