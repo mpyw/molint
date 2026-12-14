@@ -143,6 +143,7 @@ def answer (line : String) : Json :=
     match (← j.getObjValAs? String "fn") with
     | "pairing" => pairing j
     | "localstore" => Molint.LocalStore.answer j
+    | "localstoreruns" => Molint.LocalStore.runsAnswer j
     | "returnstore" => returnStore j
     | "nilvalue" => Molint.NilValue.answer j
     | "nilvalueruns" => Molint.NilValue.runsAnswer j

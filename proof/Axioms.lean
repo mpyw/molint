@@ -6,6 +6,7 @@ import Molint
 #print axioms Molint.LocalStore.escape_unsound
 #print axioms Molint.LocalStore.escaped_nil_missed
 #print axioms Molint.LocalStore.Event.exec_stores
+#print axioms Molint.LocalStore.head_run
 #print axioms Molint.LocalStore.holds_incomplete
 #print axioms Molint.LocalStore.holds_unsound
 #print axioms Molint.LocalStore.last_keep_incomplete
@@ -21,6 +22,8 @@ import Molint
 #print axioms Molint.LocalStore.Prog.lastStore_none
 #print axioms Molint.LocalStore.Prog.lastStore_pos
 #print axioms Molint.LocalStore.Prog.lastStore_some
+#print axioms Molint.LocalStore.Prog.mem_leaving
+#print axioms Molint.LocalStore.Prog.mem_obs
 #print axioms Molint.LocalStore.Prog.mem_storesReaching
 #print axioms Molint.LocalStore.Prog.reaches_of_entered
 #print axioms Molint.LocalStore.Prog.reaches_run
@@ -30,9 +33,13 @@ import Molint
 #print axioms Molint.LocalStore.Prog.reports_iff
 #print axioms Molint.LocalStore.Prog.reports_iff_reaches
 #print axioms Molint.LocalStore.Prog.reports_of_local_store
+#print axioms Molint.LocalStore.Prog.reports_of_runs
 #print axioms Molint.LocalStore.Prog.reports_sound
 #print axioms Molint.LocalStore.Prog.returns_single
+#print axioms Molint.LocalStore.Prog.run_cons_iff
 #print axioms Molint.LocalStore.Prog.run_reaches
+#print axioms Molint.LocalStore.Prog.runs_iff
+#print axioms Molint.LocalStore.Prog.runs_iff_returns
 #print axioms Molint.LocalStore.Prog.runTo_spec
 #print axioms Molint.LocalStore.Prog.silent_built_unchecked
 #print axioms Molint.LocalStore.Prog.silent_no_nil_source
@@ -51,8 +58,12 @@ import Molint
 #print axioms Molint.LocalStore.Prog.WfFacts.tame
 #print axioms Molint.LocalStore.Prog.WfFacts.valid_to
 #print axioms Molint.LocalStore.Prog.written_badAt
+#print axioms Molint.LocalStore.spent_eq
 #print axioms Molint.LocalStore.unreachable_unsound
+#print axioms Molint.LocalStore.Valid.cons_iff
+#print axioms Molint.LocalStore.Valid.exists_visits
 #print axioms Molint.LocalStore.Valid.head_entry
+#print axioms Molint.LocalStore.Valid.tail
 #print axioms Molint.Memory.badP_const
 #print axioms Molint.Memory.badP_load
 #print axioms Molint.Memory.badS_load
