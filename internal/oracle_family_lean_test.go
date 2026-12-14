@@ -477,7 +477,7 @@ var leanOracleShapes = []leanOracleShape{
 		return !r.ret.coarse && r.checked && leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean)
 	}},
 	{"other branches, the model lists more than the runs hand back", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.ret.coarse && r.checked && !(leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean))
+		return !r.ret.coarse && r.checked && (!leanOracleSubset(r.model.any, r.real.any) || !leanOracleSubset(r.model.clean, r.real.clean))
 	}},
 	{"other branches, the zero value from constants on a run with no bad value from outside", func(fam *leanOracleFamily, r *leanOracleResult) bool {
 		return !r.ret.coarse && r.checked && r.real.clean[fam.zero]

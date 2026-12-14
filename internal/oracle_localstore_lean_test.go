@@ -365,4 +365,5 @@ var leanOracleLSFloors = map[string]int{
 	"a captured local, return p": 1137,
 	"a literal stores into the variable on a condition: only that a run is in the model's list is claimed":    257,
 	"a call that takes the address stores a value from outside, and the return hands back a nil from outside": 1034,
+	"a value the model does not follow, so only the runs in the model are held":                               0,
 }
