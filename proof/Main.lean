@@ -7,6 +7,7 @@ import Molint.ReturnStore.Runs
 import Molint.NilValue.Json
 import Molint.Memory.Json
 import Molint.ResultZeroEscape.Rule
+import Molint.ResultZeroEscape.Json
 
 /-!
 The model as a program, for the differential tests in the Go packages.
@@ -145,6 +146,15 @@ def run (j : Json) : Except String Json := do
   return Json.mkObj [("wf", toJson prog.wf),
     ("reported", toJson (prog.reported.map fun s => [s.1, s.2]))]
 
+/-- `resultzeroescaperuns`: what the runs of the program within `budget`
+choices see at each read, and whether the search was cut by `fuel`. -/
+def runs (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  let cost ← j.getObjValAs? (List (List Nat)) "cost"
+  let budget ← j.getObjValAs? Nat "budget"
+  let fuel ← j.getObjValAs? Nat "fuel"
+  return Molint.ResultZeroEscape.runsAnswer prog cost budget fuel
+
 end RZEscape
 
 def answer (line : String) : Json :=
@@ -162,6 +172,7 @@ def answer (line : String) : Json :=
     | "memory" => Molint.Memory.Json.memory j
     | "memoryruns" => Molint.Memory.Json.memoryRuns j
     | "resultzeroescape" => RZEscape.run j
+    | "resultzeroescaperuns" => RZEscape.runs j
     | other => throw s!"unknown function {other}"
   match r with
   | .ok v => v

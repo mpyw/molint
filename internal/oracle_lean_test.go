@@ -73,6 +73,11 @@ type leanOracleFlavor struct {
 	// whose judged value is the one the caller gets, after the deferred
 	// calls ran, writes its own recorder.
 	verbatim bool
+	// esc is whether the functions run on rt.ExploreEsc, which counts the
+	// lines of a read from the function's first line. args is the argument
+	// list the verbatim functions are called with.
+	esc  bool
+	args string
 	// late is whether a function with named results is recorded after its
 	// deferred calls ran, which is what its caller gets. A deferred call that
 	// is registered first runs last, so the record is one, and each return
@@ -246,16 +251,21 @@ func leanOracleExplore(t *testing.T, fl *leanOracleFlavor, pkgs []leanOraclePack
 		fmt.Fprintf(&sb, fl.header, pkg.name)
 		var drivers []string
 		for _, fn := range slices.Sorted(maps.Keys(pkg.funcs)) {
-			f := &leanOracleFunc{name: fn, text: pkg.funcs[fn], call: fn + "()"}
+			f := &leanOracleFunc{name: fn, text: pkg.funcs[fn], call: fn + "(" + fl.args + ")"}
 			if !fl.verbatim {
 				var err error
 				if f, err = leanOracleRewrite(fl, pkg.funcs[fn]); err != nil {
 					t.Fatalf("%s.%s: %v", pkg.name, fn, err)
 				}
 			}
+			start := strings.Count(sb.String(), "\n") + 1
 			sb.WriteString(f.text)
 			sb.WriteByte('\n')
-			drivers = append(drivers, fmt.Sprintf("\t\trt.Explore(\"%s.%s\", limit, func() { %s }),\n", pkg.name, fn, f.call))
+			if fl.esc {
+				drivers = append(drivers, fmt.Sprintf("\t\trt.ExploreEsc(\"%s.%s\", limit, %d, func() { %s }),\n", pkg.name, fn, start, f.call))
+			} else {
+				drivers = append(drivers, fmt.Sprintf("\t\trt.Explore(\"%s.%s\", limit, func() { %s }),\n", pkg.name, fn, f.call))
+			}
 		}
 		sb.WriteString("func Oracle(limit int) []rt.Report {\n\treturn []rt.Report{\n")
 		for _, d := range drivers {

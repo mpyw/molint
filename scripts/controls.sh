@@ -632,6 +632,104 @@ control "the generator writes no literal that stores into the variable on a cond
     's/switch g\.r\.IntN\(4\) \{\n\tcase 0:\n\t\treturn fmt\.Sprintf\("if p == nil/switch g.r.IntN(4) + 4 {\n\tcase 0:\n\t\treturn fmt.Sprintf("if p == nil/' \
     "${lsoracle[@]}"
 
+# The oracle of result-zero after the address escapes
+# (TestResultZeroEscapeMatchesRuns). The run semantics of
+# proof/Molint/ResultZeroEscape/{Run,Runs}.lean held to real execution of a
+# rewrite of the generated functions, and the harness that makes it.
+rzorc=(go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal)
+rzruns=proof/Molint/ResultZeroEscape/Runs.lean
+
+control --lean "the Lean run semantics: code that runs may write r before the address is out" $rzruns \
+    's/\(if s\.out then/(if true then/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: a store forgets that the address was out" $rzruns \
+    's/\[⟨s\.out, z, some sl, s\.out, true⟩\]/[⟨s.out, z, some sl, false, true⟩]/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: code that runs leaves the store quiet" $rzruns \
+    's/\{ s with quiet := false \} ::/{ s with quiet := s.quiet } ::/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: a call that takes the address cannot write through it" $rzruns \
+    's/\n      \[true, false\]\.map fun z => \{ s with out := true, zero := z[^\n]*/\n      []/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: a use of the address that runs no code leaves it in" $rzruns \
+    's/\| \.hold, s => \[\{ s with out := true \}\]/| .hold, s => [s]/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: an allocation keeps what was there" $rzruns \
+    's/\| \.alloc, _ => \[St\.init\]/| .alloc, s => [s]/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: the end of a block goes to its first successor only" $rzruns \
+    's/\(prog\.succs p\.1\)\.map fun c => \(c, 0\)/((prog.succs p.1).take 1).map fun c => (c, 0)/' \
+    "${rzorc[@]}"
+control --lean "the Lean search lets a run make one choice more than the budget" $rzruns \
+    's/if k \+ costAt cost p ≤ budget then/if k ≤ budget then/' \
+    "${rzorc[@]}"
+control --lean "the Lean listing swaps whether the address was out with whether code ran" $rzruns \
+    's/some \(p, s\.zero, s\.src, s\.srcOut, s\.quiet\)/some (p, s.zero, s.src, s.quiet, s.srcOut)/' \
+    "${rzorc[@]}"
+control --lean "the Lean run semantics: a run starts with code run" proof/Molint/ResultZeroEscape/Run.lean \
+    's/def St\.init : St := ⟨false, true, none, false, true⟩/def St.init : St := ⟨false, true, none, false, false⟩/' \
+    "${rzorc[@]}"
+control "the Lean listing: the end of a block is a slot past it" $rzruns \
+    's/else if p\.2 = prog\.len p\.1 then/else if p.2 ≤ prog.len p.1 then/' \
+    ./proof/verify.sh
+control "the Lean listing: code that runs writes only the zero" $rzruns \
+    's/\[true, false\]\.map fun z => \{ s with zero := z, src := none, quiet := false \}/[true].map fun z => { s with zero := z, src := none, quiet := false }/' \
+    ./proof/verify.sh
+control "the harness: a store is recorded on the line before it" internal/leanmodel/rt/rt.go \
+    's/line\(2\)-r\.base, out, true/line(2)-r.base-1, out, true/' \
+    "${rzorc[@]}"
+control "the harness: a read is recorded on the line after it" internal/leanmodel/rt/rt.go \
+    's/Read\{Line: line\(2\) - r\.base,/Read{Line: line(2) - r.base + 1,/' \
+    "${rzorc[@]}"
+control "the harness: code that ran does not end a quiet stretch" internal/leanmodel/rt/rt.go \
+    's/func Code\(\) \{ cur\.quiet = false \}/func Code() { cur.quiet = true }/' \
+    "${rzorc[@]}"
+control "the harness: a write by code leaves the store as its source" internal/leanmodel/rt/rt.go \
+    's/func Wrote\(\) \{ cur\.src = 0 \}/func Wrote() {}/' \
+    "${rzorc[@]}"
+control "the harness: a call that makes no choice is free" internal/leanmodel/rt/rt.go \
+    's/(func Tick\(\) \{\n\tr := cur\n)\tr\.calls\+\+\n/$1/' \
+    "${rzorc[@]}"
+control "the harness: an allocation keeps the address that was out" internal/leanmodel/rt/rt.go \
+    's/r\.src, r\.srcOut, r\.quiet = 0, false, true/r.src = 0/' \
+    "${rzorc[@]}"
+control "the generated holder writes only the zero" internal/resultzero_escape_lean_gen_test.go \
+    's/holderVal = mo\.Ok\(1\)/holderVal = mo.Result[int]{}/' \
+    "${rzorc[@]}"
+control "the generated sink does not keep the address it is given" internal/resultzero_escape_lean_gen_test.go \
+    's/\tholder\.p = p\n/\t_ = p\n/' \
+    "${rzorc[@]}"
+control "the generated allocation does not take the address back from the holder" internal/resultzero_escape_lean_gen_test.go \
+    's/\tholder = holderT\{\}\n\trt\.Alloc\(\)/\trt.Alloc()/' \
+    "${rzorc[@]}"
+control "the generated store does not say whether the address was out" internal/resultzero_escape_lean_gen_test.go \
+    's/"r = mo\.Result\[int\]\{\}; rt\.Store\(out\(\)\)"/"r = mo.Result[int]{}; rt.Store(false)"/' \
+    "${rzorc[@]}"
+control "the generated text of a read does not record it" internal/resultzero_escape_lean_gen_test.go \
+    's/"read":        "consume\(rt\.Seen\(r\)\)"/"read":        "consume(r)"/' \
+    "${rzorc[@]}"
+control "the generated text of the oracle has a line fewer than its source" internal/resultzero_escape_lean_gen_test.go \
+    's/(var leanEscStarSteps.*?"mapop":\s*"m\[n\] = n)\\n(_ = m\[n\]")/$1; $2/s' \
+    "${rzorc[@]}"
+control "the generated text of a continue has no statement in its arm, so the branch has no slot" internal/resultzero_escape_lean_gen_test.go \
+    's/\{\\nn\+\+\\ncontinue\\n\}/{\\ncontinue\\n}/' \
+    "${rzorc[@]}"
+control "the oracle counts a store that code ran since as read" internal/oracle_resultzero_escape_lean_test.go \
+    's/rd\.Zero && rd\.Src == line && rd\.SrcOut && rd\.Quiet/rd.Zero \&\& rd.Src == line \&\& rd.SrcOut/' \
+    "${rzorc[@]}"
+control "the extractor does not charge a branch" internal/resultzero_escape_lean_test.go \
+    's/if branch \|\| op == "call" \|\| op == "pass" \{/if op == "call" || op == "pass" {/' \
+    "${rzorc[@]}"
+control "the extractor does not charge a call that takes the address" internal/resultzero_escape_lean_test.go \
+    's/if branch \|\| op == "call" \|\| op == "pass" \{/if branch || op == "call" {/' \
+    "${rzorc[@]}"
+control "the extractor puts the read of a named result at the line of the function" internal/resultzero_escape_lean_test.go \
+    's/if last := b\.Instrs\[len\(b\.Instrs\)-1\]; last\.Pos\(\)\.IsValid\(\) \{/if last := b.Instrs[len(b.Instrs)-1]; false \&\& last.Pos().IsValid() {/' \
+    "${rzorc[@]}"
+control "the generator draws no map operation, so the floor of its kind fails" internal/resultzero_escape_lean_gen_test.go \
+    's/\{"mapop", 1\}/{"mapop", 0}/' \
+    "${rzorc[@]}"
+
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
 # the real files.
 rebuild_lean
