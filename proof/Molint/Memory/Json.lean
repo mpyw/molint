@@ -1,5 +1,7 @@
 import Lean.Data.Json
 import Molint.Memory.Brute
+import Molint.Memory.Runs
+import Molint.Pairing.Runs
 
 /-!
 # The memory model as JSON
@@ -93,5 +95,17 @@ def memory (j : Json) : Except String Json := do
   match j.getObjValAs? Nat "depth" with
   | .ok d => return Json.mkObj (base ++ [("found", toJson (prog.search d [] ))])
   | .error _ => return Json.mkObj base
+
+/-- `memoryruns`: the pairs of values that the runs of the program within
+`budget` calls give at its return, and whether the search ran out of `fuel`.
+`cost` is how many calls each block makes. -/
+def memoryRuns (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  let cost ← j.getObjValAs? (List Nat) "cost"
+  let budget ← j.getObjValAs? Nat "budget"
+  let fuel ← j.getObjValAs? Nat "fuel"
+  let (found, cut) := prog.runs cost budget fuel
+  return Json.mkObj [("cut", toJson cut),
+    ("pairs", toJson (found.map fun (p, s) => [Molint.Pairing.PV.name p, Molint.Pairing.SV.name s]))]
 
 end Molint.Memory.Json

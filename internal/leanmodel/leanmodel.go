@@ -11,12 +11,19 @@ package leanmodel
 
 import (
 	"bufio"
+	_ "embed"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 )
+
+// RuntimeSource is rt/rt.go, the runtime that the oracle's generated programs
+// run on. The tests copy it into a module of their own.
+//
+//go:embed rt/rt.go
+var RuntimeSource string
 
 // Ask sends each request to the Lean model and returns its answers, in
 // order. A request is a JSON object with "fn" naming the model's function.

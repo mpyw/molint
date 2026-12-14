@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Molint.NilValue.Rule
+import Molint.NilValue.Runs
 
 /-!
 # The nil value model as JSON
@@ -50,5 +51,32 @@ theorems say nothing of it, but the port must still be Go's. -/
 def answer (j : Json) : Except String Json := do
   let prog ← progOfJson (← j.getObjVal? "prog")
   return Json.mkObj [("wf", toJson prog.wf), ("reports", toJson prog.reports)]
+
+def pvName : PV → String
+  | .bad => "bad"
+  | .badChecked => "badChecked"
+  | .good => "good"
+  | .unknown => "unknown"
+
+def useOfJson (j : Json) : Except String Use := do
+  return { ret := ← j.getObjValAs? Nat "ret"
+           v := ← valOfJson (← j.getObjVal? "v")
+           check := ← checkOfJson (← j.getObjValAs? String "check") }
+
+/-- `nilvalueruns`: for each use, the values that some run within `budget`
+calls gives there, and whether the search was cut by `fuel`
+(`Prog.runs_iff`). `cost[b]` is how many calls block `b` makes. -/
+def runsAnswer (j : Json) : Except String Json := do
+  let preds ← j.getObjValAs? (List (List Nat)) "preds"
+  let phis ← (← j.getObjValAs? (List Json) "phis").mapM phiOfJson
+  let uses ← (← j.getObjValAs? (List Json) "uses").mapM useOfJson
+  let cost ← j.getObjValAs? (List Nat) "cost"
+  let budget ← j.getObjValAs? Nat "budget"
+  let fuel ← j.getObjValAs? Nat "fuel"
+  let prog : Prog := { preds, phis, ret := 0, retV := .bad, retCheck := .absent }
+  let (found, cut) := prog.runs cost budget uses fuel
+  let values := (List.range uses.length).map fun i =>
+    toJson ((found.filter (·.1 == i)).map fun (_, pv) => pvName pv)
+  return Json.mkObj [("cut", toJson cut), ("values", toJson values)]
 
 end Molint.NilValue

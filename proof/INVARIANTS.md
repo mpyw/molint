@@ -232,3 +232,32 @@ This section lists what the rule for the load of one variable that SSA does not 
 | LSG4 | A store of a φ, a conversion or a load into `p` is not modelled | Out of scope | LSS2: the test skips such a function. The nil value model reads a φ, and the memory model reads a load as an operand. This one reads neither. A store back of a load of `p` in a loop is M11 |
 | LSG5 | Several variables in memory are not modelled | Out of scope | The test skips "two variables named p". A second variable adds nothing a store does not already model |
 | LSG6 | `go/ssa` builds the graph and the instructions as the model reads them | Out of scope | The builder is not proved (roadmap #53). The extractor reads its output on every generated program |
+
+## The oracle: the run semantics against real execution
+
+The Lean run semantics (`Prog.Returns` and its relatives) is held to real Go execution of the generated functions, not only the rule to the analyzer. Each generated function is built with a record at each judged point, on the runtime `internal/leanmodel/rt`, and run on every choice of its calls that fits a budget (9, then 15, 21 and 27 for the functions that need more). The Lean model lists what a run can hand back on the same budget, and the test holds the two sets together. The oracle runs generated code only, and locally under `sandbox-exec -f ~/.claude/hooks/nonet.sb`.
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| OR1 | The search lists exactly the values the runs within a budget of calls give, when it was not cut | Lean | `NilValue.Prog.runs_iff`, `runs_iff_returns`; `Pairing.Prog.runs_iff`, `runs_iff_returns`; `Memory.Prog.runs_iff`, `runs_iff_returns`; `ReturnStore.Prog.mem_vals`; `LocalStore.Prog.runs_iff`, `runs_iff_returns`; `Oracle.walk_sound`, `Oracle.walk_complete`, `Oracle.runs_iff`, `Oracle.search_sound`, `Oracle.search_complete` |
+| OR2 | What a real return hands back is in what the model lists, on the same budget | Diff | `TestNilValueMatchesRuns`, `TestResultZeroMatchesRuns`, `TestPairingMatchesRuns`, `TestMemoryPairingMatchesRuns`, `TestReturnStoreMatchesRuns`, `TestLocalStoreMatchesRuns` |
+| OR3 | A function that branches on nothing but a choice has exactly the runs the model lists | Diff | the same tests, "no other branch" shapes. The return store has no branch at all, so every function is held to equality |
+| OR4 | A run that hands back the zero value from constants is a return the analyzer reports, and with no other branch the analyzer reports exactly those | Diff | the pairing, nil value, result-zero and memory tests, after the larger budgets |
+| OR5 | A variable that is in memory and not followed (a literal writes it, or its address is passed on) reads as a value from outside in the model, so there only OR2 for the pair is held, and the analyzer is silent by design | Diff, stated gap | `TestMemoryPairingMatchesRuns`, shape "a value the model does not follow". The tests of the nil value, result-zero and pairing rules have no such value |
+| OR6 | The return store: with no deferred literal that writes the result, the analyzer reports the return exactly when some real run returns the nil constant. With one, the verdict is the stored value's and the run is the literal's, and the two differ in both directions | Diff | `TestReturnStoreMatchesRuns` (63 functions: every operand and every list of up to two literals) |
+| OR7 | A report with no real run within 27 calls is a program that fails `Prog.wf`, where the soundness theorem does not apply. 2 pairing and 12 memory functions are such, and none passes `Prog.wf` | Diff | `leanOracleFamily.excused`, `maxUndecided: 0` |
+
+The values the recorder reads. A return records what it stores or loads, before the deferred calls run, except in the return store, where the recorder is the first deferred call of the function and runs last, since the judged value is the one the caller gets. For a variable that the rule follows a deferred literal only loads it, so the two are the same. A run is clean when it took no bad value from outside, so a bad result in it came from a constant.
+
+Not done, and listed in the PR's Handoff: the oracle of `result-zero` after the address escapes. `ResultZeroEscape.Runs` has no run enumerator and no real execution yet.
+
+### The oracle of the local store rule
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| LSO1 | The listing of `Prog.runs` is exactly the values the runs within a budget of calls read at the judged load, when the search was not cut | Lean | `LocalStore.Prog.runs_iff` |
+| LSO2 | Some run within the budget loads a nil value that the rule reports exactly when the listing holds one, and a listed one on a followed variable is a report | Lean | `LocalStore.Prog.runs_iff_returns`, `Prog.reports_of_runs` |
+| LSO3 | What a real load hands back, after the deferred calls of a named result ran, is in what the model lists | Diff | `TestLocalStoreMatchesRuns`. Where a literal stores into the variable on a condition, only the values of any run are compared (the extractor reads the literal as an unconditional store, and the oracle asks with a store from outside) |
+| LSO4 | A function that branches on nothing but `cond()` has exactly the runs the model lists, for a variable that is followed or not | Diff | the same test, "no other branch" shapes |
+| LSO5 | A run of a followed variable that hands back nil from constants is a load the analyzer reports. For a variable that is not followed the analyzer is silent by design, and nothing is claimed | Diff | the same test; shapes "followed ..." and "not followed ..." |
+| LSO6 | The generated `keep(&p)` stores a value from outside and counts one choice, as the model reads a call that takes the address (`setsOut`) | Diff | the header of `oracle_localstore_lean_test.go`, control "the generated program's keep does not store" |

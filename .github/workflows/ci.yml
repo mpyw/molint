@@ -79,6 +79,9 @@ jobs:
   proof:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    # A shard took 21 minutes in two. A hang must fail the job, not hold the
+    # runner for GitHub's six hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -90,10 +93,14 @@ jobs:
           - name: Proof
             run: ./proof/verify.sh && go test -tags leanmodel -count=1 ./...
           # Each seeded bug must make a check fail.
-          - name: Controls 1/2
-            run: MOLINT_CONTROLS_SHARD=1/2 ./scripts/controls.sh
-          - name: Controls 2/2
-            run: MOLINT_CONTROLS_SHARD=2/2 ./scripts/controls.sh
+          - name: Controls 1/4
+            run: MOLINT_CONTROLS_SHARD=1/4 ./scripts/controls.sh
+          - name: Controls 2/4
+            run: MOLINT_CONTROLS_SHARD=2/4 ./scripts/controls.sh
+          - name: Controls 3/4
+            run: MOLINT_CONTROLS_SHARD=3/4 ./scripts/controls.sh
+          - name: Controls 4/4
+            run: MOLINT_CONTROLS_SHARD=4/4 ./scripts/controls.sh
 
     steps:
       - name: Checkout code
