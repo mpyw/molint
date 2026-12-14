@@ -379,8 +379,10 @@ control --lean "the Lean port reports a store the address did not escape before"
 control --lean "the Lean port runs out of rounds" proof/Molint/ResultZeroEscape/Model.lean \
     's/close prog\.n step \(prog\.n \+ 1\) \(closeStep prog\.n step init\)/close prog.n step 1 (closeStep prog.n step init)/' \
     "${rzescape[@]}"
-control --lean "the Lean model answers that every program of the escape rule is well-formed" proof/Main.lean \
-    's/\("wf", toJson prog\.wf\),\n    \("reported"/("wf", toJson true),\n    ("reported"/' \
+# Every generated function is well-formed, a variable declared in a loop
+# too, so the test sees an answer of false only.
+control --lean "the Lean model answers that no program of the escape rule is well-formed" proof/Main.lean \
+    's/\("wf", toJson prog\.wf\),\n    \("reported"/("wf", toJson false),\n    ("reported"/' \
     "${rzescape[@]}"
 control --lean "the Lean port counts an escape of an earlier round as before the store" proof/Molint/ResultZeroEscape/Rule.lean \
     's/\(List\.range m\)\.all fun k => decide \(k < j\) \|\| prog\.opAt \(b, k\) != \.alloc/true/' \
