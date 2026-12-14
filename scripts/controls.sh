@@ -37,7 +37,6 @@ control() {
     if [ $(((place - 1) % shard_n + 1)) -ne "$shard_k" ]; then
         return
     fi
-    ran=$((ran + 1))
     local lean=false
     if [ "$1" = --lean ]; then
         lean=true
@@ -45,6 +44,13 @@ control() {
     fi
     local name="$1" file="$2" subst="$3"
     shift 3
+    # MOLINT_CONTROLS_FILTER is an extended regular expression: only the
+    # controls whose name matches run. A shard still counts every control, so
+    # the filter does not move a control to another shard.
+    if [ -n "${MOLINT_CONTROLS_FILTER:-}" ] && ! [[ $name =~ $MOLINT_CONTROLS_FILTER ]]; then
+        return
+    fi
+    ran=$((ran + 1))
     if [ ! -f "$file" ]; then
         echo "BROKEN $name: no file $file"
         failed=1
