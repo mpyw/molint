@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Molint.LocalStore.Rule
+import Molint.LocalStore.Runs
 
 /-!
 # What `proof/Main.lean` answers for `"fn": "localstore"`
@@ -71,5 +72,16 @@ def answer (j : Json) : Except String Json := do
   return Json.mkObj [("wf", toJson prog.wf), ("failed", toJson failed),
     ("followed", toJson prog.followed), ("nilReaches", toJson prog.loadIsNil),
     ("reports", toJson prog.reports)]
+
+/-- `localstoreruns`: the values that the runs of the program within `budget`
+calls read at its load, and whether the search was cut by `fuel`
+(`Prog.runs_iff`). `cost[b]` is how many calls block `b` makes. -/
+def runsAnswer (j : Json) : Except String Json := do
+  let prog ← progOf (← j.getObjVal? "prog")
+  let cost ← j.getObjValAs? (List Nat) "cost"
+  let budget ← j.getObjValAs? Nat "budget"
+  let fuel ← j.getObjValAs? Nat "fuel"
+  let (found, cut) := prog.runs cost budget fuel
+  return Json.mkObj [("cut", toJson cut), ("values", toJson (found.map (·.name)))]
 
 end Molint.LocalStore

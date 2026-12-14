@@ -53,6 +53,10 @@ type leanOracleRet struct {
 	coarse bool
 	// prog is what the family sends the Lean model for the return.
 	prog any
+	// silent is whether the analyzer says nothing there by design, so that a
+	// run that hands back the zero value from constants is no report to
+	// expect.
+	silent bool
 }
 
 // leanOracleResult is one return, as it was held to the real runs.
@@ -63,6 +67,10 @@ type leanOracleResult struct {
 	model, real *leanOracleObserved
 	// checked is whether the function branches on anything but a choice.
 	checked bool
+	// loose is whether the model reads some code of the function as a store
+	// where the program stores on a condition. The model lists what any run
+	// can hand back, and only that real is in it is claimed (any, not clean).
+	loose bool
 	// cut is how many runs of the function ran past the budget.
 	cut    int
 	source string
@@ -98,6 +106,9 @@ type leanOracleFamily struct {
 	// functions run, on those with several returns, and on those that needed
 	// more calls than the first budget.
 	minFunctions, minSeveral, minDeepened int
+	// shapes are the shapes of this family beside leanOracleShapes, with floors
+	// in floors.
+	shapes []leanOracleShape
 	// maxUndecided is how many functions the analyzer reports where no run
 	// within the largest budget hands back the zero value from constants.
 	// Those stay held to the model only, and the budget is what is short.
@@ -113,6 +124,9 @@ type leanOracleFnInfo struct {
 	cost []int
 	// checked is whether the function branches on anything but `cond()`.
 	checked bool
+	// loose is set by a family whose model is coarser than the program on
+	// purpose (see leanOracleResult).
+	loose bool
 }
 
 // leanOracleCalls are the calls of the generated headers that are choices.
@@ -313,7 +327,7 @@ func (fam *leanOracleFamily) round(t *testing.T, names []string, budget int) []*
 		for j, r := range fam.rets[name] {
 			line := r.line - fam.starts[r.pkg][r.fn]
 			results = append(results, &leanOracleResult{
-				ret: r, model: sets[j], real: leanOracleObserve(rep, line), checked: fam.infos[name].checked,
+				ret: r, model: sets[j], real: leanOracleObserve(rep, line), checked: fam.infos[name].checked, loose: fam.infos[name].loose,
 				cut: rep.Cut, source: fam.sources[name], line: line,
 			})
 		}
@@ -385,7 +399,7 @@ func (fam *leanOracleFamily) compare(t *testing.T, results []*leanOracleResult) 
 		if r.ret.coarse {
 			continue
 		}
-		if !leanOracleSubset(r.real.clean, r.model.clean) {
+		if !r.loose && !leanOracleSubset(r.real.clean, r.model.clean) {
 			fail(r, "a run with no bad value from outside hands back %s, and the model lists %s",
 				leanOracleShow(r.real.clean), leanOracleShow(r.model.clean))
 		}
@@ -398,7 +412,7 @@ func (fam *leanOracleFamily) compare(t *testing.T, results []*leanOracleResult) 
 					leanOracleShow(r.model.clean), leanOracleShow(r.real.clean))
 			}
 		}
-		if r.real.clean[fam.zero] && !r.ret.analyzer {
+		if r.real.clean[fam.zero] && !r.ret.analyzer && !r.ret.silent {
 			fail(r, "a run hands back the zero value from constants, and the analyzer is silent")
 		}
 	}
@@ -484,7 +498,7 @@ func (fam *leanOracleFamily) checkFloors(t *testing.T, results []*leanOracleResu
 	perFunc := make(map[string]int)
 	for _, r := range results {
 		perFunc[r.ret.pkg+"."+r.ret.fn]++
-		for _, s := range leanOracleShapes {
+		for _, s := range slices.Concat(leanOracleShapes, fam.shapes) {
 			if s.has(fam, r) {
 				counts[s.name]++
 			}
@@ -505,7 +519,7 @@ func (fam *leanOracleFamily) checkFloors(t *testing.T, results []*leanOracleResu
 	floor("function", len(perFunc), fam.minFunctions)
 	floor("function with several returns", several, fam.minSeveral)
 	floor("function that needs more calls than the first budget", deepened, fam.minDeepened)
-	for _, s := range leanOracleShapes {
+	for _, s := range slices.Concat(leanOracleShapes, fam.shapes) {
 		min, ok := fam.floors[s.name]
 		if !ok {
 			t.Fatalf("no floor for the shape %q", s.name)

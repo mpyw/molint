@@ -592,6 +592,42 @@ control "the recorder of the return store runs before the deferred literals" int
     's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanOracleRSLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanOracleRSLine), 1)/' \
     "${rsorc[@]}"
 
+# The oracle of the local store rule (TestLocalStoreMatchesRuns). The run
+# semantics of proof/Molint/LocalStore/{Run,Runs}.lean, held to real execution
+# of the generated functions.
+lsoracle=(go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal)
+
+control --lean "the Lean run semantics: code that only reads the variable sets it to nil" proof/Molint/LocalStore/Run.lean \
+    's/\| \.keeps, v => v/| .keeps, _ => .nilC/' \
+    "${lsoracle[@]}"
+control --lean "the Lean run semantics: a check is applied to the value the variable held, not to the stored operand" proof/Molint/LocalStore/Run.lean \
+    's/\| \.store op chk, _ => chk\.apply op\.val/| .store op chk, v => chk.apply v/' \
+    "${lsoracle[@]}"
+control --lean "the Lean run semantics: a block is entered from its first predecessor only" proof/Molint/LocalStore/Runs.lean \
+    's/\(prog\.preds c\)\.contains b/(prog.preds c).head? == some b/' \
+    "${lsoracle[@]}"
+control "the Lean listing's walk takes a block that is not entered from the one the run stands in" proof/Molint/LocalStore/Runs.lean \
+    's/\(prog\.preds c\)\.contains b/!(prog.preds c).contains b/' \
+    ./proof/verify.sh
+control "the Lean listing counts a block with no cost as one call, so the budget theorem breaks" proof/Molint/LocalStore/Runs.lean \
+    's/cost\.getD b 0\)\.sum/cost.getD b 1).sum/' \
+    ./proof/verify.sh
+control "the oracle records a named result at the return, before its deferred calls" internal/oracle_lean_test.go \
+    's/late := fl\.late && len\(names\) > 0/late := fl.late \&\& len(names) > 99/' \
+    "${lsoracle[@]}"
+control "the runtime takes a pointer from outside for a constant" internal/leanmodel/rt/rt.go \
+    's/case Ptr:\n\t\tr\.taintP = true/case Ptr:/' \
+    "${lsoracle[@]}"
+control "the runtime does not count a call's result from outside against the budget" internal/leanmodel/rt/rt.go \
+    's/func Out\(k Kind\) bool \{ return cur\.choose\(true, k\) \}/func Out(k Kind) bool { return cur.choose(false, k) }/' \
+    "${lsoracle[@]}"
+control "the generated program's keep does not store" internal/oracle_localstore_lean_test.go \
+    's/func keep\(pp \*\*T\) \{ \*pp = f\(\) \}/func keep(pp **T) {}/' \
+    "${lsoracle[@]}"
+control "the generator writes no literal that stores into the variable on a condition, so the floor fails" internal/localstore_lean_gen_test.go \
+    's/switch g\.r\.IntN\(4\) \{\n\tcase 0:\n\t\treturn fmt\.Sprintf\("if p == nil/switch g.r.IntN(4) + 4 {\n\tcase 0:\n\t\treturn fmt.Sprintf("if p == nil/' \
+    "${lsoracle[@]}"
+
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
 # the real files.
 rebuild_lean
