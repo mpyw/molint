@@ -31,7 +31,9 @@ baselined=""
 # With --lean, the bug is in the Lean model. molintmodel is built with it,
 # and the bug must still build, so that the command catches it, not lake
 # build. Then molintmodel is built again from the restored file, so that
-# later controls run the real model.
+# later controls run the real model. A bug in a Go file must compile too:
+# the test binary is built before the command runs, so that a compile error
+# is not taken for the check catching the bug.
 control() {
     place=$((place + 1))
     if [ $(((place - 1) % shard_n + 1)) -ne "$shard_k" ]; then
@@ -75,6 +77,9 @@ control() {
         failed=1
     elif $lean && ! rebuild_lean; then
         echo "BROKEN $name: the Lean model doesn't build with the bug, so lake build catches it, not the check"
+        failed=1
+    elif [[ $file == *.go ]] && ! go test -tags leanmodel -c -o /dev/null ./internal >/dev/null 2>&1; then
+        echo "BROKEN $name: the code doesn't compile with the bug, so the compiler catches it, not the check"
         failed=1
     elif "$@" >/dev/null 2>&1; then
         echo "MISSED $name: the check passed with the bug seeded"
