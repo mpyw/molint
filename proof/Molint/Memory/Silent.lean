@@ -49,8 +49,8 @@ theorem predsLoop_false {rec : WState → Nat → List WState → List Key → B
       exact ih _ _
 
 theorem walkFrom_false {prog : Prog} {la ea : Var} {el : Pos}
-    {judge : List Key → Pos → Pos → Bool × List Key}
-    (h : ∀ ks a b, (judge ks a b).1 = false) :
+    {judge : List Key → Bool → Pos → Pos → Bool × List Key}
+    (h : ∀ ks o a b, (judge ks o a b).1 = false) :
     ∀ f s end_ ws ks, (prog.walkFrom la ea el judge f s end_ ws ks).1 = false := by
   intro f
   induction f with
@@ -62,11 +62,11 @@ theorem walkFrom_false {prog : Prog} {la ea : Var} {el : Pos}
     · simp [h]
     · exact predsLoop_false (fun n m ws ks => ih n m ws ks) _ _ _
 
-theorem pairStores_false {prog : Prog} {judge : List Key → Pos → Pos → Bool × List Key}
-    (h : ∀ ks a b, (judge ks a b).1 = false) (pl gl : Pos) (ks : List Key) :
+theorem pairStores_false {prog : Prog} {judge : List Key → Bool → Pos → Pos → Bool × List Key}
+    (h : ∀ ks o a b, (judge ks o a b).1 = false) (pl gl : Pos) (ks : List Key) :
     (prog.pairStores judge pl gl ks).1 = false := by
-  have hs : ∀ la ea ll el (j : List Key → Pos → Pos → Bool × List Key),
-      (∀ ks a b, (j ks a b).1 = false) → ∀ ks, (prog.storesFrom la ea ll el j ks).1 = false := by
+  have hs : ∀ la ea ll el (j : List Key → Bool → Pos → Pos → Bool × List Key),
+      (∀ ks o a b, (j ks o a b).1 = false) → ∀ ks, (prog.storesFrom la ea ll el j ks).1 = false := by
     intro la ea ll el j hj ks
     simp only [Prog.storesFrom]
     exact walkFrom_false hj _ _ _ _ _
@@ -80,7 +80,7 @@ theorem pairStores_false {prog : Prog} {judge : List Key → Pos → Pos → Boo
       else (false, ks)) = r1 at h1 ⊢
   simp only [h1, Bool.false_eq_true, ite_false]
   split
-  · exact hs _ _ _ _ _ (fun ks a b => h ks b a) _
+  · exact hs _ _ _ _ _ (fun ks o a b => h ks o b a) _
   · rfl
 
 theorem edgeLoop_false {rec : List Key → Alt → SRef → Bool × List Key} {prog : Prog} {blk : Nat}
@@ -105,10 +105,10 @@ theorem isS_unfollowed {prog : Prog} (hf : prog.fs = false) :
 /-- **A pointer that is a load of a variable that is not followed is never
 reported**, whatever the second result is. -/
 theorem pairGo_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) :
-    ∀ fuel seen (a : Alt) g, (∃ b i, a.ref = .load b i) → a.check = .absent → a.flag = false →
-      (pairGo prog fuel seen a g).1 = false := by
-  intro fuel
-  induction fuel with
+    ∀ later fuel seen (a : Alt) g, (∃ b i, a.ref = .load b i) → a.check = .absent → a.flag = false →
+      (pairGo prog later fuel seen a g).1 = false := by
+  intro later fuel
+  induction fuel generalizing later with
   | zero => intros; simp [pairGo]
   | succ f ih =>
     intro seen a g ⟨b, i, hr⟩ hc hfl
@@ -127,7 +127,7 @@ theorem pairGo_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) :
           rw [hstep] at hpa
           simp only [List.mem_singleton] at hpa
           subst hpa
-          exact ih _ _ _ ⟨b, i, hr⟩ hc hfl) _
+          exact ih _ _ _ _ ⟨b, i, hr⟩ hc hfl) _
     | _ =>
       simp only [Prog.pairBlock, blockOf, hr, Prog.followedP, hf]
       simp [Prog.badP, hr, isP_unfollowed hf, hfl]
@@ -135,14 +135,14 @@ theorem pairGo_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) :
 theorem silent_unfollowed_pointer {prog : Prog} (hf : prog.fu = false) {b i : Nat}
     (hp : prog.retP = .load b i) (hc : prog.retCheck = .absent) : prog.reports = false := by
   unfold Prog.reports
-  exact pairGo_unfollowed_pointer hf _ _ _ _ ⟨b, i, hp⟩ hc rfl
+  exact pairGo_unfollowed_pointer hf _ _ _ _ _ ⟨b, i, hp⟩ hc rfl
 
 /-- **A second result that is a load of a variable that is not followed is
 never reported**, whatever the pointer is. -/
 theorem pairGo_unfollowed_second {prog : Prog} (hf : prog.fs = false) :
-    ∀ fuel seen (a : Alt) b i, (pairGo prog fuel seen a (.load b i)).1 = false := by
-  intro fuel
-  induction fuel with
+    ∀ later fuel seen (a : Alt) b i, (pairGo prog later fuel seen a (.load b i)).1 = false := by
+  intro later fuel
+  induction fuel generalizing later with
   | zero => intros; simp [pairGo]
   | succ f ih =>
     intro seen a b i
@@ -157,7 +157,7 @@ theorem pairGo_unfollowed_second {prog : Prog} (hf : prog.fs = false) :
       | true => simp
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        cases hb : prog.pairBlock p (.load b i) with
+        cases hb : prog.pairBlock later p (.load b i) with
         | some blk =>
           simp only []
           split
@@ -166,7 +166,7 @@ theorem pairGo_unfollowed_second {prog : Prog} (hf : prog.fs = false) :
               rw [hstep] at hga
               simp only [List.mem_singleton] at hga
               subst hga
-              exact ih _ _ _ _) _
+              exact ih _ _ _ _ _) _
         | none =>
           simp [Prog.followedS, hf, Prog.badS, isS_unfollowed hf]
 
@@ -174,7 +174,7 @@ theorem silent_unfollowed_second {prog : Prog} (hf : prog.fs = false) {b i : Nat
     (hs : prog.retS = .load b i) : prog.reports = false := by
   unfold Prog.reports
   rw [hs]
-  exact pairGo_unfollowed_second hf _ _ _ _ _
+  exact pairGo_unfollowed_second hf _ _ _ _ _ _
 
 /-- Every store into the second result, and its `Alloc`, brings a good value
 or one from outside. -/
@@ -244,9 +244,9 @@ theorem stepS_quiet {prog : Prog} (hq : prog.quietS = true) {blk k : Nat} {g ga 
 /-- **A second result that is a load of a variable that nothing but good
 values and values from outside are stored into is never reported.** -/
 theorem pairGo_quiet_second {prog : Prog} (hq : prog.quietS = true) :
-    ∀ fuel seen (a : Alt) g, g.quiet → (pairGo prog fuel seen a g).1 = false := by
-  intro fuel
-  induction fuel with
+    ∀ later fuel seen (a : Alt) g, g.quiet → (pairGo prog later fuel seen a g).1 = false := by
+  intro later fuel
+  induction fuel generalizing later with
   | zero => intros; simp [pairGo]
   | succ f ih =>
     intro seen a g hg
@@ -258,32 +258,36 @@ theorem pairGo_quiet_second {prog : Prog} (hq : prog.quietS = true) :
       | true => simp
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        cases hb : prog.pairBlock p g with
+        cases hb : prog.pairBlock later p g with
         | some blk =>
           simp only []
           split
           · simp
-          · exact edgeLoop_false (fun k _ pa _ ga hga seen => ih _ _ _ (stepS_quiet hq hg hga)) _
+          · exact edgeLoop_false (fun k _ pa _ ga hga seen => ih _ _ _ _ (stepS_quiet hq hg hga)) _
         | none =>
           simp only []
           split
           · split
             · rfl
-            exact pairStores_false (fun ks pd gd => by
+            exact pairStores_false (fun ks o pd gd => by
               cases hu : prog.storedU pd with
               | none => simp
               | some pu =>
                 cases hv : prog.storedS gd with
                 | none => simp
                 | some sop =>
-                  rcases storedS_quiet hq hv with rfl | rfl <;>
-                    exact ih _ _ _ (by trivial)) _ _ _
+                  dsimp only
+                  split
+                  · rcases storedS_quiet hq hv with rfl | rfl <;>
+                      exact ih _ _ _ _ (by trivial)
+                  · rcases storedS_quiet hq hv with rfl | rfl <;>
+                      exact ih _ _ _ _ (by trivial)) _ _ _
           · simp [Prog.badS, isS_quiet hq _ _ _ _ hg]
 
 theorem silent_quiet_second {prog : Prog} (hq : prog.quietS = true) {b i : Nat}
     (hs : prog.retS = .load b i) : prog.reports = false := by
   unfold Prog.reports
   rw [hs]
-  exact pairGo_quiet_second hq _ _ _ _ (by trivial)
+  exact pairGo_quiet_second hq _ _ _ _ _ (by trivial)
 
 end Molint.Memory

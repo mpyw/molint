@@ -63,12 +63,17 @@ type leanMemGen struct {
 	budget int
 	// temps is how many temporaries of each kind the function declares.
 	temps int
-	sb    strings.Builder
+	// rounds picks where a loop of rounds goes (rounds), and what it
+	// writes. It is a stream of its own, so that the other statements are
+	// drawn as they were before it.
+	rounds *rand.Rand
+	sb     strings.Builder
 }
 
 // leanMemGenerate returns n functions, named M0, M1 and so on.
 func leanMemGenerate(seed uint64, n int) []leanFunc {
 	r := rand.New(rand.NewPCG(seed, 0x2545f4914f6cdd1d))
+	rounds := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
 	funcs := make([]leanFunc, n)
 	for i := range funcs {
 		g := &leanMemGen{
@@ -78,6 +83,7 @@ func leanMemGenerate(seed uint64, n int) []leanFunc {
 			boolS:  r.IntN(2) == 0,
 			budget: 3 + r.IntN(24),
 			temps:  1 + r.IntN(3),
+			rounds: rounds,
 		}
 		g.bare = g.style == leanMemNamed && r.IntN(3) != 0
 		name := fmt.Sprintf("M%d", i)
@@ -115,7 +121,11 @@ func (g *leanMemGen) function(name string) string {
 	if g.style == leanMemNamed && g.r.IntN(2) == 0 {
 		g.line(1, "u, s = %s, %s", g.pointer(), g.secondValue())
 	}
-	if !g.block(1, 0, false, 2+g.r.IntN(5)) {
+	switch {
+	case g.rounds.IntN(16) == 0:
+		g.roundsLoop(1)
+		g.ret(1)
+	case !g.block(1, 0, false, 2+g.r.IntN(5)):
 		g.ret(1)
 	}
 	g.sb.WriteString("}\n")
@@ -328,6 +338,33 @@ func (g *leanMemGen) branch(depth, loops int, breakable bool) {
 func (g *leanMemGen) loop(depth, loops int) {
 	g.line(depth, "for cond() {")
 	g.block(depth+1, loops+1, true, 1+g.r.IntN(4))
+	g.line(depth, "}")
+}
+
+// roundsLoop writes the loop of SplitRounds with values of its own: the
+// header has a φ-node of a temporary of each kind, and the body copies the
+// pointer one into x, may overwrite x, stores x into u, and on a branch of
+// its own stores the other temporary into s. Two stores of different rounds
+// then hold φ-nodes of two blocks, the join's and the header's. The loop
+// that copies the second result into x instead is missed by the rule
+// (proof/INVARIANTS.md, M13), so it is not written.
+func (g *leanMemGen) roundsLoop(depth int) {
+	a, b := g.rounds.IntN(g.temps), g.rounds.IntN(g.temps)
+	pointers := []string{"nil", "&T{}", "f()", "p"}
+	seconds := []string{g.badSecond(), g.goodSecond()}
+	ptr := func() string { return pointers[g.rounds.IntN(len(pointers))] }
+	sec := func() string { return seconds[g.rounds.IntN(len(seconds))] }
+	g.line(depth, "a%d, b%d = %s, %s", a, b, ptr(), sec())
+	g.line(depth, "for cond() {")
+	g.line(depth+1, "x := a%d", a)
+	g.line(depth+1, "if cond() {")
+	g.line(depth+2, "x = %s", ptr())
+	g.line(depth+1, "}")
+	g.line(depth+1, "u = x")
+	g.line(depth+1, "if cond() {")
+	g.line(depth+2, "s = b%d", b)
+	g.line(depth+1, "}")
+	g.line(depth+1, "a%d, b%d = %s, %s", a, b, ptr(), sec())
 	g.line(depth, "}")
 }
 
@@ -643,6 +680,27 @@ func PhiChain(c bool) (*T, error) {
 		y = &T{}
 	}
 	return y, s
+}
+
+// SplitRounds: φ-nodes of two blocks stored in different rounds of a loop
+// (split_alwaysLater_incomplete, split_reported). A run stores the true of
+// the first round into s, and the nil of the second round into u.
+func SplitRounds() (u *T, s bool) {
+	defer func() { _, _ = u, s }()
+	u, s = &T{}, false
+	x0, e := &T{}, true
+	for cond() {
+		x := x0
+		if cond() {
+			x = &T{}
+		}
+		u = x
+		if cond() {
+			s = e
+		}
+		x0, e = nil, false
+	}
+	return
 }
 
 // LoopPhi: a loop that stores, and has a φ-node.

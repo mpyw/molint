@@ -81,7 +81,7 @@ def Prog.readStores (prog : Prog) : List Slot :=
   prog.reads.flatMap fun r => prog.hits r.1 r.2
 
 /-- The allocation of `r` is none of instructions `j` to `m - 1` of block
-`b` (`allocBefore` of `escapeBefore`, with `j = 0`). -/
+`b` (`allocIn` of `escapeBefore`). -/
 def Prog.noAlloc (prog : Prog) (b j m : Nat) : Bool :=
   (List.range m).all fun k => decide (k < j) || prog.opAt (b, k) != .alloc
 
@@ -94,10 +94,10 @@ def Prog.clearSuccs (prog : Prog) (c : Nat) : List Nat :=
 the block of the store, or in a block from which that block is reached by
 one edge or more, with no allocation of `r` between the two. A variable
 declared in a loop is made anew in each round, and the escape of the round
-before is the address of another variable. In go/ssa an escape uses the
-allocation, so it comes after it in its block, and the first two tests of
-`noAlloc` hold. The Go code leaves them out. The model keeps them, since it
-places the allocation anywhere. -/
+before is the address of another variable. An escape may come before the
+allocation in its own block: a φ-node at the top of the block that declares
+the variable takes the address of the round before, in a loop with no
+condition or a goto back over the declaration. -/
 def Prog.escapeBefore (prog : Prog) (b i : Nat) : Bool :=
   (prog.slotsWhere Op.escapes).any fun e =>
     (e.1 == b && decide (e.2 < i) && prog.noAlloc b (e.2 + 1) i)

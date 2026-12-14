@@ -260,43 +260,49 @@ theorem sr_predsLoop_ks {rec : WState → Nat → List WState → List Key → B
       · rw [sr_predsLoop_ks hrec s len ps, hrec]
 
 theorem sr_walkFrom_ks {prog : Prog} {la ea : Var} {el : Pos}
-    {J : List Key → Pos → Pos → Bool × List Key} (hJ : ∀ ks pd gd, (J ks pd gd).2 = ks) :
+    {J : List Key → Bool → Pos → Pos → Bool × List Key} (hJ : ∀ ks o pd gd, (J ks o pd gd).2 = ks) :
     ∀ f s0 e ws ks, (prog.walkFrom la ea el J f s0 e ws ks).2.2 = ks
   | 0, _, _, _, _ => rfl
   | f + 1, s0, e, ws, ks => by
     simp only [Prog.walkFrom]
     split
-    · exact hJ _ _ _
+    · exact hJ _ _ _ _
     · exact sr_predsLoop_ks (fun n l ws ks => sr_walkFrom_ks hJ f n l ws ks) _ _ _ _ _
 
 /-- With a judge that leaves the set of pairs as it is, so does `pairStores`. -/
-theorem sr_pairStores_ks {prog : Prog} {J : List Key → Pos → Pos → Bool × List Key}
-    (hJ : ∀ ks pd gd, (J ks pd gd).2 = ks) (pl gl : Pos) (ks : List Key) :
+theorem sr_pairStores_ks {prog : Prog} {J : List Key → Bool → Pos → Pos → Bool × List Key}
+    (hJ : ∀ ks o pd gd, (J ks o pd gd).2 = ks) (pl gl : Pos) (ks : List Key) :
     (prog.pairStores J pl gl ks).2 = ks := by
   have h1 : ∀ ks, (prog.storesFrom .u .s pl gl J ks).2 = ks := fun ks =>
     sr_walkFrom_ks hJ _ _ _ _ _
-  have h2 : ∀ ks, (prog.storesFrom .s .u gl pl (fun ks gd pd => J ks pd gd) ks).2 = ks :=
-    fun ks => sr_walkFrom_ks (fun ks gd pd => hJ ks pd gd) _ _ _ _ _
+  have h2 : ∀ ks, (prog.storesFrom .s .u gl pl (fun ks o gd pd => J ks o pd gd) ks).2 = ks :=
+    fun ks => sr_walkFrom_ks (fun ks o gd pd => hJ ks o pd gd) _ _ _ _ _
   simp only [Prog.pairStores]
   cases hb1 : prog.loadBefore pl gl <;> cases hb2 : prog.loadBefore gl pl <;>
     simp only [Bool.not_false, Bool.not_true, ite_true, ite_false, Bool.false_eq_true] <;>
     (try split) <;> simp [h1, h2]
 
-/-- `pairGo` on a pair of constants judges them whole, and leaves the set as it is. -/
-theorem sr_pairGo_const {prog : Prog} {f : Nat} (hf1 : 1 ≤ f) (seen : List Key) {op : PRef}
-    {chk : Check} {flag : Bool} {sop : SRef} (hop : op.isConst = true) (hsop : sop.isConst = true) :
-    pairGo prog f seen { ref := op, check := chk, flag := flag } sop =
-      ((pairGo prog 1 [] { ref := op, check := chk, flag := flag } sop).1, seen) := by
+/-- `pairGo` on a pair of constants judges them whole, with `later` or without, and leaves the
+set as it is. -/
+theorem sr_pairGo_const {prog : Prog} {later : Bool} {f : Nat} (hf1 : 1 ≤ f) (seen : List Key)
+    {op : PRef} {chk : Check} {flag : Bool} {sop : SRef} (hop : op.isConst = true)
+    (hsop : sop.isConst = true) :
+    pairGo prog later f seen { ref := op, check := chk, flag := flag } sop =
+      ((pairGo prog true 1 [] { ref := op, check := chk, flag := flag } sop).1, seen) := by
   obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
   cases op <;> simp [PRef.isConst] at hop <;> cases sop <;> simp [SRef.isConst] at hsop <;>
     cases chk <;> simp [pairGo, Alt.settle, Prog.pairBlock, blockOf, Prog.followedP,
       Prog.followedS]
 
-/-- The judge of `pairStores` in `pairGo` is `jv`, once there is fuel. -/
-theorem sr_judge {prog : Prog} (hf : prog.WfFacts) {f : Nat} (hf1 : 1 ≤ f) (flag : Bool)
-    (ks : List Key) (pd gd : Pos) :
+/-- The judge of `pairStores` in `pairGo` is `jv`, once there is fuel, whether or not the two
+stores are of one visit. -/
+theorem sr_judge {prog : Prog} (hf : prog.WfFacts) {later : Bool} {f : Nat} (hf1 : 1 ≤ f)
+    (flag : Bool) (ks : List Key) (one : Bool) (pd gd : Pos) :
     (match prog.storedU pd, prog.storedS gd with
-      | some (op, chk), some sop => pairGo prog f ks { ref := op, check := chk, flag := flag } sop
+      | some (op, chk), some sop =>
+        if later && !one then
+          ((pairGo prog false f [] { ref := op, check := chk, flag := flag } sop).1, ks)
+        else pairGo prog later f ks { ref := op, check := chk, flag := flag } sop
       | _, _ => (false, ks)) = (prog.jv flag pd gd, ks) := by
   unfold Prog.jv
   cases hu : prog.storedU pd with
@@ -307,7 +313,11 @@ theorem sr_judge {prog : Prog} (hf : prog.WfFacts) {f : Nat} (hf1 : 1 ≤ f) (fl
     | none => simp
     | some sop =>
       simp only
-      exact sr_pairGo_const hf1 ks (prog.storedU_const hf hu).1 (prog.storedS_const hf hs)
+      have hc := fun l seen => sr_pairGo_const (prog := prog) (later := l) hf1 seen
+        (chk := chk) (flag := flag) (prog.storedU_const hf hu).1 (prog.storedS_const hf hs)
+      split
+      · rw [hc false []]
+      · exact hc later ks
 
 theorem sr_followedP {prog : Prog} {r : PRef} {pl : Pos} (h : prog.followedP r = some pl)
     (hu : r.InUniv prog) : pl.blk < prog.n := by
@@ -337,7 +347,7 @@ theorem sr_followedS {prog : Prog} {r : SRef} {gl : Pos} (h : prog.followedS r =
 φ-node that is not judged true, or its key was entered. -/
 def sr_Covered (prog : Prog) (S : List Key) (p0 : Alt) (g : SRef) : Prop :=
   ∀ p nn, p0.settle = (p, nn) →
-    nn = true ∨ (prog.pairBlock p g = none ∧ ¬ prog.Leaf p g) ∨ ((p.ref, g, p.flag) : Key) ∈ S
+    nn = true ∨ (prog.pairBlock true p g = none ∧ ¬ prog.Leaf p g) ∨ ((p.ref, g, p.flag) : Key) ∈ S
 
 /-- The settled pair a key stands for. -/
 def sr_alt (κ : Key) : Alt := ⟨κ.1, .absent, κ.2.2⟩
@@ -345,9 +355,9 @@ def sr_alt (κ : Key) : Alt := ⟨κ.1, .absent, κ.2.2⟩
 /-- Every step from the entered key `κ` reads a pair that is covered, and a key of a pair with
 no φ-node (two loads) is not judged true. -/
 def sr_Closed (prog : Prog) (S : List Key) (κ : Key) : Prop :=
-  (∀ blk, prog.pairBlock (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
+  (∀ blk, prog.pairBlock true (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
     ∀ pa ∈ prog.stepP blk k (sr_alt κ), ∀ ga ∈ prog.stepS blk k κ.2.1, sr_Covered prog S pa ga) ∧
-  (prog.pairBlock (sr_alt κ) κ.2.1 = none → ¬ prog.Leaf (sr_alt κ) κ.2.1)
+  (prog.pairBlock true (sr_alt κ) κ.2.1 = none → ¬ prog.Leaf (sr_alt κ) κ.2.1)
 
 /-- The result `r` of a search from the set `S`: it adds keys `ex` to the set, and when it is
 `false`, `P` holds of the set it returns and every key it added is closed. -/
@@ -437,11 +447,11 @@ theorem sr_edgeLoop {prog : Prog} {blk : Nat} {p : Alt} {g : SRef}
 before, or when no pair of stores the walk reaches is judged true, that is, when the pair is not a
 `Prog.Leaf`. -/
 theorem sr_leafRes {prog : Prog} (hf : prog.WfFacts) {p0 p : Alt} {g : SRef} {pl gl : Pos}
-    (hs : p0.settle = (p, false)) (hb : prog.pairBlock p g = none)
+    (hs : p0.settle = (p, false)) (hb : prog.pairBlock true p g = none)
     (hP : prog.followedP p.ref = some pl) (hG : prog.followedS g = some gl)
     (hpl : pl.blk < prog.n) (hgl : gl.blk < prog.n)
-    {J : List Key → Pos → Pos → Bool × List Key}
-    (hJ : ∀ ks pd gd, J ks pd gd = (prog.jv p.flag pd gd, ks)) (S : List Key) :
+    {J : List Key → Bool → Pos → Pos → Bool × List Key}
+    (hJ : ∀ ks o pd gd, J ks o pd gd = (prog.jv p.flag pd gd, ks)) (S : List Key) :
     sr_Res prog (fun T => sr_Covered prog T p0 g) S
       (if ((p.ref, g, p.flag) : Key) ∈ S then (false, S)
         else prog.pairStores J pl gl (((p.ref, g, p.flag) : Key) :: S)) := by
@@ -453,7 +463,7 @@ theorem sr_leafRes {prog : Prog} (hf : prog.WfFacts) {p0 p : Alt} {g : SRef} {pl
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
     exact .inr (.inr hk)
   · simp only [hk, ite_false]
-    have h2 := sr_pairStores_ks (prog := prog) (J := J) (fun ks pd gd => by rw [hJ]) pl gl
+    have h2 := sr_pairStores_ks (prog := prog) (J := J) (fun ks o pd gd => by rw [hJ]) pl gl
       (((p.ref, g, p.flag) : Key) :: S)
     have hnl : (prog.pairStores J pl gl (((p.ref, g, p.flag) : Key) :: S)).1 = false →
         ¬ prog.Leaf p g := by
@@ -488,7 +498,7 @@ with one to spare for the judge of a pair of loads, so the depth is never used u
 theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
     ∀ (f : Nat) (S : List Key) (p0 : Alt) (g : SRef),
       p0.ref.InUniv prog → g.InUniv prog → sr_rem prog S + 1 < f →
-      sr_Res prog (fun T => sr_Covered prog T p0 g) S (pairGo prog f S p0 g) := by
+      sr_Res prog (fun T => sr_Covered prog T p0 g) S (pairGo prog true f S p0 g) := by
   intro f
   induction f with
   | zero => intro S p0 g _ _ h; exact absurd h (Nat.not_lt_zero _)
@@ -499,7 +509,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
     cases nn
     · simp only [Bool.false_eq_true, ↓reduceIte]
       have hp : p.ref.InUniv prog := sr_settle hs hp0
-      cases hb : prog.pairBlock p g with
+      cases hb : prog.pairBlock true p g with
       | none =>
         simp only
         have hf1 : 1 ≤ f := by omega
@@ -527,7 +537,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
           | some gl =>
             simp only
             exact sr_leafRes hf hs hb hP hG (sr_followedP hP hp) (sr_followedS hG hg)
-              (fun ks pd gd => sr_judge hf hf1 p.flag ks pd gd) S
+              (fun ks o pd gd => sr_judge hf hf1 p.flag ks o pd gd) S
       | some blk =>
         simp only
         by_cases hk : ((p.ref, g, p.flag) : Key) ∈ S
@@ -543,7 +553,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
             have := sr_rem_lt hkey hk
             omega
           obtain ⟨ex, hex, hres⟩ := sr_edgeLoop (prog := prog) (blk := blk) (p := p) (g := g)
-            (rec := pairGo prog f) (S0 := ((p.ref, g, p.flag) : Key) :: S)
+            (rec := pairGo prog true f) (S0 := ((p.ref, g, p.flag) : Key) :: S)
             (fun k _ pa hpa ga hga S' hS' => by
               obtain ⟨ex', hex'⟩ := hS'
               refine ih S' pa ga (sr_stepP hf hp hpa) (sr_stepS hf hg hga) ?_
@@ -553,7 +563,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
           refine ⟨ex ++ [((p.ref, g, p.flag) : Key)], by rw [hex]; simp, fun hfalse => ?_⟩
           obtain ⟨hcov, hcl⟩ := hres hfalse
           have hmem : ((p.ref, g, p.flag) : Key) ∈
-              (edgeLoop (pairGo prog f) prog blk p g (List.range (prog.edges blk).length)
+              (edgeLoop (pairGo prog true f) prog blk p g (List.range (prog.edges blk).length)
                 (((p.ref, g, p.flag) : Key) :: S)).2 := by
             rw [hex]; simp
           refine ⟨?_, ?_⟩
@@ -587,8 +597,8 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
 /-- **A chain of the rule's steps is found by the search.** -/
 theorem pairGo_complete {prog : Prog} (hf : prog.WfFacts) {p0 : Alt} {g : SRef}
     (hp : p0.ref.InUniv prog) (hg : g.InUniv prog) (h : Reaches prog p0 g) :
-    (pairGo prog prog.fuel [] p0 g).1 = true := by
-  cases hr : (pairGo prog prog.fuel [] p0 g).1 with
+    (pairGo prog true prog.fuel [] p0 g).1 = true := by
+  cases hr : (pairGo prog true prog.fuel [] p0 g).1 with
   | true => rfl
   | false => ?_
   have hfuel : sr_rem prog [] + 1 < prog.fuel := by
@@ -599,7 +609,7 @@ theorem pairGo_complete {prog : Prog} (hf : prog.WfFacts) {p0 : Alt} {g : SRef}
   obtain ⟨ex, hex, hres⟩ := sr_search hf prog.fuel [] p0 g hp hg hfuel
   obtain ⟨hcov, hcl⟩ := hres hr
   have hclosed : ∀ q0 g', Reaches prog q0 g' →
-      sr_Covered prog (pairGo prog prog.fuel [] p0 g).2 q0 g' → False := by
+      sr_Covered prog (pairGo prog true prog.fuel [] p0 g).2 q0 g' → False := by
     intro q0 g' hq
     induction hq with
     | @done p0' p' g' hs hb hl =>

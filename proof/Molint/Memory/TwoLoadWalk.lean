@@ -61,10 +61,10 @@ theorem predsLoop_true {rec : WState → Nat → List WState → List Key → Bo
 
 /-- **A walk that returns true found a pair of stores, and `judge` said true of it.** -/
 theorem Prog.walkFrom_found (prog : Prog) (la ea : Var) (el : Pos)
-    (judge : List Key → Pos → Pos → Bool × List Key) :
+    (judge : List Key → Bool → Pos → Pos → Bool × List Key) :
     ∀ (f : Nat) (s : WState) (end_ : Nat) (ws : List WState) (ks : List Key),
       (prog.walkFrom la ea el judge f s end_ ws ks).1 = true →
-      ∃ ld ed ks', (judge ks' ld ed).1 = true ∧ prog.Found la ea el ld ed s end_
+      ∃ o ld ed ks', (judge ks' o ld ed).1 = true ∧ prog.Found la ea el ld ed s end_
   | 0, _, _, _, _, h => by simp [Prog.walkFrom] at h
   | f + 1, s, end_, ws, ks, h => by
     simp only [Prog.walkFrom] at h
@@ -75,16 +75,16 @@ theorem Prog.walkFrom_found (prog : Prog) (la ea : Var) (el : Pos)
     subst hb
     have hstep : ∀ (ws : List WState) (ks : List Key),
         (predsLoop (prog.walkFrom la ea el judge f) ⟨s.b, ld?, ed?, ps'⟩ prog.len (prog.preds s.b) ws ks).1 = true →
-        ∃ ld ed ks', (judge ks' ld ed).1 = true ∧ prog.Found la ea el ld ed s end_ := by
+        ∃ o ld ed ks', (judge ks' o ld ed).1 = true ∧ prog.Found la ea el ld ed s end_ := by
       intro ws ks h
       obtain ⟨p, hp, ws', ks', h'⟩ := predsLoop_true _ ws ks h
-      obtain ⟨ld, ed, ks'', hj, hfd⟩ := Prog.walkFrom_found prog la ea el judge f _ _ ws' ks' h'
-      exact ⟨ld, ed, ks'', hj, .step hp (by rw [hs]; exact hfd)⟩
+      obtain ⟨o, ld, ed, ks'', hj, hfd⟩ := Prog.walkFrom_found prog la ea el judge f _ _ ws' ks' h'
+      exact ⟨o, ld, ed, ks'', hj, .step hp (by rw [hs]; exact hfd)⟩
     cases ld? with
     | none => exact hstep ws ks h
     | some ld =>
       cases ed? with
       | none => exact hstep ws ks h
-      | some ed => exact ⟨ld, ed, ks, h, .here (by rw [hs]) (by rw [hs])⟩
+      | some ed => exact ⟨_, ld, ed, ks, h, .here (by rw [hs]) (by rw [hs])⟩
 
 end Molint.Memory

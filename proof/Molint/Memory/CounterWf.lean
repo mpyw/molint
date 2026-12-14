@@ -16,6 +16,7 @@ needs a loop, and follows the shape of a run.
 | `placed`: a φ-node at the return whose block does not dominate it   | `phi_not_dominating_unsound` |
 | `constOps`: `u == nil` on a φ-node that no edge can bring a nil through, stored | `dead_phi_check_unsound`     |
 | `constOps`: two stores of φ-nodes of different blocks, in a loop (fixed, issue #65) | `storeLoop_firstBlock_unsound`, `storeLoop_silent` |
+| `constOps`: two stores of φ-nodes of different blocks, in different rounds | `split_alwaysLater_incomplete`, `split_reported` |
 
 * `placed` first asked that a φ-node's block *reaches* the use. For a pair of
   φ-nodes that is enough (`Molint.Pairing`), since the rule walks to the
@@ -287,33 +288,11 @@ theorem storeLoop_no_run : ¬ ∃ path, storeLoopProg.Returns path := by
           subst hv1
           exact absurd hrep (by decide)
 
-/-- `pair` before issue #65: it takes the edges of the block of `g`'s φ
-first, else of `p`'s, whatever the order of the two blocks. -/
-def pairGoFirstBlock (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
-  | 0, seen, _, _ => (false, seen)
-  | fuel + 1, seen, p0, g =>
-    let s := p0.settle
-    if s.2 then (false, seen)
-    else
-      let p := s.1
-      match blockOf p g with
-      | some blk =>
-        let key : Key := (p.ref, g, p.flag)
-        if key ∈ seen then (false, seen)
-        else edgeLoop (pairGoFirstBlock prog fuel) prog blk p g
-          (List.range (prog.edges blk).length) (key :: seen)
-      | none =>
-        match prog.followedP p.ref, prog.followedS g with
-        | some pl, some gl =>
-          prog.pairStores (fun seen pd gd =>
-            match prog.storedU pd, prog.storedS gd with
-            | some (op, chk), some sop =>
-              pairGoFirstBlock prog fuel seen { ref := op, check := chk, flag := p.flag } sop
-            | _, _ => (false, seen)) pl gl seen
-        | _, _ => (prog.badP p && prog.badS g, seen)
-
+/-- `pair` before issue #65 took the edges of the block of `g`'s φ first, else
+of `p`'s, whatever the order of the two blocks: `pairGo` with `later` false,
+as it still judges a pair of stores of two visits. -/
 def Prog.reportsFirstBlock (prog : Prog) : Bool :=
-  (pairGoFirstBlock prog prog.fuel []
+  (pairGo prog false prog.fuel []
     { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
 
 /-- **Taking the block of `g`'s φ first is unsound, through stores too.**
@@ -333,5 +312,91 @@ two φ-nodes along one edge. -/
 theorem storeLoop_silent :
     storeLoopProg.reports = false ∧ ¬ ∃ path, storeLoopProg.Returns path :=
   ⟨by decide, storeLoop_no_run⟩
+
+/-! ## Two stores of different rounds
+
+The rule of fe84761 took the later block for every pair, the values of two
+stores too. A store reads its value where it runs, and two stores that the
+walk of `pairStores` finds in different visits of blocks may run in
+different rounds of a loop. Then neither block comes last, and the check
+or the edge that the later block's rule reads belongs to another round. -/
+
+/-- `pair` as fe84761 had it: the block of the later φ-node goes first for every pair, the
+values of two stores of different visits too. -/
+def pairGoAlwaysLater (prog : Prog) : Nat → List Key → Alt → SRef → Bool × List Key
+  | 0, seen, _, _ => (false, seen)
+  | fuel + 1, seen, p0, g =>
+    let s := p0.settle
+    if s.2 then (false, seen)
+    else
+      let p := s.1
+      match prog.pairBlock true p g with
+      | some blk =>
+        let key : Key := (p.ref, g, p.flag)
+        if key ∈ seen then (false, seen)
+        else edgeLoop (pairGoAlwaysLater prog fuel) prog blk p g
+          (List.range (prog.edges blk).length) (key :: seen)
+      | none =>
+        match prog.followedP p.ref, prog.followedS g with
+        | some pl, some gl =>
+          let key : Key := (p.ref, g, p.flag)
+          if key ∈ seen then (false, seen)
+          else prog.pairStores (fun seen _ pd gd =>
+            match prog.storedU pd, prog.storedS gd with
+            | some (op, chk), some sop =>
+              pairGoAlwaysLater prog fuel seen { ref := op, check := chk, flag := p.flag } sop
+            | _, _ => (false, seen)) pl gl (key :: seen)
+        | _, _ => (prog.badP p && prog.badS g, seen)
+
+def Prog.reportsAlwaysLater (prog : Prog) : Bool :=
+  (pairGoAlwaysLater prog prog.fuel []
+    { ref := prog.retP, check := prog.retCheck, flag := false } prog.retS).1
+
+/-- `SplitRounds` of internal/pair_mem_lean_gen_test.go:
+```go
+u, s = &T{}, false // u and s in memory, a defer loads them
+x0, e := &T{}, true
+for cond() {
+    x := x0
+    if cond() { x = &T{} }
+    u = x
+    if cond() { s = e }
+    x0, e = nil, false
+}
+return
+```
+Blocks: 0 entry, 1 the loop's header (a φ-node of `x0` and of `e`), 2 its
+body, 3 `x = &T{}`, 4 the join (a φ-node of `x`, and `u = x`), 5 `s = e`,
+6 the latch, 7 the exit, with the loads. -/
+def splitProg : Prog where
+  blocks :=
+  [ ⟨false, false, [], [.allocU, .allocS false, .storeU .lit .absent, .storeS .good]⟩,
+    ⟨true, true, [⟨0, .lit, .absent, .bad⟩, ⟨6, .nilC, .absent, .good⟩], []⟩,
+    ⟨false, false, [⟨1, .out, .absent, .out⟩], []⟩,
+    ⟨false, false, [⟨2, .out, .absent, .out⟩], []⟩,
+    ⟨true, false, [⟨2, .phi 1, .absent, .out⟩, ⟨3, .lit, .absent, .out⟩],
+      [.storeU (.phi 4) .absent]⟩,
+    ⟨false, false, [⟨4, .out, .absent, .out⟩], [.storeS (.phi 1)]⟩,
+    ⟨false, false, [⟨4, .out, .absent, .out⟩, ⟨5, .out, .absent, .out⟩], []⟩,
+    ⟨false, false, [⟨1, .out, .absent, .out⟩], [.loadU, .loadS]⟩]
+  ret := 7
+  retP := .load 7 0
+  retCheck := .absent
+  retS := .load 7 1
+  fu := true
+  fs := true
+
+/-- **The later block for every pair misses a run.** A run stores the bad `e` of the
+first round into `s`, and the nil `x0` of the second round into `u`. The store of
+`u` is in a later visit of block 4 than the store of `s`, but the rule of fe84761
+read the two stored φ-nodes along one edge of block 4, then of the header: a pair
+of one round, which is never both. -/
+theorem split_alwaysLater_incomplete :
+    splitProg.reportsAlwaysLater = false ∧ ∃ path, splitProg.Returns path :=
+  ⟨by decide, Prog.search_sound (d := 11) .nil (by decide)⟩
+
+/-- **The rule reports it.** The two stores are of different visits, so the rule
+takes the block of the second result's φ-node first, as before issue #65. -/
+theorem split_reported : splitProg.reports = true := by decide
 
 end Molint.Memory

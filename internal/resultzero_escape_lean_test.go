@@ -335,6 +335,13 @@ func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 		return leanEscCall(usesA), ""
 	case *ssa.RunDefers, *ssa.Send, *ssa.Select:
 		return "call", ""
+	case *ssa.Phi:
+		// A φ-node that takes the address carries it on: in a loop with no
+		// condition, the address of the round before, at the top of the
+		// block that makes r again.
+		if usesA {
+			return "hold", ""
+		}
 	case *ssa.MakeClosure:
 		// Making a closure runs no code. It takes the address out when the
 		// literal does more with it than load through it.
@@ -346,7 +353,7 @@ func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 	case *ssa.ChangeInterface, *ssa.ChangeType, *ssa.Convert, *ssa.DebugRef, *ssa.Extract,
 		*ssa.Field, *ssa.FieldAddr, *ssa.If, *ssa.Index, *ssa.IndexAddr, *ssa.Jump,
 		*ssa.Lookup, *ssa.MakeChan, *ssa.MakeInterface, *ssa.MakeMap, *ssa.MakeSlice,
-		*ssa.MapUpdate, *ssa.MultiConvert, *ssa.Next, *ssa.Panic, *ssa.Phi, *ssa.Range,
+		*ssa.MapUpdate, *ssa.MultiConvert, *ssa.Next, *ssa.Panic, *ssa.Range,
 		*ssa.Return, *ssa.Slice, *ssa.SliceToArrayPointer, *ssa.TypeAssert, *ssa.BinOp:
 	default:
 		return "", fmt.Sprintf("an instruction of kind %T", in)

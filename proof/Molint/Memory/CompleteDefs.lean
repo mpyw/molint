@@ -30,7 +30,7 @@ def Prog.PS (prog : Prog) (pl gl pd gd : Pos) : Prop :=
 their constants. Where they are constants, one unit of fuel is all it takes. -/
 def Prog.jv (prog : Prog) (flag : Bool) (pd gd : Pos) : Bool :=
   match prog.storedU pd, prog.storedS gd with
-  | some (op, chk), some sop => (pairGo prog 1 [] { ref := op, check := chk, flag := flag } sop).1
+  | some (op, chk), some sop => (pairGo prog true 1 [] { ref := op, check := chk, flag := flag } sop).1
   | _, _ => false
 
 /-- The judgement of a pair with no φ-node in it. Two loads of followed variables are walked
@@ -42,10 +42,10 @@ def Prog.Leaf (prog : Prog) (p : Alt) (g : SRef) : Prop :=
 
 /-- A pair is reported: the rule's steps, with no `seen` set and no fuel. -/
 inductive Reaches (prog : Prog) : Alt → SRef → Prop where
-  | done {p0 p : Alt} {g : SRef} : p0.settle = (p, false) → prog.pairBlock p g = none →
+  | done {p0 p : Alt} {g : SRef} : p0.settle = (p, false) → prog.pairBlock true p g = none →
       prog.Leaf p g → Reaches prog p0 g
   | step {p0 p pa : Alt} {g ga : SRef} {blk k : Nat} : p0.settle = (p, false) →
-      prog.pairBlock p g = some blk → k < (prog.edges blk).length →
+      prog.pairBlock true p g = some blk → k < (prog.edges blk).length →
       pa ∈ prog.stepP blk k p → ga ∈ prog.stepS blk k g → Reaches prog pa ga →
       Reaches prog p0 g
 

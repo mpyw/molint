@@ -75,18 +75,18 @@ theorem blockOf_cases {p : Alt} {g : SRef} {blk : Nat} (h : blockOf p g = some b
     | _ => exact .inr (by simp)
   · exact ⟨.inl hp, .inr hgn, .inl hp⟩
 
-theorem Prog.pairBlock_coh (prog : Prog) {p : Alt} {g : SRef} (h : p.ref.coh g = true) :
-    prog.pairBlock p g = blockOf p g := by
+theorem Prog.pairBlock_coh (prog : Prog) {later : Bool} {p : Alt} {g : SRef}
+    (h : p.ref.coh g = true) : prog.pairBlock later p g = blockOf p g := by
   unfold Prog.pairBlock
   rcases hr : p.ref with _ | _ | _ | w | ⟨b, i⟩ <;> cases g <;> simp_all [PRef.coh, blockOf]
 
-theorem Prog.pairBlock_none (prog : Prog) {p : Alt} {g : SRef} :
-    prog.pairBlock p g = none ↔ blockOf p g = none := by
+theorem Prog.pairBlock_none (prog : Prog) {later : Bool} {p : Alt} {g : SRef} :
+    prog.pairBlock later p g = none ↔ blockOf p g = none := by
   unfold Prog.pairBlock blockOf
   rcases hr : p.ref with _ | _ | _ | w | ⟨b, i⟩ <;> cases g <;> simp <;> split <;> simp
 
-theorem Prog.pairBlock_some (prog : Prog) {p : Alt} {g : SRef} {blk : Nat}
-    (h : prog.pairBlock p g = some blk) : g = .phi blk ∨ p.ref = .phi blk := by
+theorem Prog.pairBlock_some (prog : Prog) {later : Bool} {p : Alt} {g : SRef} {blk : Nat}
+    (h : prog.pairBlock later p g = some blk) : g = .phi blk ∨ p.ref = .phi blk := by
   unfold Prog.pairBlock blockOf at h
   rcases hr : p.ref with _ | _ | _ | w | ⟨b, i⟩ <;> cases g <;> simp [hr] at h <;>
     (try split at h) <;> simp_all

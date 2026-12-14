@@ -719,3 +719,54 @@ func ConvertedExplicitly() {
 	x := any(mo.Result[int]{}) // want `^a zero mo\.Result\[int\] is Ok with a zero value; build it with mo\.Ok or mo\.Err \[result-zero\]$`
 	use(x)
 }
+
+func keep(*mo.Result[int]) {}
+
+// Not reported: a loop with no condition. go/ssa puts the φ of prev in the
+// block that declares r, before r is made. The φ takes &r of the round
+// before, which is another variable. Issue #62.
+func Bare() {
+	var prev *mo.Result[int]
+	for {
+		var r mo.Result[int]
+		r = mo.Result[int]{}
+		consume(r)
+		keep(prev)
+		prev = &r
+		if !cond() {
+			return
+		}
+	}
+}
+
+// The same with a goto that jumps back over the declaration.
+func GotoLoop() {
+	var prev *mo.Result[int]
+L:
+	var r mo.Result[int]
+	r = mo.Result[int]{}
+	consume(r)
+	keep(prev)
+	prev = &r
+	if cond() {
+		goto L
+	}
+}
+
+// The same with the store in a block of its own: the walk from the φ's
+// block to the store passes the allocation.
+func BareStoreInBranch() {
+	var prev *mo.Result[int]
+	for {
+		var r mo.Result[int]
+		if cond() {
+			r = mo.Result[int]{}
+		}
+		consume(r)
+		keep(prev)
+		prev = &r
+		if !cond() {
+			return
+		}
+	}
+}

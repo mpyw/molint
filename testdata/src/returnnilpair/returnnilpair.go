@@ -815,3 +815,30 @@ func PairPhisOfTwoBlocksNil(b bool) (*T, error) {
 	}
 	return x, e // want `^PairPhisOfTwoBlocksNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
+
+func c1() bool { return true }
+func c2() bool { return true }
+
+// Reported: u and s are stored in different rounds. A run with c1 in round
+// one stores the nil x into u, and a run with c2 in round two stores the
+// nil e into s. The check on e in round one says nothing of the e that s
+// gets in round two.
+func Split() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u, s = &T{}, &E{}
+	e := error(&E{})
+	for cond() {
+		x := &T{}
+		if e != nil {
+			x = nil
+		}
+		if c1() {
+			u = x
+		}
+		if c2() {
+			s = e
+		}
+		e = nil
+	}
+	return // want `^Split returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}

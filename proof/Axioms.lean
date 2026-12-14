@@ -417,6 +417,8 @@ import Molint
 #print axioms Molint.Memory.silent_quiet_second
 #print axioms Molint.Memory.silent_unfollowed_pointer
 #print axioms Molint.Memory.silent_unfollowed_second
+#print axioms Molint.Memory.split_alwaysLater_incomplete
+#print axioms Molint.Memory.split_reported
 #print axioms Molint.Memory.split_visit
 #print axioms Molint.Memory.sr_Closed.mono
 #print axioms Molint.Memory.sr_Covered.mono

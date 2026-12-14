@@ -132,8 +132,17 @@ control "the block is the pointer's before the result's" internal/flow/pair.go \
 # Issue #65: two φs of different blocks are paired along the edges of the
 # block that comes last.
 control "the block is the result's φ's, though the pointer's φ comes later" internal/flow/pair.go \
-    's/\tcase gok && pok && gp\.Block\(\) != pp\.Block\(\) && gp\.Block\(\)\.Dominates\(pp\.Block\(\)\):\n\t\treturn pp\.Block\(\)\n//' \
+    's/\tcase later && gok && pok && gp\.Block\(\) != pp\.Block\(\) && gp\.Block\(\)\.Dominates\(pp\.Block\(\)\):\n\t\treturn pp\.Block\(\)\n//' \
     "${leandiff[@]}"
+# The later φ's block is right only when both values are read at one point.
+# Two stores of different visits may be of different rounds (SplitRounds),
+# and two of one visit are not (StoredPhis).
+control "two stores of different visits are judged as read at one point" internal/flow/pair.go \
+    's/oneVisit := !s\.lok && !s\.eok/oneVisit := true/' \
+    "${memdiff[@]}"
+control "two stores of one visit are judged in the order before issue #65" internal/flow/pair.go \
+    's/if later && !oneVisit \{/if later {/' \
+    "${memdiff[@]}"
 control "a pair is bad when either value is" internal/flow/pair.go \
     's/return pairBad\(pt, p\) && pairBad\(gt, g\)/return pairBad(pt, p) || pairBad(gt, g)/' \
     "${leandiff[@]}"
@@ -193,12 +202,21 @@ control "a load that only stores back into the variable is a read" internal/flow
     's/return len\(refs\) > 0/return false/' \
     "${rzescape[@]}"
 control "an escape later in the block of the store counts as before it" internal/flow/escape.go \
-    's/if b == target && slices\.Index\(b\.Instrs, e\) < at \{/if b == target \&\& slices.Index(b.Instrs, e) > at {/' \
+    's/if b == target && from < at \{/if b == target \&\& from > at {/' \
     "${rzescape[@]}"
 # Issue #62: a variable declared in a loop is made again each round, so an
 # escape of an earlier round is not before the store.
 control "an escape of an earlier round counts as before the store" internal/flow/escape.go \
-    's/return b == a\.Block\(\) && slices/return b == nil \&\& slices/' \
+    's/return b == a\.Block\(\) && from < i && i < to/return b == nil \&\& from < i \&\& i < to/' \
+    "${rzescape[@]}"
+# In a loop with no condition, or a goto back over the declaration, a φ-node
+# at the top of the block that makes r takes the address of the round
+# before: an escape before the allocation in its own block.
+control "an escape before the allocation in the block of the store counts as before the store" internal/flow/escape.go \
+    's/if !allocIn\(b, from, at\) \{/if true {/' \
+    "${rzescape[@]}"
+control "an escape before the allocation in its block reaches the stores of other blocks" internal/flow/escape.go \
+    's/if allocIn\(b, from, len\(b\.Instrs\)\) \{/if false {/' \
     "${rzescape[@]}"
 control "the block of an escape is reached from it with no edge" internal/flow/escape.go \
     's/work := slices\.Clone\(b\.Succs\)/work := []*ssa.BasicBlock{b}/' \
@@ -319,7 +337,7 @@ control "a pair of loads already walked is walked again" internal/flow/pair.go \
     "${memdiff[@]}"
 
 control --lean "the Lean memory port takes the result's block, though the pointer's φ comes later" proof/Molint/Memory/Rule.lean \
-    's/\| \.phi w, \.phi z => if z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
+    's/\| \.phi w, \.phi z => if later ∧ z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
     "${memdiff[@]}"
 control --lean "the Lean memory port counts a store into the earlier variable before its load" proof/Molint/Memory/Rule.lean \
     's/if s1\.passed && s1\.ed\.isNone && prog\.stores ea ⟨b, i⟩/if s1.ed.isNone \&\& prog.stores ea ⟨b, i⟩/' \
@@ -329,6 +347,12 @@ control --lean "the Lean memory port drops the path that enters the φ's block" 
     "${memdiff[@]}"
 control --lean "the Lean memory port walks one order of two loads" proof/Molint/Memory/Rule.lean \
     's/else if !prog\.loadBefore gl pl then/else if false then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port judges two stores of different visits as read at one point" proof/Molint/Memory/Rule.lean \
+    's/if later && !one then/if false then/' \
+    "${memdiff[@]}"
+control --lean "the Lean memory port judges two stores of one visit in the order before issue #65" proof/Molint/Memory/Rule.lean \
+    's/if later && !one then/if later then/' \
     "${memdiff[@]}"
 control --lean "the Lean memory port walks the load that comes first as the later one too" proof/Molint/Memory/Rule.lean \
     's/let r1 := if !prog\.loadBefore pl gl then prog\.storesFrom \.u \.s pl gl judge ks else \(false, ks\)/let r1 := prog.storesFrom .u .s pl gl judge ks/' \
@@ -386,6 +410,12 @@ control --lean "the Lean model answers that no program of the escape rule is wel
     "${rzescape[@]}"
 control --lean "the Lean port counts an escape of an earlier round as before the store" proof/Molint/ResultZeroEscape/Rule.lean \
     's/\(List\.range m\)\.all fun k => decide \(k < j\) \|\| prog\.opAt \(b, k\) != \.alloc/true/' \
+    "${rzescape[@]}"
+control --lean "the Lean port counts an escape before the allocation in the block of the store" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\(e\.1 == b && decide \(e\.2 < i\) && prog\.noAlloc b \(e\.2 \+ 1\) i\)/(e.1 == b \&\& decide (e.2 < i))/' \
+    "${rzescape[@]}"
+control --lean "the Lean port lets an escape before the allocation reach other blocks" proof/Molint/ResultZeroEscape/Rule.lean \
+    's/\|\| \(prog\.noAlloc e\.1 \(e\.2 \+ 1\) \(prog\.len e\.1\) && /|| (/' \
     "${rzescape[@]}"
 
 # The proofs. Each bug builds the model but breaks a theorem, which
@@ -470,8 +500,11 @@ control "well-formedness drops the clause on a φ after a store" proof/Molint/Me
 control "a search that finds no run proves nothing, and the search proof sees it" proof/Molint/Memory/Brute.lean \
     's/if \(\(prog\.edges c\)\[k\]\?\.map Edge\.pred\) == some \(here path\) then some ⟨c, k⟩ else none/if false then some ⟨c, k⟩ else none/' \
     ./proof/verify.sh
+control "the memory rule judges two stores of different visits as read at one point, so split_reported breaks" proof/Molint/Memory/Rule.lean \
+    's/if later && !one then/if false then/' \
+    ./proof/verify.sh
 control "the memory rule takes the result's block, though the pointer's φ comes later, so a silence theorem breaks" proof/Molint/Memory/Rule.lean \
-    's/\| \.phi w, \.phi z => if z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
+    's/\| \.phi w, \.phi z => if later ∧ z ≠ w ∧ prog\.dominates z w = true then some w else some z/| .phi _, .phi z => some z/' \
     ./proof/verify.sh
 control "a memory proof skips the kernel's check" proof/Molint/Memory/Counter.lean \
     's/\nnamespace Molint\.Memory\n/\nset_option debug.skipKernelTC true\n\nnamespace Molint.Memory\n/' \

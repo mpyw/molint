@@ -327,6 +327,41 @@ var leanMemShapes = []leanMemShape{
 	{"φ-nodes of two blocks stored (issue #65)", 82, false, func(c *leanMemCase, _ *leanMemGraph) bool {
 		return c.prog.storedPhiBlocks() > 1
 	}},
+	// observed 427
+	{"φ-nodes of two blocks stored in two blocks of a loop", 142, false, func(c *leanMemCase, g *leanMemGraph) bool {
+		return c.prog.splitStores(g)
+	}},
+	// observed 139
+	{"φ-nodes of two blocks stored in two blocks of a loop, reported", 46, false, func(c *leanMemCase, g *leanMemGraph) bool {
+		return c.reports && c.prog.splitStores(g)
+	}},
+}
+
+// splitStores reports whether a store of a φ-node into u and one into s,
+// of φ-nodes of different blocks, are in different blocks that reach each
+// other: a run may make them in different rounds.
+func (p *leanMemProg) splitStores(g *leanMemGraph) bool {
+	type store struct{ at, phi int }
+	var us, ss []store
+	for b, blk := range p.Blocks {
+		for _, e := range blk.Events {
+			switch {
+			case e.E == "storeU" && e.Op.name == "phi":
+				us = append(us, store{b, e.Op.block})
+			case e.E == "storeS" && e.Op.name == "phi":
+				ss = append(ss, store{b, e.Op.block})
+			}
+		}
+	}
+	for _, x := range us {
+		for _, y := range ss {
+			if x.at != y.at && x.phi != y.phi && g.reach[x.at][y.at] && g.reach[y.at][x.at] {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // loadStoredInLoop reports whether a block on a cycle stores a load: a store

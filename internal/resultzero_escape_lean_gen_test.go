@@ -38,6 +38,9 @@ var holder holderT
 // shared is a Result that no analysis sees into, to be stored without a call.
 var shared mo.Result[int]
 
+// last keeps the address that a loop with no condition carries over.
+var last *mo.Result[int]
+
 var errX = errors.New("x")
 
 func sink(*mo.Result[int])    {}
@@ -112,6 +115,10 @@ type holderT struct {
 }
 
 var holder holderT
+
+// last keeps the address that a loop with no condition carries over. No code
+// writes through it.
+var last *mo.Result[int]
 
 // holderVal is what the code that holds the address writes next.
 var holderVal mo.Result[int]
@@ -435,14 +442,22 @@ func leanEscIsStep(names map[string]bool) func(leanEscNode) bool {
 // returns it. When named, `r` is the result. When inLoop, the body is the body
 // of a loop that declares `r` itself.
 func leanEscFuncText(name string, body []leanEscNode, named, inLoop bool, ret string) (text, star string, kinds map[string]bool) {
+	return leanEscLoopText(name, body, named, inLoop, false, ret)
+}
+
+// leanEscLoopText is leanEscFuncText, and when bare is set the loop has no
+// condition and carries &r into the next round. go/ssa then puts the φ-node
+// of prev in the block that declares r, before r is made: an escape that
+// comes before the allocation in its own block (issue #62).
+func leanEscLoopText(name string, body []leanEscNode, named, inLoop, bare bool, ret string) (text, star string, kinds map[string]bool) {
 	kinds = make(map[string]bool)
-	text = leanEscWrite(&leanEscSource, name, body, named, inLoop, ret, kinds)
-	star = leanEscWrite(&leanEscStar, name, body, named, inLoop, ret, make(map[string]bool))
+	text = leanEscWrite(&leanEscSource, name, body, named, inLoop, bare, ret, kinds)
+	star = leanEscWrite(&leanEscStar, name, body, named, inLoop, bare, ret, make(map[string]bool))
 
 	return text, star, kinds
 }
 
-func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inLoop bool, ret string, kinds map[string]bool) string {
+func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inLoop, bare bool, ret string, kinds map[string]bool) string {
 	var inner strings.Builder
 	for _, n := range body {
 		n.render(&inner, kinds, sty)
@@ -464,6 +479,10 @@ func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inL
 	}
 	sb.WriteString("_ = n\nm := map[int]int{}\n_ = m\n")
 	switch {
+	case inLoop && bare:
+		fmt.Fprintf(&sb, "var prev *mo.Result[int]\nfor {\nvar r mo.Result[int]%s\nlast = prev\n", sty.alloc)
+		sb.WriteString(inner.String())
+		fmt.Fprintf(&sb, "%s\nprev = &r\nif !%s {\nbreak\n}\n}\n", sty.consume, sty.cond)
 	case inLoop:
 		fmt.Fprintf(&sb, "for i := 0; %s; i++ {\nvar r mo.Result[int]%s\n", sty.loop, sty.alloc)
 		sb.WriteString(inner.String())
@@ -583,7 +602,7 @@ func leanEscRunsCode(escape string) bool {
 }
 
 // leanEscRandomFuncs draws n functions from one seed.
-func leanEscRandomFuncs(seed uint64, n int, named, inLoop bool) []leanEscFunc {
+func leanEscRandomFuncs(seed uint64, n int, named, inLoop, bare bool) []leanEscFunc {
 	rng := rand.New(rand.NewPCG(seed, seed*2654435761+1))
 	var out []leanEscFunc
 	for range n {
@@ -610,17 +629,19 @@ func leanEscRandomFuncs(seed uint64, n int, named, inLoop bool) []leanEscFunc {
 			ret = "return"
 		}
 		name := fmt.Sprintf("RZ%d", len(out))
-		text, star, kinds := leanEscFuncText(name, body, named, inLoop, ret)
+		text, star, kinds := leanEscLoopText(name, body, named, inLoop, bare, ret)
 		out = append(out, leanEscFunc{
-			name: name, family: leanEscFamily(named, inLoop), text: text, star: star, kinds: kinds, wf: true,
+			name: name, family: leanEscFamily(named, inLoop, bare), text: text, star: star, kinds: kinds, wf: true,
 		})
 	}
 
 	return out
 }
 
-func leanEscFamily(named, inLoop bool) string {
+func leanEscFamily(named, inLoop, bare bool) string {
 	switch {
+	case inLoop && bare:
+		return "declared in a loop with no condition"
 	case inLoop:
 		return "declared in a loop"
 	case named:
@@ -712,11 +733,12 @@ func leanEscPackages(randomPackages, per int) [][]leanEscFunc {
 		pkgs = append(pkgs, renumber(all[i:min(i+per, len(all))]))
 	}
 	for i := range randomPackages {
-		pkgs = append(pkgs, renumber(leanEscRandomFuncs(uint64(i+1), per, false, false)))
+		pkgs = append(pkgs, renumber(leanEscRandomFuncs(uint64(i+1), per, false, false, false)))
 	}
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(1001, per, true, false)))
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2001, per, false, true)))
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2002, per, false, true)))
+	pkgs = append(pkgs, renumber(leanEscRandomFuncs(1001, per, true, false, false)))
+	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2001, per, false, true, false)))
+	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2002, per, false, true, false)))
+	pkgs = append(pkgs, renumber(leanEscRandomFuncs(3001, per, false, true, true)))
 
 	return pkgs
 }

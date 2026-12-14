@@ -77,11 +77,11 @@ theorem Prog.order_of_not_before {prog : Prog} (hf : prog.WfFacts) {ll el : Pos}
 
 /-- `pairStores` returns true only through one of its two walks, and only through a walk
 that `pairLoadBefore` does not skip. -/
-theorem Prog.pairStores_cases (prog : Prog) {J : List Key → Pos → Pos → Bool × List Key}
+theorem Prog.pairStores_cases (prog : Prog) {J : List Key → Bool → Pos → Pos → Bool × List Key}
     {pl gl : Pos} {ks : List Key} (h : (prog.pairStores J pl gl ks).1 = true) :
     (prog.loadBefore pl gl = false ∧ ∃ ks', (prog.storesFrom .u .s pl gl J ks').1 = true) ∨
       (prog.loadBefore gl pl = false ∧
-        ∃ ks', (prog.storesFrom .s .u gl pl (fun ks gd pd => J ks pd gd) ks').1 = true) := by
+        ∃ ks', (prog.storesFrom .s .u gl pl (fun ks o gd pd => J ks o pd gd) ks').1 = true) := by
   unfold Prog.pairStores at h
   dsimp only at h
   cases h1 : prog.loadBefore pl gl
@@ -100,9 +100,9 @@ theorem Prog.pairStores_cases (prog : Prog) {J : List Key → Pos → Pos → Bo
 
 /-- The walk of `pairStoresFrom` starts at the later load, having found nothing. -/
 theorem Prog.storesFrom_found (prog : Prog) {la ea : Var} {ll el : Pos}
-    {J : List Key → Pos → Pos → Bool × List Key} {ks : List Key}
+    {J : List Key → Bool → Pos → Pos → Bool × List Key} {ks : List Key}
     (h : (prog.storesFrom la ea ll el J ks).1 = true) :
-    ∃ ld ed ks', (J ks' ld ed).1 = true ∧ prog.Found la ea el ld ed ⟨ll.blk, none, none, false⟩ ll.idx :=
+    ∃ o ld ed ks', (J ks' o ld ed).1 = true ∧ prog.Found la ea el ld ed ⟨ll.blk, none, none, false⟩ ll.idx :=
   prog.walkFrom_found la ea el J _ _ _ _ _ h
 
 /-! ## The stores are constants -/
@@ -169,14 +169,18 @@ theorem Prog.inv_const {prog : Prog} {c : Nat} (hc : c < prog.n) {op : PRef} {ch
   dead := hd
   flag := fun _ => by cases op <;> simp_all [PRef.isConst, PRef.isLoad]
 
-/-- The judge of `pairGo` said true: both stores are there, and `pairGo` holds of their values. -/
-theorem judge_true {prog : Prog} {fuel : Nat} {flag : Bool} {ks : List Key} {pd gd : Pos}
+/-- The judge of `pairGo` said true: both stores are there, and `pairGo` holds of their values,
+with `later` or with it false. -/
+theorem judge_true {prog : Prog} {later : Bool} {fuel : Nat} {flag : Bool} {ks : List Key}
+    {one : Bool} {pd gd : Pos}
     (h : (match prog.storedU pd, prog.storedS gd with
         | some (op, chk), some sop =>
-          pairGo prog fuel ks { ref := op, check := chk, flag := flag } sop
+          if later && !one then
+            ((pairGo prog false fuel [] { ref := op, check := chk, flag := flag } sop).1, ks)
+          else pairGo prog later fuel ks { ref := op, check := chk, flag := flag } sop
         | _, _ => (false, ks)).1 = true) :
     ∃ op chk sop, prog.storedU pd = some (op, chk) ∧ prog.storedS gd = some sop ∧
-      (pairGo prog fuel ks { ref := op, check := chk, flag := flag } sop).1 = true := by
+      ∃ later' ks', (pairGo prog later' fuel ks' { ref := op, check := chk, flag := flag } sop).1 = true := by
   revert h
   cases prog.storedU pd with
   | none => simp
@@ -184,7 +188,12 @@ theorem judge_true {prog : Prog} {fuel : Nat} {flag : Bool} {ks : List Key} {pd 
     obtain ⟨op, chk⟩ := x
     cases prog.storedS gd with
     | none => simp
-    | some sop => exact fun h => ⟨op, chk, sop, rfl, rfl, h⟩
+    | some sop =>
+      intro h
+      dsimp only at h
+      split at h
+      · exact ⟨op, chk, sop, rfl, rfl, false, [], h⟩
+      · exact ⟨op, chk, sop, rfl, rfl, later, ks, h⟩
 
 /-! ## The values the loads read -/
 
@@ -215,16 +224,18 @@ theorem sat_of_reads {prog : Prog} (hf : prog.WfFacts) {c : Nat} {p : Alt} (hck 
 
 /-! ## The soundness of `pairStores` -/
 
-theorem pairStores_sound {prog : Prog} (hf : prog.WfFacts) (fuel : Nat)
-    (ih : ∀ (seen : List Key) (p' : Alt) (g' : SRef) (c' : Nat), Inv prog c' p' g' →
-      (pairGo prog fuel seen p' g').1 = true → Sat prog c' p' g')
+theorem pairStores_sound {prog : Prog} (hf : prog.WfFacts) (later : Bool) (fuel : Nat)
+    (ih : ∀ (later' : Bool) (seen : List Key) (p' : Alt) (g' : SRef) (c' : Nat), Inv prog c' p' g' →
+      (pairGo prog later' fuel seen p' g').1 = true → Sat prog c' p' g')
     {c : Nat} {p : Alt} {g : SRef} (hpos : Inv prog c p g) (hck : p.check = .absent)
     {pl gl : Pos} (hpl : prog.followedP p.ref = some pl) (hgl : prog.followedS g = some gl)
     (seen : List Key)
-    (h : (prog.pairStores (fun seen pd gd =>
+    (h : (prog.pairStores (fun seen one pd gd =>
         match prog.storedU pd, prog.storedS gd with
         | some (op, chk), some sop =>
-          pairGo prog fuel seen { ref := op, check := chk, flag := p.flag } sop
+          if later && !one then
+            ((pairGo prog false fuel [] { ref := op, check := chk, flag := p.flag } sop).1, seen)
+          else pairGo prog later fuel seen { ref := op, check := chk, flag := p.flag } sop
         | _, _ => (false, seen)) pl gl seen).1 = true) :
     Sat prog c p g := by
   obtain ⟨hpref, hfu⟩ := Prog.followedP_load hpl
@@ -239,28 +250,30 @@ theorem pairStores_sound {prog : Prog} (hf : prog.WfFacts) (fuel : Nat)
   have hge' : (prog.events gl.blk)[gl.idx]? = some Var.s.loadE := hge
   have hc := hpos.lt
   /- The judged pair is a pair of constants, so `ih` says it holds. -/
-  have hjudge : ∀ ks pd gd, (match prog.storedU pd, prog.storedS gd with
+  have hjudge : ∀ ks one pd gd, (match prog.storedU pd, prog.storedS gd with
         | some (op, chk), some sop =>
-          pairGo prog fuel ks { ref := op, check := chk, flag := p.flag } sop
+          if later && !one then
+            ((pairGo prog false fuel [] { ref := op, check := chk, flag := p.flag } sop).1, ks)
+          else pairGo prog later fuel ks { ref := op, check := chk, flag := p.flag } sop
         | _, _ => (false, ks)).1 = true →
       ∃ op chk sop, prog.storedU pd = some (op, chk) ∧ prog.storedS gd = some sop ∧
         Sat prog c { ref := op, check := chk, flag := p.flag } sop := by
-    intro ks pd gd hj
-    obtain ⟨op, chk, sop, hU, hS, hgo⟩ := judge_true hj
+    intro ks one pd gd hj
+    obtain ⟨op, chk, sop, hU, hS, later', ks'', hgo⟩ := judge_true hj
     obtain ⟨hop, hdead⟩ := prog.storedU_const hf hU
     exact ⟨op, chk, sop, hU, hS,
-      ih ks _ _ c (Prog.inv_const hc hop hdead (prog.storedS_const hf hS)) hgo⟩
+      ih later' ks'' _ _ c (Prog.inv_const hc hop hdead (prog.storedS_const hf hS)) hgo⟩
   rw [hgref]
   rcases prog.pairStores_cases h with ⟨hb, ks, hw⟩ | ⟨hb, ks, hw⟩
   · /- The pointer's load is the later one. -/
-    obtain ⟨ld, ed, ks', hj, hfd⟩ := prog.storesFrom_found hw
-    obtain ⟨op, chk, sop, hU, hS, hsat⟩ := hjudge ks' ld ed hj
+    obtain ⟨o, ld, ed, ks', hj, hfd⟩ := prog.storesFrom_found hw
+    obtain ⟨op, chk, sop, hU, hS, hsat⟩ := hjudge ks' o ld ed hj
     have horder := Prog.order_of_not_before hf hpe hge (by decide) hc hpd hgd hb
     obtain ⟨path, hv, hh, hrU, hrS⟩ := prog.walk_run hf (by decide) hpe' hge' horder hc hpd hfd
     exact sat_of_reads hf hck hpref hfu hfs hv hh hrU hrS hU hS hsat
   · /- The second result's load is the later one. -/
-    obtain ⟨ld, ed, ks', hj, hfd⟩ := prog.storesFrom_found hw
-    obtain ⟨op, chk, sop, hU, hS, hsat⟩ := hjudge ks' ed ld hj
+    obtain ⟨o, ld, ed, ks', hj, hfd⟩ := prog.storesFrom_found hw
+    obtain ⟨op, chk, sop, hU, hS, hsat⟩ := hjudge ks' o ed ld hj
     have horder := Prog.order_of_not_before hf hge hpe (by decide) hc hgd hpd hb
     obtain ⟨path, hv, hh, hrS, hrU⟩ := prog.walk_run hf (by decide) hge' hpe' horder hc hgd hfd
     exact sat_of_reads hf hck hpref hfu hfs hv hh hrU hrS hU hS hsat

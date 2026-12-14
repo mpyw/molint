@@ -16,7 +16,7 @@ import (
 // while φs remain. A variable that SSA does not lift is followed through the
 // stores that reach it, both variables along one path.
 func Pair(pt, gt *Tracer, p, g ssa.Value, at Site) bool {
-	return pair(pt, gt, pairAlt{v: p, sites: []Site{at}}, pairAlt{v: g, sites: []Site{at}}, make(map[pairKey]bool))
+	return pair(pt, gt, pairAlt{v: p, sites: []Site{at}}, pairAlt{v: g, sites: []Site{at}}, true, make(map[pairKey]bool))
 }
 
 // pairKey is a pair already judged, with what the checks on the way said.
@@ -25,7 +25,11 @@ type pairKey struct {
 	pNil, gNil bool
 }
 
-func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
+// pair judges p and g. later says that both are read at one point, so the
+// block of the later φ goes first (pairBlock). Otherwise the block of g's φ
+// goes first, as for every pair before issue #65. seen holds the keys of one
+// such order only.
+func pair(pt, gt *Tracer, p, g pairAlt, later bool, seen map[pairKey]bool) bool {
 	// A check on the way settles a value for the whole path, before its φ
 	// is taken apart and the check is left behind.
 	var pNonNil, gNonNil bool
@@ -34,7 +38,7 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 	if pNonNil || gNonNil {
 		return false
 	}
-	if blk := pairBlock(p.v, g.v); blk != nil {
+	if blk := pairBlock(p.v, g.v, later); blk != nil {
 		key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
 		if seen[key] {
 			return false
@@ -44,7 +48,7 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 			e := siteEdge(pred, blk)
 			for _, pa := range pairStep(pt, p, blk, k, e) {
 				for _, ga := range pairStep(gt, g, blk, k, e) {
-					if pair(pt, gt, pa, ga, seen) {
+					if pair(pt, gt, pa, ga, later, seen) {
 						return true
 					}
 				}
@@ -61,22 +65,24 @@ func pair(pt, gt *Tracer, p, g pairAlt, seen map[pairKey]bool) bool {
 				return false
 			}
 			seen[key] = true
-			return pairStores(pt, gt, pa, pl, p.checkedNil, ga, gl, g.checkedNil, seen)
+			return pairStores(pt, gt, pa, pl, p.checkedNil, ga, gl, g.checkedNil, later, seen)
 		}
 	}
 	return pairBad(pt, p) && pairBad(gt, g)
 }
 
-// pairBlock is the block whose edges pair takes next: the block of the φ
-// among p and g that comes last. Both values are defined where the pair is
-// read, so where both are φs one block dominates the other, and the run
-// visits it last. Taking the edges of the other block would read the later φ
-// at an earlier visit, a value of another round.
-func pairBlock(p, g ssa.Value) *ssa.BasicBlock {
+// pairBlock is the block whose edges pair takes next. When later is set,
+// both values are read at one point, so where both are φs one block
+// dominates the other, and the run visits it last: pairBlock takes that
+// block. Taking the edges of the other block would read the later φ at an
+// earlier visit, a value of another round. Two values that two stores read
+// in different rounds give no such order, and the block of g's φ goes
+// first.
+func pairBlock(p, g ssa.Value, later bool) *ssa.BasicBlock {
 	pp, pok := p.(*ssa.Phi)
 	gp, gok := g.(*ssa.Phi)
 	switch {
-	case gok && pok && gp.Block() != pp.Block() && gp.Block().Dominates(pp.Block()):
+	case later && gok && pok && gp.Block() != pp.Block() && gp.Block().Dominates(pp.Block()):
 		return pp.Block()
 	case gok:
 		return gp.Block()
@@ -214,15 +220,25 @@ func pairFollowedLoad(t *Tracer, v ssa.Value) (*ssa.Alloc, *ssa.UnOp) {
 // Where one load dominates the other, it comes first on every path to the
 // other. Where neither does, as for two values stored on separate branches,
 // either may come first, so both orders are walked.
-func pairStores(pt, gt *Tracer, pa *ssa.Alloc, pl *ssa.UnOp, pNil bool, ga *ssa.Alloc, gl *ssa.UnOp, gNil bool, pairSeen map[pairKey]bool) bool {
-	judge := func(pd, gd storeDef) bool {
-		return pair(pt, gt, pairAlt{pd.value, []Site{SiteAt(pd.block)}, pNil}, pairAlt{gd.value, []Site{SiteAt(gd.block)}, gNil}, pairSeen)
+//
+// Two stores that the walk finds in one visit of a block read their values
+// at one point. Two stores of different visits may be of different rounds,
+// and their pair is judged in the order before issue #65, with keys of its
+// own.
+func pairStores(pt, gt *Tracer, pa *ssa.Alloc, pl *ssa.UnOp, pNil bool, ga *ssa.Alloc, gl *ssa.UnOp, gNil bool, later bool, pairSeen map[pairKey]bool) bool {
+	judge := func(pd, gd storeDef, oneVisit bool) bool {
+		p := pairAlt{pd.value, []Site{SiteAt(pd.block)}, pNil}
+		g := pairAlt{gd.value, []Site{SiteAt(gd.block)}, gNil}
+		if later && !oneVisit {
+			return pair(pt, gt, p, g, false, make(map[pairKey]bool))
+		}
+		return pair(pt, gt, p, g, later, pairSeen)
 	}
 	if !pairLoadBefore(pl, gl) && pairStoresFrom(pa, pl, ga, gl, judge) {
 		return true
 	}
-	return !pairLoadBefore(gl, pl) && pairStoresFrom(ga, gl, pa, pl, func(gd, pd storeDef) bool {
-		return judge(pd, gd)
+	return !pairLoadBefore(gl, pl) && pairStoresFrom(ga, gl, pa, pl, func(gd, pd storeDef, oneVisit bool) bool {
+		return judge(pd, gd, oneVisit)
 	})
 }
 
@@ -236,8 +252,9 @@ func pairLoadBefore(x, y *ssa.UnOp) bool {
 
 // pairStoresFrom walks back from the later load ll of la, past the earlier
 // load el of ea, and hands judge the last store into each variable before
-// its own load, along each path.
-func pairStoresFrom(la *ssa.Alloc, ll *ssa.UnOp, ea *ssa.Alloc, el *ssa.UnOp, judge func(ld, ed storeDef) bool) bool {
+// its own load, along each path, and whether it found both in one visit of
+// a block.
+func pairStoresFrom(la *ssa.Alloc, ll *ssa.UnOp, ea *ssa.Alloc, el *ssa.UnOp, judge func(ld, ed storeDef, oneVisit bool) bool) bool {
 	type state struct {
 		b        *ssa.BasicBlock
 		ld, ed   storeDef
@@ -247,6 +264,7 @@ func pairStoresFrom(la *ssa.Alloc, ll *ssa.UnOp, ea *ssa.Alloc, el *ssa.UnOp, ju
 	seen := make(map[state]bool)
 	var walk func(s state, end int) bool
 	walk = func(s state, end int) bool {
+		oneVisit := !s.lok && !s.eok
 		for i := end - 1; i >= 0 && (!s.lok || !s.eok); i-- {
 			in := s.b.Instrs[i]
 			if in == ssa.Instruction(el) {
@@ -261,7 +279,7 @@ func pairStoresFrom(la *ssa.Alloc, ll *ssa.UnOp, ea *ssa.Alloc, el *ssa.UnOp, ju
 			}
 		}
 		if s.lok && s.eok {
-			return judge(s.ld, s.ed)
+			return judge(s.ld, s.ed, oneVisit)
 		}
 		for _, p := range s.b.Preds {
 			n := s
