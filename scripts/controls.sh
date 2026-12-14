@@ -520,6 +520,78 @@ control "the rule lets a pointer that is checked not nil go on, so the proof of 
     's/\| \.notNil => \(a, true\)/| .notNil => (a, false)/' \
     ./proof/verify.sh
 
+# The oracle: the run semantics held to real executions of generated
+# programs (proof/Molint/*/Runs.lean, internal/oracle_*_lean_test.go, and the
+# runtime internal/leanmodel/rt). A bug in a run semantics builds molintmodel,
+# since only the theorems about the rule read it, and the oracle must see it as
+# a value that a real run hands back and the model does not list, or the other
+# way round.
+rsorc=(go test -tags leanmodel -count=1 -run TestReturnStoreMatchesRuns ./internal)
+pairorc=(go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal)
+memorc=(go test -tags leanmodel -count=1 -run TestMemoryPairingMatchesRuns ./internal)
+nvorc=(go test -tags leanmodel -count=1 -run 'TestNilValueMatchesRuns|TestResultZeroMatchesRuns' ./internal)
+
+control --lean "the oracle's return store never returns a nil that a deferred literal took from outside" proof/Molint/ReturnStore/Run.lean \
+    's/\| \.setsOut, _ => \[\.nilOut, \.nonNil\]/| .setsOut, _ => [.nonNil]/' \
+    "${rsorc[@]}"
+control --lean "the oracle's return store runs the deferred literals in reverse" proof/Molint/ReturnStore/Run.lean \
+    's/\| e :: es, v => \(e\.apply v\)\.flatMap \(applyAll es\)/| e :: es, v => (applyAll es v).flatMap e.apply/' \
+    "${rsorc[@]}"
+control --lean "the oracle's pairing run is stopped by a nil check on a value from outside" proof/Molint/Pairing/Run.lean \
+    's/\| \.isNil, \.unknown => some \.nilChecked/| .isNil, .unknown => Option.none/' \
+    "${pairorc[@]}"
+control --lean "the oracle's pairing run takes a second result from outside for good" proof/Molint/Pairing/Run.lean \
+    's/(def evalS[^\n]*\n  \| _, \.bad => some \.bad\n  \| _, \.good => some \.good\n  \| _, \.out => )some \.unknown/${1}some .good/' \
+    "${pairorc[@]}"
+control --lean "the oracle's pairing search has a budget short by three" proof/Main.lean \
+    's/prog\.runs cost budget fuel/prog.runs cost (budget - 3) fuel/' \
+    "${pairorc[@]}"
+control --lean "the oracle's memory run starts a bare second result good" proof/Molint/Memory/Run.lean \
+    's/\| \.allocS true :: _ => some \.bad/| .allocS true :: _ => some .good/' \
+    "${memorc[@]}"
+control --lean "the oracle's memory run reads the store before the last one" proof/Molint/Memory/Run.lean \
+    's/\| \.storeU op chk :: rest => \(prog\.evalP rest op\)\.bind chk\.apply/| .storeU _ _ :: rest => prog.memU rest/' \
+    "${memorc[@]}"
+
+# A bug in the search itself, or in the statement that ties it to the runs,
+# breaks a theorem, which verify.sh must see.
+control "the walk never says it was cut, so a long run is missed in silence" proof/Molint/Oracle/Walk.lean \
+    's/\(\(rec path \+\+ \(sub\.map Prod\.fst\)\.flatten\)\.eraseDups, sub\.any Prod\.snd\)/((rec path ++ (sub.map Prod.fst).flatten).eraseDups, false)/' \
+    ./proof/verify.sh
+control "the walk lists what its runs give and not the run it stands on" proof/Molint/Oracle/Walk.lean \
+    's/\(\(rec path \+\+ \(sub\.map Prod\.fst\)\.flatten\)\.eraseDups, sub\.any Prod\.snd\)/(((sub.map Prod.fst).flatten).eraseDups, sub.any Prod.snd)/' \
+    ./proof/verify.sh
+control "the search follows a visit that is over the budget" proof/Molint/Oracle/Runs.lean \
+    's/\.filter fun v => decide \(spent blk cost \(v :: path\) ≤ budget\)/.filter fun v => true/' \
+    ./proof/verify.sh
+control "the values of the return store leave out the deferred literals" proof/Molint/ReturnStore/Runs.lean \
+    's/prog\.stored\.vals\.flatMap \(applyAll prog\.deferred\)/prog.stored.vals/' \
+    ./proof/verify.sh
+
+# The harness: the runtime and the code that makes a generated function
+# ready to run. Each bug builds, and changes what a real run hands back.
+control "the exploration tries no other choice than the first" internal/leanmodel/rt/rt.go \
+    's/for i := len\(script\); i < len\(r\.taken\); i\+\+ \{/for i := len(r.taken); i < len(r.taken); i++ {/' \
+    "${nvorc[@]}"
+control "a call past the budget is free for three more" internal/leanmodel/rt/rt.go \
+    's/if r\.calls > r\.limit \{/if r.calls > r.limit+3 {/' \
+    "${nvorc[@]}"
+control "a bad pointer from outside is not noted" internal/leanmodel/rt/rt.go \
+    's/case Ptr:\n\t\tr\.taintP = true/case Ptr:\n\t\tr.taintP = false/' \
+    "${nvorc[@]}"
+control "a return is recorded on the line before it" internal/oracle_lean_test.go \
+    's/line := fset\.Position\(r\.Pos\(\)\)\.Line - 2/line := fset.Position(r.Pos()).Line - 1/' \
+    "${pairorc[@]}"
+control "a bare return is not recorded" internal/oracle_lean_test.go \
+    's/fmt\.Sprintf\("%s\(%d, %s\); ", rec, line, strings\.Join\(names, ", "\)\)/""/' \
+    "${memorc[@]}"
+control "a branch on a value is taken for a choice" internal/oracle_family_lean_test.go \
+    's/\t\t\t\t\tinfo\.checked = true/\t\t\t\t\tinfo.checked = false/' \
+    "${pairorc[@]}"
+control "the recorder of the return store runs before the deferred literals" internal/oracle_returnstore_lean_test.go \
+    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanOracleRSLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanOracleRSLine), 1)/' \
+    "${rsorc[@]}"
+
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
 # the real files.
 rebuild_lean

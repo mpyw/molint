@@ -266,4 +266,5 @@ var leanOracleNilFloors = map[string]int{
 	"other branches, the model lists more than the runs hand back":                           1964,
 	"other branches, the zero value from constants on a run with no bad value from outside":  1107,
 	"the exploration of the function ran past the budget":                                    2602,
+	"a value the model does not follow, so only the runs in the model are held":              0,
 }

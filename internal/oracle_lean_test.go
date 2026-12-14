@@ -66,6 +66,11 @@ type leanOracleFlavor struct {
 	arg, unused map[string]string
 	// mo is whether the functions import samber/mo.
 	mo bool
+	// verbatim is whether the functions already carry their records, so
+	// that they are written as they are and called with no arguments. A test
+	// whose judged value is the one the caller gets, after the deferred
+	// calls ran, writes its own recorder.
+	verbatim bool
 }
 
 // leanOracleFunc is one generated function made ready to run.
@@ -226,9 +231,12 @@ func leanOracleExplore(t *testing.T, fl *leanOracleFlavor, pkgs []leanOraclePack
 		fmt.Fprintf(&sb, fl.header, pkg.name)
 		var drivers []string
 		for _, fn := range slices.Sorted(maps.Keys(pkg.funcs)) {
-			f, err := leanOracleRewrite(fl, pkg.funcs[fn])
-			if err != nil {
-				t.Fatalf("%s.%s: %v", pkg.name, fn, err)
+			f := &leanOracleFunc{name: fn, text: pkg.funcs[fn], call: fn + "()"}
+			if !fl.verbatim {
+				var err error
+				if f, err = leanOracleRewrite(fl, pkg.funcs[fn]); err != nil {
+					t.Fatalf("%s.%s: %v", pkg.name, fn, err)
+				}
 			}
 			sb.WriteString(f.text)
 			sb.WriteByte('\n')

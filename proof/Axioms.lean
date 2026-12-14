@@ -724,6 +724,7 @@ import Molint
 #print axioms Molint.ReturnStore.applyAll_keeps
 #print axioms Molint.ReturnStore.nil_not_reported
 #print axioms Molint.ReturnStore.Operand.vals_nonempty
+#print axioms Molint.ReturnStore.Prog.mem_vals
 #print axioms Molint.ReturnStore.report_not_returned
 #print axioms Molint.ReturnStore.reports_iff_returns_nil
 #print axioms Molint.ReturnStore.returns_independent

@@ -46,6 +46,11 @@ type leanOracleRet struct {
 	line int
 	// analyzer is whether the analyzer reports the return.
 	analyzer bool
+	// coarse is whether the model reads a value it does not follow and calls
+	// it unknown, as the loads of a variable whose address escapes. Such a
+	// value can be anything, so only what a run hands back being in the
+	// model's list holds there, and the analyzer is silent by design.
+	coarse bool
 	// prog is what the family sends the Lean model for the return.
 	prog any
 }
@@ -97,6 +102,9 @@ type leanOracleFamily struct {
 	// within the largest budget hands back the zero value from constants.
 	// Those stay held to the model only, and the budget is what is short.
 	maxUndecided int
+	// wfFn is the command of the Lean model that answers whether a program
+	// passes Prog.wf, with "wf" in its answer.
+	wfFn string
 }
 
 // leanOracleFnInfo is what the probe reads of a function beyond its returns.
@@ -207,6 +215,11 @@ func (fam *leanOracleFamily) run(t *testing.T, start time.Time) {
 	names := slices.Sorted(maps.Keys(fam.rets))
 	results := fam.round(t, names, leanOracleBudget)
 	fam.compare(t, results)
+	if t.Failed() {
+		// A difference on the first budget: the larger budgets would only run
+		// the functions that the analyzer reports for a longer time.
+		return
+	}
 
 	// The analyzer judges every run, and a run may be longer than the budget.
 	// The functions with no other branch, where the analyzer reports and no run
@@ -214,6 +227,7 @@ func (fam *leanOracleFamily) run(t *testing.T, start time.Time) {
 	// larger budgets, and there the analyzer is held to the runs.
 	pending := fam.pending(results)
 	deepened := len(pending)
+	last := results
 	for _, budget := range leanOracleDeepBudgets {
 		if len(pending) == 0 {
 			break
@@ -221,13 +235,26 @@ func (fam *leanOracleFamily) run(t *testing.T, start time.Time) {
 		deep := fam.round(t, slices.Sorted(maps.Keys(pending)), budget)
 		fam.compare(t, deep)
 		pending = fam.pending(deep)
+		last = deep
 	}
+	// A report with no run is a false positive, unless the program is outside
+	// the class the theorems cover (it fails Prog.wf), or its runs are longer
+	// than the budget. The first is the model's own answer, and the second is
+	// what maxUndecided counts.
+	undecided := 0
 	for _, name := range slices.Sorted(maps.Keys(pending)) {
-		t.Logf("%s: the analyzer reports, and no run on %d calls hands back the zero value from constants\n%s",
+		if why := fam.excused(t, name, last); why != "" {
+			t.Logf("%s: the analyzer reports, and no run on %d calls hands back the zero value from constants: %s",
+				name, leanOracleDeepBudgets[len(leanOracleDeepBudgets)-1], why)
+
+			continue
+		}
+		undecided++
+		t.Logf("%s: the analyzer reports, and no run on %d calls hands back the zero value from constants, and the program passes Prog.wf\n%s",
 			name, leanOracleDeepBudgets[len(leanOracleDeepBudgets)-1], fam.sources[name])
 	}
-	if len(pending) > fam.maxUndecided {
-		t.Errorf("%d functions are undecided on %d calls, want at most %d", len(pending),
+	if undecided > fam.maxUndecided {
+		t.Errorf("%d functions are undecided on %d calls, want at most %d", undecided,
 			leanOracleDeepBudgets[len(leanOracleDeepBudgets)-1], fam.maxUndecided)
 	}
 	t.Logf("%d functions needed more than %d calls to hand back the zero value the analyzer reports", deepened, leanOracleBudget)
@@ -295,13 +322,44 @@ func (fam *leanOracleFamily) round(t *testing.T, names []string, budget int) []*
 	return results
 }
 
+// excused says why a function that the analyzer reports, with no run that
+// hands back the zero value, is no false positive of the rules the theorems
+// cover: the Lean model says that the program of each such return fails
+// Prog.wf, so the soundness theorem does not apply to it. It is empty when
+// some such return passes, or when the family has no check to ask.
+func (fam *leanOracleFamily) excused(t *testing.T, name string, results []*leanOracleResult) string {
+	t.Helper()
+	if fam.wfFn == "" {
+		return ""
+	}
+	var requests []map[string]any
+	for _, r := range results {
+		if r.ret.pkg+"."+r.ret.fn == name && !r.checked && !r.ret.coarse && r.ret.analyzer && !r.real.clean[fam.zero] {
+			requests = append(requests, map[string]any{"fn": fam.wfFn, "prog": r.ret.prog})
+		}
+	}
+	for _, raw := range leanmodel.Ask(t, requests) {
+		var a struct {
+			Wf bool `json:"wf"`
+		}
+		if err := json.Unmarshal(raw, &a); err != nil {
+			t.Fatalf("the Lean model answered %s: %v", raw, err)
+		}
+		if a.Wf {
+			return ""
+		}
+	}
+
+	return "the program fails Prog.wf"
+}
+
 // pending lists the functions with no other branch where the analyzer
 // reports a return and no run hands back the zero value from constants
 // there.
 func (fam *leanOracleFamily) pending(results []*leanOracleResult) map[string]bool {
 	pending := make(map[string]bool)
 	for _, r := range results {
-		if !r.checked && r.ret.analyzer && !r.real.clean[fam.zero] {
+		if !r.checked && !r.ret.coarse && r.ret.analyzer && !r.real.clean[fam.zero] {
 			pending[r.ret.pkg+"."+r.ret.fn] = true
 		}
 	}
@@ -323,6 +381,9 @@ func (fam *leanOracleFamily) compare(t *testing.T, results []*leanOracleResult) 
 	for _, r := range results {
 		if !leanOracleSubset(r.real.any, r.model.any) {
 			fail(r, "a run hands back %s, and the model lists %s", leanOracleShow(r.real.any), leanOracleShow(r.model.any))
+		}
+		if r.ret.coarse {
+			continue
 		}
 		if !leanOracleSubset(r.real.clean, r.model.clean) {
 			fail(r, "a run with no bad value from outside hands back %s, and the model lists %s",
@@ -384,31 +445,34 @@ type leanOracleShape struct {
 
 var leanOracleShapes = []leanOracleShape{
 	{"no other branch, no run hands back the zero value", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.checked && len(r.real.any) > 0 && !r.real.any[fam.zero]
+		return !r.ret.coarse && !r.checked && len(r.real.any) > 0 && !r.real.any[fam.zero]
 	}},
 	{"no other branch, the zero value from constants on a run with no bad value from outside", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.checked && r.real.clean[fam.zero]
+		return !r.ret.coarse && !r.checked && r.real.clean[fam.zero]
 	}},
 	{"no other branch, the zero value only when a bad value came from outside", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.checked && r.real.any[fam.zero] && !r.real.clean[fam.zero]
+		return !r.ret.coarse && !r.checked && r.real.any[fam.zero] && !r.real.clean[fam.zero]
 	}},
 	{"no other branch, both the zero value and another", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.checked && r.real.any[fam.zero] && len(r.real.any) > 1
+		return !r.ret.coarse && !r.checked && r.real.any[fam.zero] && len(r.real.any) > 1
 	}},
 	{"no other branch, no run reaches the return within the budget", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return !r.checked && len(r.real.any) == 0
+		return !r.ret.coarse && !r.checked && len(r.real.any) == 0
 	}},
 	{"other branches, the runs hand back what the model lists", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return r.checked && leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean)
+		return !r.ret.coarse && r.checked && leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean)
 	}},
 	{"other branches, the model lists more than the runs hand back", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return r.checked && !(leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean))
+		return !r.ret.coarse && r.checked && !(leanOracleSubset(r.model.any, r.real.any) && leanOracleSubset(r.model.clean, r.real.clean))
 	}},
 	{"other branches, the zero value from constants on a run with no bad value from outside", func(fam *leanOracleFamily, r *leanOracleResult) bool {
-		return r.checked && r.real.clean[fam.zero]
+		return !r.ret.coarse && r.checked && r.real.clean[fam.zero]
 	}},
 	{"the exploration of the function ran past the budget", func(fam *leanOracleFamily, r *leanOracleResult) bool {
 		return r.cut > 0
+	}},
+	{"a value the model does not follow, so only the runs in the model are held", func(fam *leanOracleFamily, r *leanOracleResult) bool {
+		return r.ret.coarse
 	}},
 }
 

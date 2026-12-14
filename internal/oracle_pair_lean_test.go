@@ -192,7 +192,7 @@ func TestPairingMatchesRuns(t *testing.T) {
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
 		request: leanOraclePairRequest("pairingruns"), model: leanOraclePairModel,
 		fixedPkg: "fixed", fixed: leanOraclePairFixed(), floors: leanOraclePairFloors,
-		minFunctions: 3000, minSeveral: 1287, minDeepened: 39, maxUndecided: 2,
+		minFunctions: 3000, minSeveral: 1287, minDeepened: 39, maxUndecided: 0, wfFn: "pairing",
 	}
 	for _, c := range cases {
 		fam.rets[c.pkg+"."+c.fn] = append(fam.rets[c.pkg+"."+c.fn],
@@ -222,13 +222,14 @@ func leanOraclePairFixed() map[string][]leanOracleWant {
 // leanOraclePairFloors is how many returns of each shape the test must have
 // compared, a quarter of what the generators gave when it was written.
 var leanOraclePairFloors = map[string]int{
-	"no other branch, no run hands back the zero value":                                      0,
+	"no other branch, no run hands back the zero value":                                      1690,
 	"no other branch, the zero value from constants on a run with no bad value from outside": 1516,
-	"no other branch, the zero value only when a bad value came from outside":                0,
-	"no other branch, both the zero value and another":                                       0,
-	"no other branch, no run reaches the return within the budget":                           0,
-	"other branches, the runs hand back what the model lists":                                0,
-	"other branches, the model lists more than the runs hand back":                           0,
-	"other branches, the zero value from constants on a run with no bad value from outside":  0,
-	"the exploration of the function ran past the budget":                                    0,
+	"no other branch, the zero value only when a bad value came from outside":                1511,
+	"no other branch, both the zero value and another":                                       2138,
+	"no other branch, no run reaches the return within the budget":                           36,
+	"other branches, the runs hand back what the model lists":                                586,
+	"other branches, the model lists more than the runs hand back":                           42,
+	"other branches, the zero value from constants on a run with no bad value from outside":  64,
+	"the exploration of the function ran past the budget":                                    2722,
+	"a value the model does not follow, so only the runs in the model are held":              0,
 }

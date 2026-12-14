@@ -144,6 +144,17 @@ Seed a bug in `scripts/controls.sh` that each check must catch. A bug in `Rule.l
 
 If a PR changes `internal/flow/pair.go`, `internal/flow/store.go`, `internal/resultzero.go`, or `internal/flow/tracer.go` for a bad constant that is nil or the zero `mo.Result`, change the port (`Pairing/Rule.lean`, `Memory/Rule.lean`, `NilValue/Rule.lean`, `LocalStore/Rule.lean`) in the same PR, then rerun `./proof/verify.sh` and `go test -tags leanmodel ./internal`. A change that makes a theorem false is a bug in the change or in the theorem. Find which, and say so in the PR.
 
+## The oracle: run what the model says runs
+
+The differential tests hold the Go rule to the Lean port. They do not hold the Lean *run semantics* (`Prog.Returns`, which says what a run returns) to Go. The oracle does. `internal/oracle_*_lean_test.go` builds the generated functions of a differential test into a module of their own, with a record at each judged point on `internal/leanmodel/rt`, and runs every choice of their calls that fits a budget. `Prog.runs` in `proof/Molint/*/Runs.lean` lists what the model says a run can hand back on the same budget, and `runs_iff` says the list is the set of runs.
+
+* The real values must be in the model's list. With no branch but a choice, the two must be equal. A run that hands back the bad value from constants must be a return the analyzer reports.
+* A value the rule does not follow (a variable a literal writes) reads as unknown in the model, so the return is `coarse` and only the first holds there. Say so in the test's header.
+* The judged value is the one the model reads. A return records before the deferred calls run. Where a deferred literal can write the judged variable (the return store), the recorder is the first defer, so it runs last.
+* A report with no run within the largest budget must be a program that fails `Prog.wf` (`leanOracleFamily.excused`). Raise `maxUndecided` only for a program that passes it, and say why.
+* A floor is a quarter of the observed count, and never 0 for a shape that is generated. `scripts/controls.sh` seeds a bug in each run semantics (it builds `molintmodel`, since only the theorems about the rule read it), in the search, and in the harness. A bug that only reorders the exploration is not a bug.
+* Generated code only, and under the sandbox: `sandbox-exec -f ~/.claude/hooks/nonet.sb go test -tags leanmodel ...`.
+
 ## What Lean can't reach
 
 Lean proves facts about the model. Whether the model matches the code is settled by the differential test. Whether the model of SSA matches `go/ssa` is settled by the extractor on generated programs, and no further. When someone asks whether the proofs are enough, answer for each link, and say which link covers each claim.
