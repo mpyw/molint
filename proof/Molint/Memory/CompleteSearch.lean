@@ -337,16 +337,17 @@ theorem sr_followedS {prog : Prog} {r : SRef} {gl : Pos} (h : prog.followedS r =
 φ-node that is not judged true, or its key was entered. -/
 def sr_Covered (prog : Prog) (S : List Key) (p0 : Alt) (g : SRef) : Prop :=
   ∀ p nn, p0.settle = (p, nn) →
-    nn = true ∨ (prog.pairBlock p g = none ∧ ¬ prog.Leaf p g) ∨
-      (∃ blk, prog.pairBlock p g = some blk ∧ ((p.ref, g, p.flag) : Key) ∈ S)
+    nn = true ∨ (prog.pairBlock p g = none ∧ ¬ prog.Leaf p g) ∨ ((p.ref, g, p.flag) : Key) ∈ S
 
 /-- The settled pair a key stands for. -/
 def sr_alt (κ : Key) : Alt := ⟨κ.1, .absent, κ.2.2⟩
 
-/-- Every step from the entered key `κ` reads a pair that is covered. -/
+/-- Every step from the entered key `κ` reads a pair that is covered, and a key of a pair with
+no φ-node (two loads) is not judged true. -/
 def sr_Closed (prog : Prog) (S : List Key) (κ : Key) : Prop :=
-  ∀ blk, prog.pairBlock (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
-    ∀ pa ∈ prog.stepP blk k (sr_alt κ), ∀ ga ∈ prog.stepS blk k κ.2.1, sr_Covered prog S pa ga
+  (∀ blk, prog.pairBlock (sr_alt κ) κ.2.1 = some blk → ∀ k, k < (prog.edges blk).length →
+    ∀ pa ∈ prog.stepP blk k (sr_alt κ), ∀ ga ∈ prog.stepS blk k κ.2.1, sr_Covered prog S pa ga) ∧
+  (prog.pairBlock (sr_alt κ) κ.2.1 = none → ¬ prog.Leaf (sr_alt κ) κ.2.1)
 
 /-- The result `r` of a search from the set `S`: it adds keys `ex` to the set, and when it is
 `false`, `P` holds of the set it returns and every key it added is closed. -/
@@ -356,14 +357,14 @@ def sr_Res (prog : Prog) (P : List Key → Prop) (S : List Key) (r : Bool × Lis
 theorem sr_Covered.mono {prog : Prog} {S S' : List Key} (h : ∀ κ ∈ S, κ ∈ S') {p0 : Alt}
     {g : SRef} (hc : sr_Covered prog S p0 g) : sr_Covered prog S' p0 g := by
   intro p nn hs
-  rcases hc p nn hs with h1 | h1 | ⟨blk, hb, hm⟩
+  rcases hc p nn hs with h1 | h1 | hm
   · exact .inl h1
   · exact .inr (.inl h1)
-  · exact .inr (.inr ⟨blk, hb, h _ hm⟩)
+  · exact .inr (.inr (h _ hm))
 
 theorem sr_Closed.mono {prog : Prog} {S S' : List Key} (h : ∀ κ ∈ S, κ ∈ S') {κ : Key}
     (hc : sr_Closed prog S κ) : sr_Closed prog S' κ :=
-  fun blk hb k hk pa hpa ga hga => (hc blk hb k hk pa hpa ga hga).mono h
+  ⟨fun blk hb k hk pa hpa ga hga => (hc.1 blk hb k hk pa hpa ga hga).mono h, hc.2⟩
 
 theorem sr_Res.imp {prog : Prog} {P P' : List Key → Prop} (hP : ∀ T, P T → P' T)
     {S : List Key} {r : Bool × List Key} (h : sr_Res prog P S r) : sr_Res prog P' S r := by
@@ -431,27 +432,55 @@ theorem sr_edgeLoop {prog : Prog} {blk : Nat} {p : Alt} {g : SRef}
     (fun pa hpa S' hS' => sr_firstTrue (P := fun ga T => sr_Covered prog T pa ga)
       (fun _ _ _ hs h => h.mono hs) _ (fun ga hga => hrec k hk' pa hpa ga hga) S' hS') S hS
 
-/-- At a pair of loads of followed variables, `pairGo` hands `pairStores` a judge that says what
-`jv` says. It returns `false` only when no pair of stores the walk reaches is judged true, that is,
-when the pair is not a `Prog.Leaf`. -/
+/-- At a pair of loads of followed variables, `pairGo` enters the key of the pair and hands
+`pairStores` a judge that says what `jv` says. It returns `false` only when the key was entered
+before, or when no pair of stores the walk reaches is judged true, that is, when the pair is not a
+`Prog.Leaf`. -/
 theorem sr_leafRes {prog : Prog} (hf : prog.WfFacts) {p0 p : Alt} {g : SRef} {pl gl : Pos}
     (hs : p0.settle = (p, false)) (hb : prog.pairBlock p g = none)
     (hP : prog.followedP p.ref = some pl) (hG : prog.followedS g = some gl)
     (hpl : pl.blk < prog.n) (hgl : gl.blk < prog.n)
     {J : List Key → Pos → Pos → Bool × List Key}
     (hJ : ∀ ks pd gd, J ks pd gd = (prog.jv p.flag pd gd, ks)) (S : List Key) :
-    sr_Res prog (fun T => sr_Covered prog T p0 g) S (prog.pairStores J pl gl S) := by
-  have h2 := sr_pairStores_ks (prog := prog) (J := J) (fun ks pd gd => by rw [hJ]) pl gl S
-  refine ⟨[], by rw [h2]; rfl, fun hfalse => ⟨?_, by simp⟩⟩
-  intro p' nn' hs'
-  rw [hs] at hs'
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
-  refine .inr (.inl ⟨hb, fun hl => ?_⟩)
-  simp only [Prog.Leaf, hP, hG] at hl
-  obtain ⟨pd, gd, hps, hj⟩ := hl
-  have := Prog.pairStores_complete prog hf.predLt J (prog.jv p.flag) hJ hpl hgl hps hj S
-  rw [hfalse] at this
-  cases this
+    sr_Res prog (fun T => sr_Covered prog T p0 g) S
+      (if ((p.ref, g, p.flag) : Key) ∈ S then (false, S)
+        else prog.pairStores J pl gl (((p.ref, g, p.flag) : Key) :: S)) := by
+  by_cases hk : ((p.ref, g, p.flag) : Key) ∈ S
+  · simp only [hk, ite_true]
+    refine ⟨[], by simp, fun _ => ⟨?_, by simp⟩⟩
+    intro p' nn' hs'
+    rw [hs] at hs'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
+    exact .inr (.inr hk)
+  · simp only [hk, ite_false]
+    have h2 := sr_pairStores_ks (prog := prog) (J := J) (fun ks pd gd => by rw [hJ]) pl gl
+      (((p.ref, g, p.flag) : Key) :: S)
+    have hnl : (prog.pairStores J pl gl (((p.ref, g, p.flag) : Key) :: S)).1 = false →
+        ¬ prog.Leaf p g := by
+      intro hfalse hl
+      simp only [Prog.Leaf, hP, hG] at hl
+      obtain ⟨pd, gd, hps, hj⟩ := hl
+      have := Prog.pairStores_complete prog hf.predLt J (prog.jv p.flag) hJ hpl hgl hps hj
+        (((p.ref, g, p.flag) : Key) :: S)
+      rw [hfalse] at this
+      cases this
+    refine ⟨[((p.ref, g, p.flag) : Key)], by rw [h2]; rfl, fun hfalse => ⟨?_, ?_⟩⟩
+    · intro p' nn' hs'
+      rw [hs] at hs'
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
+      exact .inr (.inr (by rw [h2]; simp))
+    · intro κ hκ
+      simp only [List.mem_singleton] at hκ
+      subst hκ
+      have hpe : sr_alt ((p.ref, g, p.flag) : Key) = p := by
+        have := settle_absent hs
+        obtain ⟨r, c', f'⟩ := p
+        simp_all [sr_alt]
+      refine ⟨fun blk hb' => ?_, fun _ => ?_⟩
+      · rw [hpe, hb] at hb'
+        cases hb'
+      · rw [hpe]
+        exact hnl hfalse
 
 /-- **The search returns `false` only when no chain leaves what it entered.** A call enters keys
 that are new, and each is closed when the call returns. There are fewer keys left than depth,
@@ -507,7 +536,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
           intro p' nn' hs'
           rw [hs] at hs'
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
-          exact .inr (.inr ⟨blk, hb, hk⟩)
+          exact .inr (.inr hk)
         · simp only [hk, ite_false]
           have hkey := sr_mem_keys (p := p) hp hg
           have hrem' : sr_rem prog (((p.ref, g, p.flag) : Key) :: S) + 1 < f := by
@@ -531,7 +560,7 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
           · intro p' nn' hs'
             rw [hs] at hs'
             obtain ⟨rfl, rfl⟩ := Prod.mk.inj hs'
-            exact .inr (.inr ⟨blk, hb, hmem⟩)
+            exact .inr (.inr hmem)
           · intro κ hκ
             rcases List.mem_append.mp hκ with h | h
             · exact hcl κ h
@@ -541,11 +570,13 @@ theorem sr_search {prog : Prog} (hf : prog.WfFacts) :
                 have := settle_absent hs
                 obtain ⟨r, c', f'⟩ := p
                 simp_all [sr_alt]
-              intro blk' hb' k hk' pa hpa ga hga
-              rw [hpe] at hb' hpa
-              rw [hb] at hb'
-              cases hb'
-              exact hcov k hk' pa hpa ga hga
+              refine ⟨fun blk' hb' k hk' pa hpa ga hga => ?_, fun hn => ?_⟩
+              · rw [hpe] at hb' hpa
+                rw [hb] at hb'
+                cases hb'
+                exact hcov k hk' pa hpa ga hga
+              · rw [hpe, hb] at hn
+                cases hn
     · simp only [↓reduceIte]
       refine ⟨[], by simp, fun _ => ⟨?_, by simp⟩⟩
       intro p' nn' hs'
@@ -571,20 +602,27 @@ theorem pairGo_complete {prog : Prog} (hf : prog.WfFacts) {p0 : Alt} {g : SRef}
       sr_Covered prog (pairGo prog prog.fuel [] p0 g).2 q0 g' → False := by
     intro q0 g' hq
     induction hq with
-    | done hs hb hl =>
+    | @done p0' p' g' hs hb hl =>
       intro hc
-      rcases hc _ _ hs with h | ⟨_, hn⟩ | ⟨blk, hb', _⟩
+      rcases hc _ _ hs with h | ⟨_, hn⟩ | hm
       · cases h
       · exact hn hl
-      · rw [hb] at hb'; cases hb'
+      · have hmem : ((p'.ref, g', p'.flag) : Key) ∈ ex := by
+          rw [hex] at hm
+          simpa using hm
+        have hpe : sr_alt ((p'.ref, g', p'.flag) : Key) = p' := by
+          have := settle_absent hs
+          obtain ⟨r, c', f'⟩ := p'
+          simp_all [sr_alt]
+        have := (hcl _ hmem).2 (by rw [hpe]; exact hb)
+        rw [hpe] at this
+        exact this hl
     | @step p0' p' pa g' ga blk k hs hb hk hpa hga _ ih =>
       intro hc
-      rcases hc _ _ hs with h | ⟨hb', _⟩ | ⟨blk', hb', hm⟩
+      rcases hc _ _ hs with h | ⟨hb', _⟩ | hm
       · cases h
       · rw [hb] at hb'; cases hb'
-      · rw [hb] at hb'
-        cases hb'
-        apply ih
+      · apply ih
         have hmem : ((p'.ref, g', p'.flag) : Key) ∈ ex := by
           rw [hex] at hm
           simpa using hm
@@ -592,7 +630,7 @@ theorem pairGo_complete {prog : Prog} (hf : prog.WfFacts) {p0 : Alt} {g : SRef}
           have := settle_absent hs
           obtain ⟨r, c', f'⟩ := p'
           simp_all [sr_alt]
-        have := hcl _ hmem blk (by rw [hpe]; exact hb) k hk
+        have := (hcl _ hmem).1 blk (by rw [hpe]; exact hb) k hk
         rw [hpe] at this
         exact this pa hpa ga hga
   exact (hclosed p0 g h hcov).elim

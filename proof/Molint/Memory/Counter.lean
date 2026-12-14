@@ -48,7 +48,7 @@ any path, is bad. -/
 def Prog.wholeReports (prog : Prog) : Bool :=
   match prog.retP, prog.retS with
   | .phi z, .load b i =>
-    (prog.edges z).any (fun e => e.uop == .nilC) && prog.isS prog.wholeFuel [] (.load b i)
+    (prog.edges z).any (fun e => e.uop == .nilC) && prog.isS prog.wholeFuel [] [] (.load b i)
   | _, _ => false
 
 /-- The rule that reads a load along the edge of a φ-node only when the
@@ -66,7 +66,7 @@ second result's load is bad, along any paths. -/
 def Prog.eachReports (prog : Prog) : Bool :=
   match prog.retP, prog.retS with
   | .load b i, .load b' j =>
-    prog.isP prog.wholeFuel [] (.load b i) .absent && prog.isS prog.wholeFuel [] (.load b' j)
+    prog.isP prog.wholeFuel [] [] (.load b i) .absent && prog.isS prog.wholeFuel [] [] (.load b' j)
   | _, _ => false
 
 /-- The rule that counts every store ever made into the second result, not
@@ -370,9 +370,8 @@ reach the load include that store-back, so judging the load meets the load
 again. The Go tracer once recursed without end there, and so did the pairing
 walk for a pair of such loads. Both now keep the loads and pairs being judged,
 and take a cycle back to one as bringing nothing, as for a φ-node. This port
-bounds the depth by fuel instead (`Prog.wholeFuel`, `Prog.fuel`), which gives
-the same verdict, since a value is bad on some run when it is bad along a
-chain of stores that repeats no load. The two programs fail `loadOperand` and
+does the same: `lv` of `Prog.isP` and `Prog.isS`, and the key of a pair of
+loads in `pairGo`. The two programs fail `loadOperand` and
 `constOps`, so no soundness theorem covers them: these theorems give the
 verdict, and `TestMemoryPairingAgreesWithLean` holds the analyzer to it on
 `StoreBack` and `StoreBackNil` and on the generated store-backs in loops. -/

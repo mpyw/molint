@@ -105,7 +105,10 @@ theorem pairGo_sound {prog : Prog} (hf : prog.WfFacts) :
           | _ => rfl
         | some gl =>
           simp only [hpf, hgf] at h
-          exact pairStores_sound hf fuel (fun seen p' g' c' => ih seen p' g' c') hposs hck hpf hgf seen h
+          by_cases hk : ((p.ref, g, p.flag) : Key) ∈ seen
+          · simp [hk] at h
+          · simp only [hk, ite_false] at h
+            exact pairStores_sound hf fuel (fun seen p' g' c' => ih seen p' g' c') hposs hck hpf hgf _ h
     | some blk =>
       simp only [hb] at h
       by_cases hk : ((p.ref, g, p.flag) : Key) ∈ seen

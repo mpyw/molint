@@ -152,17 +152,18 @@ theorem ch_wholeFuel (prog : Prog) : ∃ f, prog.wholeFuel = f + 1 + 1 := by
   exact ⟨(prog.n + 2) * (prog.size + 2) - 2, by omega⟩
 
 /-- A constant pointer, with a check, that brings a nil the rule reports is judged nil. -/
-theorem ch_isP_const {prog : Prog} {F : Nat} (hF : 0 < F) {vis : List Nat} {op : PRef}
+theorem ch_isP_const {prog : Prog} {F : Nat} (hF : 0 < F) {vis : List Nat} {lv : List Pos}
+    {op : PRef}
     {chk : Check} {v : PV} (hc : op.isConst = true) (hval : op.constVal.bind chk.apply = some v)
-    (hrep : v.reportable = true) : prog.isP F vis op chk = true := by
+    (hrep : v.reportable = true) : prog.isP F vis lv op chk = true := by
   obtain ⟨f, rfl⟩ : ∃ f, F = f + 1 := ⟨F - 1, by omega⟩
   cases chk <;> cases op <;> simp [PRef.isConst] at hc <;>
     simp [PRef.constVal, Check.apply] at hval <;> (try subst hval) <;>
     simp_all [Prog.isP, PV.reportable]
 
 /-- A constant second result that is the bad constant is judged bad. -/
-theorem ch_isS_const {prog : Prog} {F : Nat} (hF : 0 < F) {vis : List Nat} {sop : SRef}
-    (hval : sop.constVal = some .bad) : prog.isS F vis sop = true := by
+theorem ch_isS_const {prog : Prog} {F : Nat} (hF : 0 < F) {vis : List Nat} {lv : List Pos}
+    {sop : SRef} (hval : sop.constVal = some .bad) : prog.isS F vis lv sop = true := by
   obtain ⟨f, rfl⟩ : ∃ f, F = f + 1 := ⟨F - 1, by omega⟩
   cases sop <;> simp_all [SRef.constVal, Prog.isS]
 
@@ -203,7 +204,8 @@ theorem ch_badP {prog : Prog} (hf : prog.WfFacts) {path : List Visit} (hv : Vali
     obtain ⟨hev, hdom⟩ := hpl
     obtain ⟨d, hd, op, chk, hsd, hc, hval⟩ :=
       prog.load_value_u hf hv (by simpa [Prog.eventAt] using hev) hdom hfu hv1
-    simp only [Prog.isP, hfu, Bool.true_and, Bool.or_eq_true, List.any_eq_true]
+    simp only [Prog.isP, List.not_mem_nil, if_false, hfu, Bool.true_and, Bool.or_eq_true,
+      List.any_eq_true]
     left
     exact ⟨d, hd, by rw [hsd]; exact ch_isP_const hF0 hc hval hrep⟩
 
@@ -231,7 +233,7 @@ theorem ch_badS {prog : Prog} (hf : prog.WfFacts) {path : List Visit} (hv : Vali
     obtain ⟨hev, hdom⟩ := hpl
     obtain ⟨d, hd, sop, hsd, -, hval⟩ :=
       prog.load_value_s hf hv (by simpa [Prog.eventAt] using hev) hdom hfs hg
-    simp only [Prog.isS, hfs, Bool.true_and, List.any_eq_true]
+    simp only [Prog.isS, List.not_mem_nil, if_false, hfs, Bool.true_and, List.any_eq_true]
     exact ⟨d, hd, by rw [hsd]; exact ch_isS_const hF0 hval⟩
 
 /-- The judge of two stores of constants that bring a nil the rule reports and the bad constant

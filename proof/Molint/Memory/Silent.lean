@@ -93,13 +93,13 @@ theorem edgeLoop_false {rec : List Key → Alt → SRef → Bool × List Key} {p
   exact firstTrue_false (fun pa hpa seen => firstTrue_false (fun ga hga seen => h k hk pa hpa ga hga seen) _) _
 
 theorem isP_unfollowed {prog : Prog} (hf : prog.fu = false) :
-    ∀ f vis b i, prog.isP f vis (.load b i) .absent = false := by
-  intro f vis b i
+    ∀ f vis lv b i, prog.isP f vis lv (.load b i) .absent = false := by
+  intro f vis lv b i
   cases f <;> simp [Prog.isP, hf]
 
 theorem isS_unfollowed {prog : Prog} (hf : prog.fs = false) :
-    ∀ f vis b i, prog.isS f vis (.load b i) = false := by
-  intro f vis b i
+    ∀ f vis lv b i, prog.isS f vis lv (.load b i) = false := by
+  intro f vis lv b i
   cases f <;> simp [Prog.isS, hf]
 
 /-- **A pointer that is a load of a variable that is not followed is never
@@ -211,15 +211,18 @@ def SRef.quiet : SRef → Prop
   | _ => False
 
 theorem isS_quiet {prog : Prog} (hq : prog.quietS = true) :
-    ∀ f vis g, g.quiet → prog.isS f vis g = false := by
-  intro f vis g hg
+    ∀ f vis lv g, g.quiet → prog.isS f vis lv g = false := by
+  intro f vis lv g hg
   cases f with
   | zero => simp [Prog.isS]
   | succ f =>
     cases g <;> simp only [SRef.quiet] at hg
     · simp [Prog.isS]
     · simp [Prog.isS]
-    · simp only [Prog.isS, Bool.and_eq_false_imp, List.any_eq_false, Bool.not_eq_true]
+    · simp only [Prog.isS]
+      split
+      · rfl
+      simp only [Bool.and_eq_false_imp, List.any_eq_false, Bool.not_eq_true]
       intro _ d _
       cases hd : prog.storedS d with
       | none => rfl
@@ -264,7 +267,9 @@ theorem pairGo_quiet_second {prog : Prog} (hq : prog.quietS = true) :
         | none =>
           simp only []
           split
-          · exact pairStores_false (fun ks pd gd => by
+          · split
+            · rfl
+            exact pairStores_false (fun ks pd gd => by
               cases hu : prog.storedU pd with
               | none => simp
               | some pu =>
@@ -273,7 +278,7 @@ theorem pairGo_quiet_second {prog : Prog} (hq : prog.quietS = true) :
                 | some sop =>
                   rcases storedS_quiet hq hv with rfl | rfl <;>
                     exact ih _ _ _ (by trivial)) _ _ _
-          · simp [Prog.badS, isS_quiet hq _ _ _ hg]
+          · simp [Prog.badS, isS_quiet hq _ _ _ _ hg]
 
 theorem silent_quiet_second {prog : Prog} (hq : prog.quietS = true) {b i : Nat}
     (hs : prog.retS = .load b i) : prog.reports = false := by
