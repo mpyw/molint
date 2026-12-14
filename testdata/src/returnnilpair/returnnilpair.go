@@ -755,6 +755,28 @@ func PairStoreBackInLoopNil() (u *T, s error) {
 	return // want `^PairStoreBackInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
 
+// Not reported: both results are stored back in the loop, so pairing the
+// two loads meets the same pair of loads again. Issue #61.
+func PairStoreBackBothInLoop() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	u = &T{}
+	for cond() {
+		x, y := u, s
+		u, s = x, y
+	}
+	return
+}
+
+// The same with u nil before the loop.
+func PairStoreBackBothInLoopNil() (u *T, s error) {
+	defer func() { _, _ = u, s }()
+	for cond() {
+		x, y := u, s
+		u, s = x, y
+	}
+	return // want `^PairStoreBackBothInLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
 // Not reported: x is a φ of the join after the loop and e a φ of the loop
 // header. Where x is nil, the loop ran and e is &E{}. Issue #65.
 func PairPhisOfTwoBlocks(b bool) (*T, error) {

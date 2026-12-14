@@ -67,36 +67,29 @@ func escapeSelfCopy(a *ssa.Alloc, load *ssa.UnOp) bool {
 // from which st's block can be reached. A path that runs the allocation of a
 // again on the way makes a new variable, as a variable declared in a loop
 // is made anew in each round, so the escape of the variable before does not
-// count.
+// count. An escape uses a, so it comes after the allocation in its block,
+// and only the walk to other blocks can meet the allocation.
 func escapeBefore(a *ssa.Alloc, escapes []ssa.Instruction, st *ssa.Store) bool {
 	target := st.Block()
 	at := slices.Index(target.Instrs, ssa.Instruction(st))
-	// allocIn reports whether a is made in b between from and to.
-	allocIn := func(b *ssa.BasicBlock, from, to int) bool {
-		i := slices.Index(b.Instrs, ssa.Instruction(a))
-		return b == a.Block() && from < i && i < to
+	// allocBefore reports whether a is made in b before index to.
+	allocBefore := func(b *ssa.BasicBlock, to int) bool {
+		return b == a.Block() && slices.Index(b.Instrs, ssa.Instruction(a)) < to
 	}
 	for _, e := range escapes {
 		b := e.Block()
-		from := slices.Index(b.Instrs, e)
-		if b == target && from < at {
-			if !allocIn(b, from, at) {
-				return true
-			}
-			continue
-		}
-		if allocIn(b, from, len(b.Instrs)) {
-			continue
+		if b == target && slices.Index(b.Instrs, e) < at {
+			return true
 		}
 		seen := make(map[*ssa.BasicBlock]bool)
 		work := slices.Clone(b.Succs)
 		for len(work) > 0 {
 			n := work[len(work)-1]
 			work = work[:len(work)-1]
-			if n == target && !allocIn(n, -1, at) {
+			if n == target && !allocBefore(n, at) {
 				return true
 			}
-			if !seen[n] && !allocIn(n, -1, len(n.Instrs)) {
+			if !seen[n] && !allocBefore(n, len(n.Instrs)) {
 				seen[n] = true
 				work = append(work, n.Succs...)
 			}

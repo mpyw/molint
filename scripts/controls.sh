@@ -193,12 +193,12 @@ control "a load that only stores back into the variable is a read" internal/flow
     's/return len\(refs\) > 0/return false/' \
     "${rzescape[@]}"
 control "an escape later in the block of the store counts as before it" internal/flow/escape.go \
-    's/if b == target && from < at \{/if b == target \&\& from > at {/' \
+    's/if b == target && slices\.Index\(b\.Instrs, e\) < at \{/if b == target \&\& slices.Index(b.Instrs, e) > at {/' \
     "${rzescape[@]}"
 # Issue #62: a variable declared in a loop is made again each round, so an
 # escape of an earlier round is not before the store.
 control "an escape of an earlier round counts as before the store" internal/flow/escape.go \
-    's/return b == a\.Block\(\) && from < i && i < to/return b == nil \&\& from < i \&\& i < to/' \
+    's/return b == a\.Block\(\) && slices/return b == nil \&\& slices/' \
     "${rzescape[@]}"
 control "the block of an escape is reached from it with no edge" internal/flow/escape.go \
     's/work := slices\.Clone\(b\.Succs\)/work := []*ssa.BasicBlock{b}/' \
