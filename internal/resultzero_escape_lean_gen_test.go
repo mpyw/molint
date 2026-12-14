@@ -88,6 +88,131 @@ var leanEscSteps = map[string]string{
 	"copyBack":  "{\nx := r\nr = x\n}",
 }
 
+// leanEscStarHeader is what each package of the oracle declares, in place of
+// leanEscHeader: the code that holds the address of r. Once the address is
+// out (holder.p or holder.f is set), code that runs may write r with the zero
+// or another value, or leave it, which is a choice that counts against the
+// budget. Every call that the model reads as code that runs (fill, consume,
+// sink, and the constructors of the results that are stored) goes through it.
+const leanEscStarHeader = `package %s
+
+import (
+	"errors"
+
+	"github.com/samber/mo"
+
+	"oracle/rt"
+)
+
+type T struct{ N int }
+
+type holderT struct {
+	p *mo.Result[int]
+	f func()
+}
+
+var holder holderT
+
+// holderVal is what the code that holds the address writes next.
+var holderVal mo.Result[int]
+
+var errX = errors.New("x")
+
+// out is whether the address of r is out.
+func out() bool { return holder.p != nil || holder.f != nil }
+
+// alloc is the allocation of r: nothing holds its address yet.
+func alloc() {
+	holder = holderT{}
+	rt.Alloc()
+}
+
+// act is what code that runs may do to r: nothing, or write the zero or
+// another value through the address, once it is out.
+func act() {
+	if !out() {
+		rt.Tick()
+
+		return
+	}
+	if !rt.Cond() {
+		return
+	}
+	holderVal = mo.Result[int]{}
+	if rt.In(rt.Ctl) {
+		holderVal = mo.Ok(1)
+	}
+	if holder.p != nil {
+		*holder.p = holderVal
+	}
+	if holder.f != nil {
+		holder.f()
+	}
+	rt.Wrote()
+}
+
+func run() {
+	rt.Code()
+	act()
+}
+
+func fill()                   { run() }
+func consume(mo.Result[int])  { run() }
+func compute() mo.Result[int] { run(); return mo.Ok(1) }
+func okR() mo.Result[int]     { run(); return mo.Ok(1) }
+func errR() mo.Result[int]    { run(); return mo.Err[int](errX) }
+
+func sink(p *mo.Result[int]) {
+	holder.p = p
+	run()
+}
+
+`
+
+// leanEscStarSteps is what the oracle runs for each kind of statement, on the
+// same lines as the source. Each line that runs code makes it a call of the
+// holder, a read goes through rt.Seen, and a store tells rt.Store whether
+// the address was out. The code is the model's hypothesis made real: after a
+// load that is only read, a closure that does not write r leaves the holder
+// as it was.
+var leanEscStarSteps = map[string]string{
+	"plain":       "n++",
+	"field":       "n = t.N",
+	"len":         "n = len(xs)",
+	"append":      "xs = append(xs, n)",
+	"mapop":       "m[n] = n\n_ = m[n]",
+	"hold":        "holder.p = &r",
+	"holdClosure": "holder.f = func() { r = holderVal }",
+	"loadClosure": "_ = func() { consume(r) }",
+	"readDead":    "{\nc := rt.Seen(r)\n_ = c\n}",
+	"read":        "consume(rt.Seen(r))",
+	"readCopy":    "{\nc := rt.Seen(r)\nconsume(c)\n}",
+	"call":        "fill()",
+	"go":          "fill()",
+	"defer":       "fill()",
+	"send":        "fill()",
+	"recv":        "fill()",
+	"select":      "fill()\n\n\n",
+	"close":       "fill()",
+	"println":     "fill()",
+	"through":     "fill()",
+	"pass":        "sink(&r)",
+	"goPass":      "sink(&r)",
+	"deferPass":   "sink(&r)",
+	"storeZero":   "r = mo.Result[int]{}; rt.Store(out())",
+	"storeOk":     "r = okR(); rt.Store(out())",
+	"storeErr":    "r = errR(); rt.Store(out())",
+	"storeCall":   "r = compute(); rt.Store(out())",
+	"copyBack":    "{\nx := r\nr = x\n}",
+}
+
+var leanEscStar = leanEscStyle{
+	steps: leanEscStarSteps, cond: "rt.Cond()", loop: "rt.Cond() && i >= 0",
+	switchHead: "switch {", cases: [2]string{"case rt.Cond():", "case rt.Cond():"},
+	ret:   func(r string) string { return "rt.Seen(" + r + ")" },
+	alloc: "; alloc()", consume: "consume(rt.Seen(r))", bare: "rt.Seen(r); return",
+}
+
 // leanEscClean lists the kinds with no code, no write to r, and nothing that
 // ends a path: a store before one of them still reaches a read after it.
 var leanEscClean = map[string]bool{
@@ -116,6 +241,10 @@ type leanEscFunc struct {
 	name   string
 	family string
 	text   string
+	// star is what the oracle runs in place of text: the same lines, with
+	// each branch a choice and each call a holder. Empty for a function the
+	// oracle does not run.
+	star string
 	// kinds holds each step kind the function uses.
 	kinds map[string]bool
 	// wf is whether the Lean model must call the program well formed.
@@ -128,48 +257,73 @@ type leanEscFunc struct {
 
 func leanEscBool(b bool) *bool { return &b }
 
-func (n leanEscNode) render(sb *strings.Builder, kinds map[string]bool) {
+// leanEscStyle is how a function is written: the text of each kind of
+// statement, and the condition of each branch. The analyzer reads the source
+// style, and the oracle runs the star style (oracle_resultzero_escape_lean_test.go).
+type leanEscStyle struct {
+	steps map[string]string
+	// cond is a branch on c, loop the condition of the loop that counts to
+	// n0, and cases the three tags of a switch on n0.
+	cond, loop string
+	switchHead string
+	cases      [2]string
+	// ret is the value of a return of r, alloc what a declaration of r is
+	// followed by, consume the read at the end of a loop's body, and bare a
+	// return with no operands.
+	ret                  func(string) string
+	alloc, consume, bare string
+}
+
+var leanEscSource = leanEscStyle{
+	steps: leanEscSteps, cond: "c", loop: "i < n0",
+	switchHead: "switch n0 {", cases: [2]string{"case 0:", "case 1:"},
+	ret: func(r string) string { return r }, consume: "consume(r)", bare: "return",
+}
+
+func (n leanEscNode) render(sb *strings.Builder, kinds map[string]bool, sty *leanEscStyle) {
 	if n.kind == "" {
 		kinds[n.step] = true
-		sb.WriteString(leanEscSteps[n.step])
+		sb.WriteString(sty.steps[n.step])
 		sb.WriteByte('\n')
 
 		return
 	}
 	arm := func(i int) {
 		for _, k := range n.body[i] {
-			k.render(sb, kinds)
+			k.render(sb, kinds, sty)
 		}
 	}
 	switch n.kind {
 	case "if":
-		sb.WriteString("if c {\n")
+		fmt.Fprintf(sb, "if %s {\n", sty.cond)
 		arm(0)
 		sb.WriteString("}\n")
 	case "ifelse":
-		sb.WriteString("if c {\n")
+		fmt.Fprintf(sb, "if %s {\n", sty.cond)
 		arm(0)
 		sb.WriteString("} else {\n")
 		arm(1)
 		sb.WriteString("}\n")
 	case "for":
-		sb.WriteString("for i := 0; i < n0; i++ {\n")
+		fmt.Fprintf(sb, "for i := 0; %s; i++ {\n", sty.loop)
 		arm(0)
 		sb.WriteString("}\n")
 	case "switch":
-		sb.WriteString("switch n0 {\ncase 0:\n")
+		sb.WriteString(sty.switchHead + "\n" + sty.cases[0] + "\n")
 		arm(0)
-		sb.WriteString("case 1:\n")
+		sb.WriteString(sty.cases[1] + "\n")
 		arm(1)
 		sb.WriteString("default:\n")
 		arm(2)
 		sb.WriteString("}\n")
 	case "break":
-		sb.WriteString("if c {\nbreak\n}\n")
+		fmt.Fprintf(sb, "if %s {\nbreak\n}\n", sty.cond)
 	case "continue":
-		sb.WriteString("if c {\ncontinue\n}\n")
+		// The plain statement keeps the branch: with both arms empty, SSA
+		// leaves no branch for the model to have.
+		fmt.Fprintf(sb, "if %s {\nn++\ncontinue\n}\n", sty.cond)
 	case "retif":
-		sb.WriteString("if c {\nreturn r\n}\n")
+		fmt.Fprintf(sb, "if %s {\nreturn %s\n}\n", sty.cond, sty.ret("r"))
 	}
 }
 
@@ -276,14 +430,22 @@ func leanEscIsStep(names map[string]bool) func(leanEscNode) bool {
 	return func(n leanEscNode) bool { return n.kind == "" && names[n.step] }
 }
 
-// leanEscFuncText writes one function. In the plain shape `r` is declared at
-// the top and the function returns it. When named, `r` is the result. When
-// inLoop, the body is the body of a loop that declares `r` itself.
-func leanEscFuncText(name string, body []leanEscNode, named, inLoop bool, ret string) (string, map[string]bool) {
-	kinds := make(map[string]bool)
+// leanEscFuncText writes one function, in the style of the source and of the
+// oracle. In the plain shape `r` is declared at the top and the function
+// returns it. When named, `r` is the result. When inLoop, the body is the body
+// of a loop that declares `r` itself.
+func leanEscFuncText(name string, body []leanEscNode, named, inLoop bool, ret string) (text, star string, kinds map[string]bool) {
+	kinds = make(map[string]bool)
+	text = leanEscWrite(&leanEscSource, name, body, named, inLoop, ret, kinds)
+	star = leanEscWrite(&leanEscStar, name, body, named, inLoop, ret, make(map[string]bool))
+
+	return text, star, kinds
+}
+
+func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inLoop bool, ret string, kinds map[string]bool) string {
 	var inner strings.Builder
 	for _, n := range body {
-		n.render(&inner, kinds)
+		n.render(&inner, kinds, sty)
 	}
 	var sb strings.Builder
 	switch {
@@ -294,23 +456,33 @@ func leanEscFuncText(name string, body []leanEscNode, named, inLoop bool, ret st
 	default:
 		fmt.Fprintf(&sb, "func %s(%s) mo.Result[int] {\n", name, leanEscParams)
 	}
-	sb.WriteString("n := n0\n_ = n\nm := map[int]int{}\n_ = m\n")
+	if named {
+		// The result is there from the first instruction.
+		sb.WriteString("n := n0" + sty.alloc + "\n")
+	} else {
+		sb.WriteString("n := n0\n")
+	}
+	sb.WriteString("_ = n\nm := map[int]int{}\n_ = m\n")
 	switch {
 	case inLoop:
-		sb.WriteString("for i := 0; i < n0; i++ {\nvar r mo.Result[int]\n")
+		fmt.Fprintf(&sb, "for i := 0; %s; i++ {\nvar r mo.Result[int]%s\n", sty.loop, sty.alloc)
 		sb.WriteString(inner.String())
-		sb.WriteString("consume(r)\n}\n")
+		sb.WriteString(sty.consume + "\n}\n")
 	case named:
 		sb.WriteString(inner.String())
-		sb.WriteString(ret + "\n")
+		if ret == "return" {
+			sb.WriteString(sty.bare + "\n")
+		} else {
+			sb.WriteString("return " + sty.ret("r") + "\n")
+		}
 	default:
-		sb.WriteString("var r mo.Result[int]\n")
+		sb.WriteString("var r mo.Result[int]" + sty.alloc + "\n")
 		sb.WriteString(inner.String())
-		sb.WriteString("return r\n")
+		sb.WriteString("return " + sty.ret("r") + "\n")
 	}
 	sb.WriteString("}\n")
 
-	return sb.String(), kinds
+	return sb.String()
 }
 
 // leanEscSpec is the shape of the former spec: an escape E, a store S, two
@@ -333,8 +505,8 @@ func leanEscSpec() []leanEscFunc {
 							{leanEscStep(a0)}, {leanEscStep(a1)},
 						}}, leanEscStep(l))
 						name := fmt.Sprintf("RZ%d", len(out))
-						text, kinds := leanEscFuncText(name, body, false, false, "")
-						out = append(out, leanEscFunc{name: name, family: "spec", text: text, kinds: kinds, wf: true})
+						text, star, kinds := leanEscFuncText(name, body, false, false, "")
+						out = append(out, leanEscFunc{name: name, family: "spec", text: text, star: star, kinds: kinds, wf: true})
 					}
 				}
 			}
@@ -352,9 +524,9 @@ func leanEscKinds() []leanEscFunc {
 		for _, k := range slices.Sorted(maps.Keys(leanEscSteps)) {
 			body := leanEscList(e, "storeZero", k)
 			name := fmt.Sprintf("RZ%d", len(out))
-			text, kinds := leanEscFuncText(name, body, false, false, "")
+			text, star, kinds := leanEscFuncText(name, body, false, false, "")
 			out = append(out, leanEscFunc{
-				name: name, family: "kind", text: text, kinds: kinds, wf: true,
+				name: name, family: "kind", text: text, star: star, kinds: kinds, wf: true,
 				first: leanEscBool(leanEscClean[k]),
 			})
 		}
@@ -369,9 +541,9 @@ func leanEscShapes() []leanEscFunc {
 	var out []leanEscFunc
 	add := func(body []leanEscNode, first bool) {
 		name := fmt.Sprintf("RZ%d", len(out))
-		text, kinds := leanEscFuncText(name, body, false, false, "")
+		text, star, kinds := leanEscFuncText(name, body, false, false, "")
 		out = append(out, leanEscFunc{
-			name: name, family: "shape", text: text, kinds: kinds, wf: true, first: leanEscBool(first),
+			name: name, family: "shape", text: text, star: star, kinds: kinds, wf: true, first: leanEscBool(first),
 		})
 	}
 	loop := func(arm ...string) leanEscNode {
@@ -438,9 +610,9 @@ func leanEscRandomFuncs(seed uint64, n int, named, inLoop bool) []leanEscFunc {
 			ret = "return"
 		}
 		name := fmt.Sprintf("RZ%d", len(out))
-		text, kinds := leanEscFuncText(name, body, named, inLoop, ret)
+		text, star, kinds := leanEscFuncText(name, body, named, inLoop, ret)
 		out = append(out, leanEscFunc{
-			name: name, family: leanEscFamily(named, inLoop), text: text, kinds: kinds, wf: !inLoop,
+			name: name, family: leanEscFamily(named, inLoop), text: text, star: star, kinds: kinds, wf: !inLoop,
 		})
 	}
 
@@ -529,6 +701,9 @@ func leanEscPackages(randomPackages, per int) [][]leanEscFunc {
 			old := f.name
 			out[i].name = fmt.Sprintf("RZ%d", i)
 			out[i].text = strings.Replace(f.text, "func "+old+"(", "func "+out[i].name+"(", 1)
+			if f.star != "" {
+				out[i].star = strings.Replace(f.star, "func "+old+"(", "func "+out[i].name+"(", 1)
+			}
 		}
 
 		return out

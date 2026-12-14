@@ -65,8 +65,20 @@ type leanEscRead struct {
 	skip, bad string
 	// stores holds the position of the store at each slot (block, index).
 	stores map[[2]int]token.Pos
+	// start is the line of the function, and readLine and storeLine the line
+	// of each read and of each store at a slot. cost is how many choices the
+	// instruction at each slot makes: a branch, and code that may run. The
+	// oracle (oracle_resultzero_escape_lean_test.go) reads these.
+	start               int
+	readLine, storeLine map[[2]int]int
+	cost                [][]int
 	// escapes is whether the program takes the address out.
 	escapes bool
+	// selfCopy is whether the function stores r into itself, as `x := r; r = x`
+	// does and as a return of r does in a function whose result is named. The
+	// model reads such a store as a store of another value on purpose, and a
+	// real one leaves what r holds, so the oracle leaves such a function out.
+	selfCopy bool
 	// lo and hi bound the function in the file.
 	lo, hi token.Pos
 }
@@ -125,8 +137,13 @@ func leanEscProbe(sink *leanEscSink) *analysis.Analyzer {
 
 // leanEscReadFunc reads the SSA of fn into one program, for the variable `r`.
 func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
-	r := leanEscRead{pkg: pkg, name: fn.Name(), stores: make(map[[2]int]token.Pos)}
+	r := leanEscRead{
+		pkg: pkg, name: fn.Name(), stores: make(map[[2]int]token.Pos),
+		readLine: make(map[[2]int]int), storeLine: make(map[[2]int]int),
+	}
+	line := func(p token.Pos) int { return fn.Prog.Fset.Position(p).Line }
 	r.lo, r.hi = fn.Syntax().Pos(), fn.Syntax().End()
+	r.start = line(fn.Pos())
 	var allocs []*ssa.Alloc
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
@@ -164,6 +181,7 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 	escapes := false
 	for bi, b := range blocks {
 		blk := leanEscBlock{Ops: []string{}, Preds: []int{}}
+		costs := []int{}
 		for _, p := range b.Preds {
 			pi, ok := idx[p]
 			if !ok {
@@ -199,17 +217,51 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 				}
 			}
 			escapes = escapes || op == "hold" || op == "pass"
+			if op == "read" {
+				r.readLine[[2]int{bi, len(blk.Ops)}] = leanEscReadLine(b, in, line)
+			}
+			_, branch := in.(*ssa.If)
+			costs = append(costs, leanEscCost(op, branch))
 			blk.Ops = append(blk.Ops, op)
 		}
 		prog.Blocks = append(prog.Blocks, blk)
+		r.cost = append(r.cost, costs)
 	}
 	if escapes {
 		maps.Copy(r.stores, backs)
 	}
+	for slot, pos := range r.stores {
+		r.storeLine[slot] = line(pos)
+	}
 	r.prog = prog
 	r.escapes = escapes
+	r.selfCopy = len(backs) > 0
 
 	return r
+}
+
+// leanEscReadLine is the line of a read. The load of a named result at a
+// return has no position, and the return that follows it has the line.
+func leanEscReadLine(b *ssa.BasicBlock, load ssa.Instruction, line func(token.Pos) int) int {
+	if load.Pos().IsValid() {
+		return line(load.Pos())
+	}
+	if last := b.Instrs[len(b.Instrs)-1]; last.Pos().IsValid() {
+		return line(last.Pos())
+	}
+
+	return 0
+}
+
+// leanEscCost is how many choices an instruction makes in a run: a branch is
+// one, and so is each instruction that runs code, since what that code does to
+// r is a choice once the address is out.
+func leanEscCost(op string, branch bool) int {
+	if branch || op == "call" || op == "pass" {
+		return 1
+	}
+
+	return 0
 }
 
 // leanEscEdges checks the edges the model assumes: Preds and Succs list the

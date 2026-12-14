@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 )
 
@@ -56,6 +57,27 @@ type Report struct {
 	Cut  int `json:"cut"`
 	// Obs holds each distinct observation once.
 	Obs []Obs `json:"obs"`
+	// Reads holds each distinct read once, for a function that ExploreEsc
+	// ran.
+	Reads []Read `json:"reads,omitempty"`
+}
+
+// Read is what one run saw of the variable r at one read of it, as the model
+// of result-zero after the address escapes says it (proof/Molint/
+// ResultZeroEscape/Run.lean). The harness keeps Src, SrcOut and Quiet, and Zero
+// is the value the read really got.
+type Read struct {
+	// Line is the line of the read, counted from the line of the function.
+	Line int `json:"line"`
+	// Zero is whether r held the zero value.
+	Zero bool `json:"zero"`
+	// Src is the line of the store that wrote what r holds, or 0 when code
+	// wrote it, or nothing has.
+	Src int `json:"src"`
+	// SrcOut is whether the address of r was out when that store ran.
+	SrcOut bool `json:"srcOut"`
+	// Quiet is whether no code has run since that store.
+	Quiet bool `json:"quiet"`
 }
 
 type run struct {
@@ -66,6 +88,13 @@ type run struct {
 	taintP, taintS bool
 	done           bool
 	got            *Obs
+	// base is the line of the function, which a line is counted from.
+	base int
+	// src, srcOut and quiet are what the model's state says of r, and reads
+	// holds what the runs saw of it, all of them together.
+	src           int
+	srcOut, quiet bool
+	reads         map[Read]bool
 }
 
 var cur *run
@@ -130,11 +159,29 @@ func Observe(ret int, isNil, bad bool) {
 func Explore(fn string, limit int, body func()) Report {
 	rep := Report{Fn: fn}
 	seen := make(map[Obs]bool)
+	rep.Runs, rep.Cut = explore(limit, 0, nil, body, func(r *run) {
+		if r.got == nil {
+			panic(fmt.Sprintf("%s returned without a record of its return", fn))
+		}
+		seen[*r.got] = true
+	})
+	for o := range seen {
+		rep.Obs = append(rep.Obs, o)
+	}
+	sort.Slice(rep.Obs, func(i, j int) bool { return less(rep.Obs[i], rep.Obs[j]) })
+
+	return rep
+}
+
+// explore runs body once for every sequence of choices that fits in limit
+// calls. finished is told of each run that ended before the limit. It returns
+// how many runs finished and how many were cut.
+func explore(limit, base int, reads map[Read]bool, body func(), finished func(*run)) (runs, cut int) {
 	stack := [][]byte{nil}
 	for len(stack) > 0 {
 		script := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		r := &run{script: script, limit: limit}
+		r := &run{script: script, limit: limit, base: base, quiet: true, reads: reads}
 		cur = r
 		cutShort := runOne(body)
 		cur = nil
@@ -143,22 +190,90 @@ func Explore(fn string, limit int, body func()) Report {
 			next := append(append([]byte(nil), r.taken[:i]...), 1)
 			stack = append(stack, next)
 		}
-		switch {
-		case cutShort:
-			rep.Cut++
-		case r.got == nil:
-			panic(fmt.Sprintf("%s returned without a record of its return", fn))
-		default:
-			rep.Runs++
-			seen[*r.got] = true
+		if cutShort {
+			cut++
+
+			continue
 		}
+		runs++
+		finished(r)
 	}
-	for o := range seen {
-		rep.Obs = append(rep.Obs, o)
+
+	return runs, cut
+}
+
+// ExploreEsc runs body as Explore does, for a function of the oracle of
+// result-zero after the address escapes. Such a function records what it
+// sees of r at each read (Seen), and the runs that were cut keep what they
+// saw before. base is the line of the function in its file.
+func ExploreEsc(fn string, limit, base int, body func()) Report {
+	rep := Report{Fn: fn}
+	reads := make(map[Read]bool)
+	rep.Runs, rep.Cut = explore(limit, base, reads, body, func(*run) {})
+	for rd := range reads {
+		rep.Reads = append(rep.Reads, rd)
 	}
-	sort.Slice(rep.Obs, func(i, j int) bool { return less(rep.Obs[i], rep.Obs[j]) })
+	sort.Slice(rep.Reads, func(i, j int) bool {
+		a, b := rep.Reads[i], rep.Reads[j]
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		if a.Src != b.Src {
+			return a.Src < b.Src
+		}
+
+		return fmt.Sprint(a) < fmt.Sprint(b)
+	})
 
 	return rep
+}
+
+// Alloc is the allocation of r: nothing wrote it yet, and the address is not
+// out.
+func Alloc() {
+	r := cur
+	r.src, r.srcOut, r.quiet = 0, false, true
+}
+
+// Store is a store into r, at the line of the call. out is whether the
+// address of r is out when it runs.
+func Store(out bool) {
+	r := cur
+	r.src, r.srcOut, r.quiet = line(2)-r.base, out, true
+}
+
+// Wrote is code writing r through its address.
+func Wrote() { cur.src = 0 }
+
+// Code is code that may run other code, and so may write r.
+func Code() { cur.quiet = false }
+
+// Tick is a call that makes no choice, since nothing can write r yet. It
+// counts against the budget as a choice does.
+func Tick() {
+	r := cur
+	r.calls++
+	if r.calls > r.limit {
+		panic(budget{})
+	}
+}
+
+// Seen is a read of r at the line of the call, of the value v: it records
+// what the run has seen of r, and gives v back.
+func Seen[T comparable](v T) T {
+	r := cur
+	var zero T
+	r.reads[Read{Line: line(2) - r.base, Zero: v == zero, Src: r.src, SrcOut: r.srcOut, Quiet: r.quiet}] = true
+
+	return v
+}
+
+// line is the line of the code that called the function that called it, skip
+// frames up.
+func line(skip int) int {
+	_, _, n, _ := runtime.Caller(skip)
+
+	return n
 }
 
 func runOne(body func()) (cutShort bool) {

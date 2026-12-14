@@ -249,8 +249,6 @@ The Lean run semantics (`Prog.Returns` and its relatives) is held to real Go exe
 
 The values the recorder reads. A return records what it stores or loads, before the deferred calls run, except in the return store, where the recorder is the first deferred call of the function and runs last, since the judged value is the one the caller gets. For a variable that the rule follows a deferred literal only loads it, so the two are the same. A run is clean when it took no bad value from outside, so a bad result in it came from a constant.
 
-Not done, and listed in the PR's Handoff: the oracle of `result-zero` after the address escapes. `ResultZeroEscape.Runs` has no run enumerator and no real execution yet.
-
 ### The oracle of the local store rule
 
 | id | statement | status | evidence |
@@ -261,3 +259,17 @@ Not done, and listed in the PR's Handoff: the oracle of `result-zero` after the 
 | LSO4 | A function that branches on nothing but `cond()` has exactly the runs the model lists, for a variable that is followed or not | Diff | the same test, "no other branch" shapes |
 | LSO5 | A run of a followed variable that hands back nil from constants is a load the analyzer reports. For a variable that is not followed the analyzer is silent by design, and nothing is claimed | Diff | the same test; shapes "followed ..." and "not followed ..." |
 | LSO6 | The generated `keep(&p)` stores a value from outside and counts one choice, as the model reads a call that takes the address (`setsOut`) | Diff | the header of `oracle_localstore_lean_test.go`, control "the generated program's keep does not store" |
+
+### The oracle of `result-zero` after the address escapes
+
+The oracle runs a rewrite of each generated function, P*, that has the lines of the function the analyzer reads, P. Every branch is a free choice, and every call that the model reads as code that runs is a call of a holder that, once the address is out, may leave `r`, write the zero, or write another value. A read goes through `rt.Seen`, which records the value it really got and the harness's own `src`, `srcOut` and `quiet` of the model's state. A choice counts against the budget (9, then 12, 15 and 19 for the functions that need more): a branch, a call, a use of `&r`. The model charges the same slots (`cost b i`, read from the SSA).
+
+| id | statement | status | evidence |
+| --- | --- | --- | --- |
+| RZO1 | The listing of `Prog.runs` is exactly the states of `r` that the runs within a budget see at a read, when the search was not cut | Lean | `ResultZeroEscape.Prog.runs_iff`, `reachable_iff`, `mem_exec`, `mem_nexts` |
+| RZO2 | The state that the rule reports (`St.reads`) is listed at some read exactly when some run within the budget reads it, and a listed one is a report | Lean | `ResultZeroEscape.Prog.runs_iff_returns`, `Prog.reports_of_runs` |
+| RZO3 | What the real runs see at each read is exactly what the model lists. Every branch of P* is a free choice, so no state of the model is out of reach of a run | Diff | `TestResultZeroEscapeMatchesRuns`, and the fixed programs, whose reads are worked out by hand |
+| RZO4 | A run that reads the zero of a store, with the address out when the store ran and no code since, is a store the analyzer reports. A store the analyzer reports in a program that passes `Prog.wf` is read so by some run, on a budget up to 19 | Diff | the same test (`leanOracleEscMaxUndecided: 0`) |
+| RZO5 | A branch whose two arms meet at once has no slot in the model, so P writes `n++` in the arm of a `continue`, and a `select` is a call with no branch. A rewrite that kept the branch would count a choice that the model has not | Diff | the generator, `render` of `continue`; the budget comparison of every function |
+| RZO6 | After a closure that only loads, the address is where it was: P* does not replace `holder.f` there. The model's "once out, always out" is the hypothesis, and P* keeps the holder as the model has it | Diff, stated gap | `leanEscStarSteps`, "loadClosure" |
+| RZO7 | Not run: a function with a `defer` (a deferred call runs at the return, and the model puts it at the statement), and a function that stores `r` into itself (`copyBack`, or a return of `r` in a function with a named result): the model reads that store as a store of another value on purpose, and a real self-copy keeps what `r` holds | Stated gap | the share of each is logged by the test. `TestResultZeroEscapeAgreesWithLean` still holds the rule to the model on them |
