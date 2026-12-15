@@ -6,7 +6,7 @@
 // holds the answer to what checkResultZero reports at each store into the
 // variable.
 //
-//declscope:namespace lean
+//declscope:namespace leanEsc
 package internal
 
 import (

@@ -8,7 +8,7 @@
 // of a pointer, mo.Ok(v) for `&T{}` and the zero Result for nil. A return of
 // a Result is a use, and the analyzer reports it at the return's position.
 //
-//declscope:namespace lean
+//declscope:namespace leanNil
 package internal
 
 import (
@@ -23,9 +23,9 @@ import (
 	"github.com/mpyw/molint/internal/rule"
 )
 
-// leanResultHeader is what each generated package declares. The one
+// leanNilResultHeader is what each generated package declares. The one
 // placeholder is the package name.
-const leanResultHeader = `package %s
+const leanNilResultHeader = `package %s
 
 import "github.com/samber/mo"
 
@@ -35,16 +35,16 @@ func f() mo.Result[int] { return mo.Ok(1) }
 
 `
 
-// leanMoPath is the import path of samber/mo, from the stub the analyzer's
+// leanNilMoPath is the import path of samber/mo, from the stub the analyzer's
 // own tests use.
-const leanMoPath = "github.com/samber/mo"
+const leanNilMoPath = "github.com/samber/mo"
 
 // leanNilResult is the dialect of result-zero: a mo.Result, and its zero.
 var leanNilResult = &leanNilDialect{
 	rule:   rule.ResultZero,
 	prefix: "rz",
 	fixed:  "rzfixed",
-	header: leanResultHeader,
+	header: leanNilResultHeader,
 	source: strings.NewReplacer(
 		"*T", "mo.Result[int]",
 		"&T{}", "mo.Ok(2)",
@@ -53,7 +53,7 @@ var leanNilResult = &leanNilDialect{
 	is: func(t types.Type) bool {
 		n, ok := t.(*types.Named)
 
-		return ok && n.Obj().Name() == "Result" && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == leanMoPath
+		return ok && n.Obj().Name() == "Result" && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == leanNilMoPath
 	},
 	leaf: func(v ssa.Value) string {
 		switch v := v.(type) {
@@ -63,7 +63,7 @@ var leanNilResult = &leanNilDialect{
 				return "bad"
 			}
 		case *ssa.Call:
-			if leanIsMoBuilder(v) {
+			if leanNilIsMoBuilder(v) {
 				return "built"
 			}
 
@@ -76,8 +76,8 @@ var leanNilResult = &leanNilDialect{
 	},
 	setup: func(t *testing.T, dir string) {
 		t.Helper()
-		src := filepath.Join("..", "testdata", "src", filepath.FromSlash(leanMoPath))
-		dst := filepath.Join(dir, "src", filepath.FromSlash(leanMoPath))
+		src := filepath.Join("..", "testdata", "src", filepath.FromSlash(leanNilMoPath))
+		dst := filepath.Join(dir, "src", filepath.FromSlash(leanNilMoPath))
 		if err := os.MkdirAll(dst, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -97,9 +97,9 @@ var leanNilResult = &leanNilDialect{
 	},
 }
 
-// leanIsMoBuilder reports whether c calls mo.Ok or mo.Err, which make a
+// leanNilIsMoBuilder reports whether c calls mo.Ok or mo.Err, which make a
 // Result that is not the zero constant.
-func leanIsMoBuilder(c *ssa.Call) bool {
+func leanNilIsMoBuilder(c *ssa.Call) bool {
 	fn := c.Call.StaticCallee()
 	if fn == nil {
 		return false
@@ -108,7 +108,7 @@ func leanIsMoBuilder(c *ssa.Call) bool {
 		fn = origin
 	}
 
-	return fn.Pkg != nil && fn.Pkg.Pkg.Path() == leanMoPath && (fn.Name() == "Ok" || fn.Name() == "Err")
+	return fn.Pkg != nil && fn.Pkg.Pkg.Path() == leanNilMoPath && (fn.Name() == "Ok" || fn.Name() == "Err")
 }
 
 func TestResultZeroAgreesWithLean(t *testing.T) { leanNilAgrees(t, leanNilResult) }

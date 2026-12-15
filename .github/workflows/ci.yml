@@ -35,6 +35,17 @@ jobs:
       - name: Run declscope
         run: declscope ./...
 
+      # The steps above and the Lint job build no file behind the leanmodel
+      # tag, so the differential tests, the oracle and their runtime are held
+      # to the same lint, shrink and self-check here, in the same order.
+      - name: Lint the leanmodel tests
+        env:
+          GOFLAGS: -tags=leanmodel
+        run: |
+          golangci-lint run --timeout=5m --build-tags leanmodel ./...
+          declscope shrink ./...
+          declscope ./...
+
   test:
     name: Test
     runs-on: ubuntu-latest

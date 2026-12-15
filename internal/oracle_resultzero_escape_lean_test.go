@@ -39,7 +39,7 @@
 // the store-back as a store of another value on purpose, and a real self-copy
 // keeps what r holds). Their share is logged.
 //
-//declscope:namespace leanOracle
+//declscope:namespace leanEsc
 package internal
 
 import (
@@ -51,29 +51,29 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/tools/go/analysis/analysistest"
+
 	"github.com/mpyw/molint/internal/leanmodel"
 	"github.com/mpyw/molint/internal/leanmodel/rt"
-
-	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// leanOracleEscBudget is how many choices a run may make: branches, and code
-// that runs. leanOracleEscDeepBudgets are the budgets that the functions
+// leanEscOracleBudget is how many choices a run may make: branches, and code
+// that runs. leanEscOracleDeepBudgets are the budgets that the functions
 // whose stores the analyzer reports and no run read, run on after the first.
-const leanOracleEscBudget = 9
+const leanEscOracleBudget = 9
 
-var leanOracleEscDeepBudgets = []int{12, 15, 19}
+var leanEscOracleDeepBudgets = []int{12, 15, 19}
 
-// leanOracleEscSkipKinds are the kinds of statement the oracle does not run.
-var leanOracleEscSkipKinds = []string{"defer", "deferPass", "defer literal"}
+// leanEscOracleSkipKinds are the kinds of statement the oracle does not run.
+var leanEscOracleSkipKinds = []string{"defer", "deferPass", "defer literal"}
 
-var leanOracleEscFlavor = &leanOracleFlavor{
+var leanEscOracleFlavor = &leanOracleFlavor{
 	header: leanEscStarHeader, mo: true, verbatim: true, esc: true,
 	args: "false, 0, nil, T{}, nil",
 }
 
-// leanOracleEscAnswer is what the Lean model says of the runs of a function.
-type leanOracleEscAnswer struct {
+// leanEscOracleAnswer is what the Lean model says of the runs of a function.
+type leanEscOracleAnswer struct {
 	Cut   bool `json:"cut"`
 	Reads []struct {
 		Slot   [2]int  `json:"slot"`
@@ -84,39 +84,39 @@ type leanOracleEscAnswer struct {
 	} `json:"reads"`
 }
 
-// leanOracleEscSeen is what a read sees: rt.Read with the line of the read
+// leanEscOracleSeen is what a read sees: rt.Read with the line of the read
 // and of the store counted from the line of the function.
-type leanOracleEscSeen = rt.Read
+type leanEscOracleSeen = rt.Read
 
-// leanOracleEscCase is a function of the oracle, as it was held to the runs.
-type leanOracleEscCase struct {
+// leanEscOracleCase is a function of the oracle, as it was held to the runs.
+type leanEscOracleCase struct {
 	*leanEscCase
 	// model and real are what the Lean model and the generated program see at
 	// the reads of the function.
-	model, real map[leanOracleEscSeen]bool
+	model, real map[leanEscOracleSeen]bool
 	cut         int
 	// deepened is whether the function ran on a larger budget than the first.
 	deepened bool
 }
 
-// leanOracleEscModel reads what the model lists, with the lines of the
+// leanEscOracleModel reads what the model lists, with the lines of the
 // function.
-func leanOracleEscModel(t *testing.T, c *leanEscCase, raw json.RawMessage) map[leanOracleEscSeen]bool {
+func leanEscOracleModel(t *testing.T, c *leanEscCase, raw json.RawMessage) map[leanEscOracleSeen]bool {
 	t.Helper()
-	var a leanOracleEscAnswer
+	var a leanEscOracleAnswer
 	if err := json.Unmarshal(raw, &a); err != nil {
 		t.Fatalf("the Lean model answered %s: %v", raw, err)
 	}
 	if a.Cut {
 		t.Errorf("%s.%s: the Lean search was cut by its fuel", c.pkg, c.name)
 	}
-	out := make(map[leanOracleEscSeen]bool)
+	out := make(map[leanEscOracleSeen]bool)
 	for _, rd := range a.Reads {
 		line, ok := c.readLine[rd.Slot]
 		if !ok {
 			t.Fatalf("%s.%s: the model reads at slot %v, which is no read", c.pkg, c.name, rd.Slot)
 		}
-		seen := leanOracleEscSeen{Line: line - c.start, Zero: rd.Zero, SrcOut: rd.SrcOut, Quiet: rd.Quiet}
+		seen := leanEscOracleSeen{Line: line - c.start, Zero: rd.Zero, SrcOut: rd.SrcOut, Quiet: rd.Quiet}
 		if rd.Src != nil {
 			src, ok := c.storeLine[*rd.Src]
 			if !ok {
@@ -130,9 +130,9 @@ func leanOracleEscModel(t *testing.T, c *leanEscCase, raw json.RawMessage) map[l
 	return out
 }
 
-// leanOracleEscRound runs the functions on a budget, asks the model the same,
+// leanEscOracleRound runs the functions on a budget, asks the model the same,
 // and returns each function with both.
-func leanOracleEscRound(t *testing.T, cases []*leanEscCase, budget int) []*leanOracleEscCase {
+func leanEscOracleRound(t *testing.T, cases []*leanEscCase, budget int) []*leanEscOracleCase {
 	t.Helper()
 	byPkg := make(map[string]map[string]string)
 	for _, c := range cases {
@@ -146,7 +146,7 @@ func leanOracleEscRound(t *testing.T, cases []*leanEscCase, budget int) []*leanO
 		pkgs = append(pkgs, leanOraclePackage{name: pkg, funcs: byPkg[pkg]})
 	}
 	exploreStart := time.Now()
-	reports := leanOracleExplore(t, leanOracleEscFlavor, pkgs, budget)
+	reports := leanOracleExplore(t, leanEscOracleFlavor, pkgs, budget)
 	t.Logf("budget %d: the generated programs took %s", budget, time.Since(exploreStart).Round(time.Millisecond))
 	requests := make([]map[string]any, len(cases))
 	for i, c := range cases {
@@ -158,25 +158,25 @@ func leanOracleEscRound(t *testing.T, cases []*leanEscCase, budget int) []*leanO
 	askStart := time.Now()
 	answers := leanmodel.Ask(t, requests)
 	t.Logf("budget %d: the Lean model took %s for %d functions", budget, time.Since(askStart).Round(time.Millisecond), len(requests))
-	out := make([]*leanOracleEscCase, len(cases))
+	out := make([]*leanEscOracleCase, len(cases))
 	for i, c := range cases {
 		rep, ok := reports[c.pkg+"."+c.name]
 		if !ok {
 			t.Fatalf("%s.%s: the generated program reported nothing", c.pkg, c.name)
 		}
-		oc := &leanOracleEscCase{leanEscCase: c, real: make(map[leanOracleEscSeen]bool), cut: rep.Cut}
+		oc := &leanEscOracleCase{leanEscCase: c, real: make(map[leanEscOracleSeen]bool), cut: rep.Cut}
 		for _, rd := range rep.Reads {
 			oc.real[rd] = true
 		}
-		oc.model = leanOracleEscModel(t, c, answers[i])
+		oc.model = leanEscOracleModel(t, c, answers[i])
 		out[i] = oc
 	}
 
 	return out
 }
 
-// leanOracleEscShow lists a set of what reads saw, by line.
-func leanOracleEscShow(s map[leanOracleEscSeen]bool) string {
+// leanEscOracleShow lists a set of what reads saw, by line.
+func leanEscOracleShow(s map[leanEscOracleSeen]bool) string {
 	var out []string
 	for rd := range s {
 		out = append(out, fmt.Sprintf("line %d: zero %v, store at line %d, address out %v, no code since %v",
@@ -187,9 +187,9 @@ func leanOracleEscShow(s map[leanOracleEscSeen]bool) string {
 	return strings.Join(out, "\n  ")
 }
 
-// leanOracleEscCompare holds what the runs saw to what the model lists. Every
+// leanEscOracleCompare holds what the runs saw to what the model lists. Every
 // branch of the oracle's text is a free choice, so the two are equal.
-func leanOracleEscCompare(t *testing.T, results []*leanOracleEscCase) {
+func leanEscOracleCompare(t *testing.T, results []*leanEscOracleCase) {
 	t.Helper()
 	bad := 0
 	for _, r := range results {
@@ -198,7 +198,7 @@ func leanOracleEscCompare(t *testing.T, results []*leanOracleEscCase) {
 		}
 		bad++
 		if len(r.f.text) < 330 {
-			var missing, extra = map[leanOracleEscSeen]bool{}, map[leanOracleEscSeen]bool{}
+			var missing, extra = map[leanEscOracleSeen]bool{}, map[leanEscOracleSeen]bool{}
 			for rd := range r.real {
 				if !r.model[rd] {
 					extra[rd] = true
@@ -210,7 +210,7 @@ func leanOracleEscCompare(t *testing.T, results []*leanOracleEscCase) {
 				}
 			}
 			t.Errorf("%s.%s: the runs and the model see different reads (%d runs cut)\nonly the runs:\n  %s\nonly the model:\n  %s\n%s\n%s\n%v %+v",
-				r.pkg, r.name, r.cut, leanOracleEscShow(extra), leanOracleEscShow(missing), r.f.text, r.f.star, r.cost, r.prog.Blocks)
+				r.pkg, r.name, r.cut, leanEscOracleShow(extra), leanEscOracleShow(missing), r.f.text, r.f.star, r.cost, r.prog.Blocks)
 		}
 	}
 	if bad > 0 {
@@ -220,7 +220,7 @@ func leanOracleEscCompare(t *testing.T, results []*leanOracleEscCase) {
 
 // reads reports whether a run saw the zero that the store at slot wrote, with
 // the address out when it ran and no code since.
-func (r *leanOracleEscCase) reads(slot [2]int) bool {
+func (r *leanEscOracleCase) reads(slot [2]int) bool {
 	line := r.storeLine[slot] - r.start
 	for rd := range r.real {
 		if rd.Zero && rd.Src == line && rd.SrcOut && rd.Quiet {
@@ -234,7 +234,7 @@ func (r *leanOracleEscCase) reads(slot [2]int) bool {
 // leanOracleEscStores lists the slots of the stores the analyzer reports, and
 // of those that no run read, in a function that passes Prog.wf and so has a
 // report with no run only because the budget is short.
-func (r *leanOracleEscCase) unread() [][2]int {
+func (r *leanEscOracleCase) unread() [][2]int {
 	var out [][2]int
 	for slot := range r.stores {
 		if r.goReported[slot] && !r.reads(slot) {
@@ -245,11 +245,11 @@ func (r *leanOracleEscCase) unread() [][2]int {
 	return out
 }
 
-// leanOracleEscAnalyzer holds the analyzer to the runs. A store that a run
+// leanEscOracleAnalyzer holds the analyzer to the runs. A store that a run
 // read as the report says is reported (a run is a witness, whatever the
 // program). A store that the analyzer reports and no run read is a false
 // positive, unless the program fails Prog.wf, or the budget is short.
-func leanOracleEscAnalyzer(t *testing.T, results []*leanOracleEscCase) (pending []*leanEscCase) {
+func leanEscOracleAnalyzer(t *testing.T, results []*leanEscOracleCase) (pending []*leanEscCase) {
 	t.Helper()
 	bad := 0
 	for _, r := range results {
@@ -273,63 +273,63 @@ func leanOracleEscAnalyzer(t *testing.T, results []*leanOracleEscCase) (pending 
 	return pending
 }
 
-// leanOracleEscWant is what a read of a fixed program sees, worked out by
+// leanEscOracleWant is what a read of a fixed program sees, worked out by
 // hand: the value, whether a store wrote it, and what the harness says.
-type leanOracleEscWant struct {
+type leanEscOracleWant struct {
 	zero, store, srcOut, quiet bool
 }
 
-// leanOracleEscFixed is the programs whose reads are worked out by hand, by
+// leanEscOracleFixed is the programs whose reads are worked out by hand, by
 // the statements of the function, with the reads in the order of the source.
 // A function ends in `return r`, which is a read. A program has at most one
 // store, and a store of another value than the zero calls its constructor, which
 // is code that runs.
-var leanOracleEscFixed = []struct {
+var leanEscOracleFixed = []struct {
 	name  string
 	body  []string
-	reads [][]leanOracleEscWant
+	reads [][]leanEscOracleWant
 }{
 	// Nothing ran between the store and the read, and the address was out first.
-	{"store after hold", []string{"hold", "storeZero"}, [][]leanOracleEscWant{
+	{"store after hold", []string{"hold", "storeZero"}, [][]leanEscOracleWant{
 		{{true, true, true, true}},
 	}},
-	{"store before hold", []string{"storeZero", "hold"}, [][]leanOracleEscWant{
+	{"store before hold", []string{"storeZero", "hold"}, [][]leanEscOracleWant{
 		{{true, true, false, true}},
 	}},
 	// A call may leave r, or write the zero or another value through the address.
-	{"call after store", []string{"hold", "storeZero", "call"}, [][]leanOracleEscWant{
+	{"call after store", []string{"hold", "storeZero", "call"}, [][]leanEscOracleWant{
 		{{true, true, true, false}, {true, false, true, false}, {false, false, true, false}},
 	}},
-	{"call with the address in", []string{"hold", "call"}, [][]leanOracleEscWant{
+	{"call with the address in", []string{"hold", "call"}, [][]leanEscOracleWant{
 		{{true, false, false, false}, {false, false, false, false}},
 	}},
 	// A call that the address is not out for leaves r.
-	{"call before hold", []string{"storeZero", "call", "hold"}, [][]leanOracleEscWant{
+	{"call before hold", []string{"storeZero", "call", "hold"}, [][]leanEscOracleWant{
 		{{true, true, false, false}},
 	}},
-	{"pass", []string{"pass"}, [][]leanOracleEscWant{
+	{"pass", []string{"pass"}, [][]leanEscOracleWant{
 		{{true, false, false, false}, {false, false, false, false}},
 	}},
-	{"two reads", []string{"hold", "storeZero", "read", "call"}, [][]leanOracleEscWant{
+	{"two reads", []string{"hold", "storeZero", "read", "call"}, [][]leanEscOracleWant{
 		{{true, true, true, true}},
 		{{true, true, true, false}, {true, false, true, false}, {false, false, true, false}},
 	}},
 	// A store of another value is read as it is, and a later call may undo it.
-	{"another value", []string{"hold", "storeOk", "read", "call"}, [][]leanOracleEscWant{
+	{"another value", []string{"hold", "storeOk", "read", "call"}, [][]leanEscOracleWant{
 		{{false, true, true, true}},
 		{{false, true, true, false}, {true, false, true, false}, {false, false, true, false}},
 	}},
 	// Code that only loads leaves the address where it was.
-	{"a closure that loads", []string{"hold", "storeZero", "loadClosure"}, [][]leanOracleEscWant{
+	{"a closure that loads", []string{"hold", "storeZero", "loadClosure"}, [][]leanEscOracleWant{
 		{{true, true, true, true}},
 	}},
 }
 
-// leanOracleEscFixedFuncs is the fixed programs as generated functions. The
+// leanEscOracleFixedFuncs is the fixed programs as generated functions. The
 // package of them is the last.
-func leanOracleEscFixedFuncs() []leanEscFunc {
+func leanEscOracleFixedFuncs() []leanEscFunc {
 	var out []leanEscFunc
-	for _, fx := range leanOracleEscFixed {
+	for _, fx := range leanEscOracleFixed {
 		var body []leanEscNode
 		for _, k := range fx.body {
 			body = append(body, leanEscStep(k))
@@ -342,17 +342,17 @@ func leanOracleEscFixedFuncs() []leanEscFunc {
 	return out
 }
 
-// leanOracleEscCheckFixed holds what the runs of each fixed program saw to what
+// leanEscOracleCheckFixed holds what the runs of each fixed program saw to what
 // is worked out by hand.
-func leanOracleEscCheckFixed(t *testing.T, results []*leanOracleEscCase) {
+func leanEscOracleCheckFixed(t *testing.T, results []*leanEscOracleCase) {
 	t.Helper()
-	got := make(map[string]*leanOracleEscCase)
+	got := make(map[string]*leanEscOracleCase)
 	for _, r := range results {
 		if r.f.family == "fixed" {
 			got[r.name] = r
 		}
 	}
-	for i, fx := range leanOracleEscFixed {
+	for i, fx := range leanEscOracleFixed {
 		r := got[fmt.Sprintf("RZ%d", i)]
 		if r == nil {
 			t.Errorf("fixed program %q was not run", fx.name)
@@ -367,26 +367,26 @@ func leanOracleEscCheckFixed(t *testing.T, results []*leanOracleEscCase) {
 		}
 		slices.Sort(lines)
 		if len(lines) != len(fx.reads) {
-			t.Errorf("fixed program %q: reads on %d lines, want %d\n%s", fx.name, len(lines), len(fx.reads), leanOracleEscShow(r.real))
+			t.Errorf("fixed program %q: reads on %d lines, want %d\n%s", fx.name, len(lines), len(fx.reads), leanEscOracleShow(r.real))
 
 			continue
 		}
 		for j, want := range fx.reads {
-			saw := make(map[leanOracleEscWant]bool)
+			saw := make(map[leanEscOracleWant]bool)
 			for rd := range r.real {
 				if rd.Line == lines[j] {
-					saw[leanOracleEscWant{rd.Zero, rd.Src != 0, rd.SrcOut, rd.Quiet}] = true
+					saw[leanEscOracleWant{rd.Zero, rd.Src != 0, rd.SrcOut, rd.Quiet}] = true
 				}
 			}
-			if !maps.Equal(saw, leanOracleEscSet(want)) {
+			if !maps.Equal(saw, leanEscOracleSet(want)) {
 				t.Errorf("fixed program %q, read %d: the runs saw %v, want %v", fx.name, j+1, saw, want)
 			}
 		}
 	}
 }
 
-func leanOracleEscSet(ws []leanOracleEscWant) map[leanOracleEscWant]bool {
-	out := make(map[leanOracleEscWant]bool)
+func leanEscOracleSet(ws []leanEscOracleWant) map[leanEscOracleWant]bool {
+	out := make(map[leanEscOracleWant]bool)
 	for _, w := range ws {
 		out[w] = true
 	}
@@ -394,17 +394,17 @@ func leanOracleEscSet(ws []leanOracleEscWant) map[leanOracleEscWant]bool {
 	return out
 }
 
-// leanOracleEscMaxUndecided is how many functions the analyzer reports a store
+// leanEscOracleMaxUndecided is how many functions the analyzer reports a store
 // of where no run on the largest budget read the zero of it, in a program that
 // passes Prog.wf: loops whose reported run is longer than the budget.
-const leanOracleEscMaxUndecided = 0
+const leanEscOracleMaxUndecided = 0
 
 func TestResultZeroEscapeMatchesRuns(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
 	leanEscSetup(t, dir)
 	pkgs := leanEscPackages(leanEscRandomPackages, leanEscPerPackage)
-	pkgs = append(pkgs, leanOracleEscFixedFuncs())
+	pkgs = append(pkgs, leanEscOracleFixedFuncs())
 	funcs, paths := leanEscWriteSources(t, dir, pkgs)
 	sink := &leanEscSink{packages: make(map[string]*leanEscPackage)}
 	analysistest.Run(t, dir, leanEscProbe(sink), paths...)
@@ -422,7 +422,7 @@ func TestResultZeroEscapeMatchesRuns(t *testing.T) {
 		switch {
 		case c.f.star == "":
 			notRun["a function with no text of its own for the oracle"]++
-		case c.usesAny(leanOracleEscSkipKinds...):
+		case c.usesAny(leanEscOracleSkipKinds...):
 			notRun["a function with a defer"]++
 		case c.selfCopy:
 			notRun["a function that stores r into itself"]++
@@ -440,33 +440,33 @@ func TestResultZeroEscapeMatchesRuns(t *testing.T) {
 		t.Logf("outside the model %5d: %s", skipped[why], why)
 	}
 
-	results := leanOracleEscRound(t, cases, leanOracleEscBudget)
-	leanOracleEscCompare(t, results)
-	leanOracleEscCheckFixed(t, results)
+	results := leanEscOracleRound(t, cases, leanEscOracleBudget)
+	leanEscOracleCompare(t, results)
+	leanEscOracleCheckFixed(t, results)
 	if t.Failed() {
 		return
 	}
-	pending := leanOracleEscAnalyzer(t, results)
+	pending := leanEscOracleAnalyzer(t, results)
 	deepened := len(pending)
 	for _, r := range results {
 		r.deepened = slices.Contains(pending, r.leanEscCase)
 	}
-	budget := leanOracleEscBudget
-	for _, budget = range leanOracleEscDeepBudgets {
+	budget := leanEscOracleBudget
+	for _, budget = range leanEscOracleDeepBudgets {
 		if len(pending) == 0 {
 			break
 		}
-		deep := leanOracleEscRound(t, pending, budget)
-		leanOracleEscCompare(t, deep)
-		pending = leanOracleEscAnalyzer(t, deep)
+		deep := leanEscOracleRound(t, pending, budget)
+		leanEscOracleCompare(t, deep)
+		pending = leanEscOracleAnalyzer(t, deep)
 	}
 	for _, c := range pending {
 		t.Logf("%s.%s: the analyzer reports a store and no run on %d choices reads its zero\n%s", c.pkg, c.name, budget, c.f.text)
 	}
-	if len(pending) > leanOracleEscMaxUndecided {
-		t.Errorf("%d functions are undecided on %d choices, want at most %d", len(pending), budget, leanOracleEscMaxUndecided)
+	if len(pending) > leanEscOracleMaxUndecided {
+		t.Errorf("%d functions are undecided on %d choices, want at most %d", len(pending), budget, leanEscOracleMaxUndecided)
 	}
-	t.Logf("%d functions needed more than %d choices to read the zero the analyzer reports", deepened, leanOracleEscBudget)
-	leanOracleEscFloors(t, results)
+	t.Logf("%d functions needed more than %d choices to read the zero the analyzer reports", deepened, leanEscOracleBudget)
+	leanEscOracleFloors(t, results)
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }

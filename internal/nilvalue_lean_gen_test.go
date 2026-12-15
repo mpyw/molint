@@ -1,6 +1,6 @@
 //go:build leanmodel
 
-//declscope:namespace lean
+//declscope:namespace leanNil
 package internal
 
 import (

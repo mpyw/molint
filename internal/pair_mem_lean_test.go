@@ -7,7 +7,7 @@
 // return, and holds the answer to what the analyzer reports. It also holds
 // the model's rule to its run semantics, with a bounded search over runs.
 //
-//declscope:namespace lean
+//declscope:namespace leanMem
 package internal
 
 import (

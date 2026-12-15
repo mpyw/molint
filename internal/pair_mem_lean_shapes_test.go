@@ -4,7 +4,7 @@
 // what the model answers: the clauses of Prog.wf, computed a second time,
 // and the shapes the test must have compared.
 //
-//declscope:namespace lean
+//declscope:namespace leanMem
 package internal
 
 import (

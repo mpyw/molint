@@ -5,7 +5,7 @@
 // mo.Result[int], statements that escape its address, store into it, run
 // code or branch, and a read. Each family varies what the rule branches on.
 //
-//declscope:namespace lean
+//declscope:namespace leanEsc
 package internal
 
 import (

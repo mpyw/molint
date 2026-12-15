@@ -7,7 +7,7 @@
 // loops and switches, and stores of nil, &T{}, a call's result, and a
 // parameter.
 //
-//declscope:namespace lean
+//declscope:namespace leanLS
 package internal
 
 import (

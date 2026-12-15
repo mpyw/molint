@@ -9,7 +9,7 @@
 // in the dialect of mo.Result, holds result-zero to the same model
 // (internal/resultzero_lean_test.go).
 //
-//declscope:namespace lean
+//declscope:namespace leanNil
 package internal
 
 import (

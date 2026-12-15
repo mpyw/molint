@@ -3,7 +3,7 @@
 // The shapes the differential test of result-zero after the address escapes
 // must have compared, and how many of each at least.
 //
-//declscope:namespace lean
+//declscope:namespace leanEsc
 package internal
 
 import (

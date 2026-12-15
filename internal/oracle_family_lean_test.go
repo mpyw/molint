@@ -19,6 +19,8 @@
 //     the analyzer reports. And with no other branch, the analyzer reports
 //     exactly those, once the budget is large enough.
 //
+// What the oracle of each rule calls is marked shared.
+//
 //declscope:namespace leanOracle
 package internal
 
@@ -40,6 +42,8 @@ import (
 )
 
 // leanOracleRet is one return of a generated function that the model reads.
+//
+//declscope:shared
 type leanOracleRet struct {
 	pkg, fn string
 	// line is the line of the return in the generated file.
@@ -60,25 +64,35 @@ type leanOracleRet struct {
 }
 
 // leanOracleResult is one return, as it was held to the real runs.
+//
+//declscope:shared
 type leanOracleResult struct {
 	ret *leanOracleRet
 	// model and real are what the Lean model and the generated program hand
 	// back.
 	model, real *leanOracleObserved
 	// checked is whether the function branches on anything but a choice.
+	//
+	//declscope:private
 	checked bool
 	// loose is whether the model reads some code of the function as a store
 	// where the program stores on a condition. The model lists what any run
 	// can hand back, and only that real is in it is claimed (any, not clean).
 	loose bool
 	// cut is how many runs of the function ran past the budget.
+	//
+	//declscope:private
 	cut    int
 	source string
 	// line is the line of the return counted from its function's first.
+	//
+	//declscope:private
 	line int
 }
 
 // leanOracleFamily is the generated functions of one differential test.
+//
+//declscope:shared
 type leanOracleFamily struct {
 	fl *leanOracleFlavor
 	// zero is what a return hands back when it is what the rule reports: the
@@ -119,8 +133,12 @@ type leanOracleFamily struct {
 }
 
 // leanOracleFnInfo is what the probe reads of a function beyond its returns.
+//
+//declscope:shared
 type leanOracleFnInfo struct {
 	// cost is how many calls each block makes.
+	//
+	//declscope:private
 	cost []int
 	// checked is whether the function branches on anything but `cond()`.
 	checked bool
@@ -130,6 +148,8 @@ type leanOracleFnInfo struct {
 }
 
 // leanOracleCalls are the calls of the generated headers that are choices.
+//
+//declscope:shared
 var leanOracleCalls = []string{"cond", "f", "g", "h"}
 
 // leanOracleRead reads the calls and the branches of fn from its SSA. blocks
@@ -164,6 +184,8 @@ func leanOracleRead(fn *ssa.Function, blocks []*ssa.BasicBlock) *leanOracleFnInf
 // leanOracleProbe is the probe of a differential test, which also reads the
 // calls of each generated function. inner is the probe of the test, and
 // generated says which functions it reads.
+//
+//declscope:shared
 func leanOracleProbe(name string, inner *analysis.Analyzer, generated func(*ssa.Function) bool,
 	blocks func(*ssa.Function) []*ssa.BasicBlock, infos map[string]*leanOracleFnInfo, mu *sync.Mutex,
 ) *analysis.Analyzer {
@@ -198,9 +220,13 @@ func leanOracleProbe(name string, inner *analysis.Analyzer, generated func(*ssa.
 
 // leanOracleWant is what the returns of a fixed program hand back, worked out
 // by hand: with a zero value that may come from outside, and with none.
+//
+//declscope:shared
 type leanOracleWant struct{ any, clean leanOracleSet }
 
 // leanOracleSubset reports whether every member of a is in b.
+//
+//declscope:shared
 func leanOracleSubset(a, b leanOracleSet) bool {
 	for k := range a {
 		if !b[k] {
@@ -211,6 +237,7 @@ func leanOracleSubset(a, b leanOracleSet) bool {
 	return true
 }
 
+//declscope:shared
 func leanOracleShow(s leanOracleSet) string {
 	var out []string
 	for k := range s {
@@ -224,6 +251,8 @@ func leanOracleShow(s leanOracleSet) string {
 // run is the test: the first budget on every function, the larger budgets on
 // those where the analyzer reports and no run has handed back the zero value
 // yet, the fixed programs, and the floors.
+//
+//declscope:shared
 func (fam *leanOracleFamily) run(t *testing.T, start time.Time) {
 	t.Helper()
 	names := slices.Sorted(maps.Keys(fam.rets))
@@ -452,6 +481,8 @@ func (fam *leanOracleFamily) checkFixed(t *testing.T, results []*leanOracleResul
 
 // leanOracleShape is a kind of return the oracle must have compared. A
 // family says how many at least.
+//
+//declscope:shared
 type leanOracleShape struct {
 	name string
 	has  func(fam *leanOracleFamily, r *leanOracleResult) bool

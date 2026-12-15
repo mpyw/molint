@@ -12,6 +12,9 @@
 // Run it where a program may be run: locally under `sandbox-exec -f
 // ~/.claude/hooks/nonet.sb`, and in CI as it is.
 //
+// The oracle of each rule lives with the differential test of that rule.
+// What it calls here is marked shared. The rest is this file's own.
+//
 //declscope:namespace leanOracle
 package internal
 
@@ -43,6 +46,8 @@ import (
 // leanOracleBudget is how many calls whose value the analyzer cannot see
 // (`cond()`, `f()`, ...) a run may make. The Lean model counts the same
 // calls (`cost` of `Prog.runs`), so a run that is longer is out of both.
+//
+//declscope:shared
 const leanOracleBudget = 9
 
 // leanOracleDeepBudgets are the budgets the functions that the first could not
@@ -52,11 +57,15 @@ var leanOracleDeepBudgets = []int{15, 21, 27}
 
 // leanOracleFuel is how many states the Lean search may follow. A function
 // has far fewer, and a search that used it up is reported as cut.
+//
+//declscope:shared
 const leanOracleFuel = 2_000_000
 
 // leanOracleFlavor is what the oracle knows of one kind of generated
 // function: the package header, which declares the calls on the runtime, how
 // each parameter type is made, and which record fits each result list.
+//
+//declscope:shared
 type leanOracleFlavor struct {
 	// header is a package up to its functions, with the package name as its
 	// one placeholder.
@@ -216,6 +225,8 @@ func leanOracleUses(body *ast.BlockStmt, name string) bool {
 
 // leanOraclePackage is the functions of one generated package, as the
 // analyzer reads them.
+//
+//declscope:shared
 type leanOraclePackage struct {
 	name string
 	// funcs maps a function name to its source.
@@ -226,6 +237,8 @@ type leanOraclePackage struct {
 // each return, runs each on every sequence of choices that fits the budget,
 // and returns what each handed back, by "package.function". The source goes
 // into a module of its own under t.TempDir().
+//
+//declscope:shared
 func leanOracleExplore(t *testing.T, fl *leanOracleFlavor, pkgs []leanOraclePackage, budget int) map[string]rt.Report {
 	t.Helper()
 	dir := t.TempDir()
@@ -381,6 +394,8 @@ func leanOracleCopyMo(t *testing.T, dst string) {
 
 // leanOracleStarts is the line of `func name(` of each function in the file
 // of a package, from 1.
+//
+//declscope:shared
 func leanOracleStarts(t *testing.T, dir, pkg string) map[string]int {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(dir, "src", pkg, pkg+".go"))
@@ -402,15 +417,20 @@ func leanOracleStarts(t *testing.T, dir, pkg string) map[string]int {
 // leanOracleSet is a set of what a return handed back: [first result is the
 // zero value, second result is bad]. A function with one result has the
 // second always false.
+//
+//declscope:shared
 type leanOracleSet map[[2]bool]bool
 
 // leanOracleObserved is what the runs of one return handed back. clean holds
 // the runs that took no bad value from outside, so that a bad result in them
 // came from a constant.
+//
+//declscope:shared
 type leanOracleObserved struct {
 	any, clean leanOracleSet
 }
 
+//declscope:shared
 func leanOracleObserve(r rt.Report, line int) *leanOracleObserved {
 	o := &leanOracleObserved{any: make(leanOracleSet), clean: make(leanOracleSet)}
 	for _, ob := range r.Obs {
@@ -425,4 +445,17 @@ func leanOracleObserve(r rt.Report, line int) *leanOracleObserved {
 	}
 
 	return o
+}
+
+// leanOracleVals writes a set of values: "nil" is the zero value, and "val"
+// is not.
+//
+//declscope:shared
+func leanOracleVals(vals ...string) leanOracleSet {
+	set := make(leanOracleSet)
+	for _, v := range vals {
+		set[[2]bool{v == "nil", false}] = true
+	}
+
+	return set
 }

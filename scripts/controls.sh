@@ -630,7 +630,7 @@ control "a branch on a value is taken for a choice" internal/oracle_family_lean_
     's/\t\t\t\t\tinfo\.checked = true/\t\t\t\t\tinfo.checked = false/' \
     "${pairorc[@]}"
 control "the recorder of the return store runs before the deferred literals" internal/oracle_returnstore_lean_test.go \
-    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanOracleRSLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanOracleRSLine), 1)/' \
+    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanRSOracleLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanRSOracleLine), 1)/' \
     "${rsorc[@]}"
 
 # The oracle of the local store rule (TestLocalStoreMatchesRuns). The run

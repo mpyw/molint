@@ -9,6 +9,8 @@
 // once for every sequence of choices, depth first, and records the values
 // that each return statement hands back. The Lean model says which values a
 // run can hand back, and the test holds the two sets together.
+//
+//declscope:ignore overexported // the generated programs import rt from a module of their own and call these
 package rt
 
 import (

@@ -7,7 +7,7 @@
 // proof/Molint/ReturnStore, asks the model whether it reports the return,
 // and holds the answer to what the analyzer reports there.
 //
-//declscope:namespace leanreturnstore
+//declscope:namespace leanRS
 package internal
 
 import (

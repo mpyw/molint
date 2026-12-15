@@ -12,7 +12,7 @@
 // its own, not by the analyzer's Tracer.followed, so the test holds the
 // analyzer's idea of a followed variable to a second reading.
 //
-//declscope:namespace lean
+//declscope:namespace leanLS
 package internal
 
 import (
