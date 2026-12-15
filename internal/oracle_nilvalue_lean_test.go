@@ -7,7 +7,7 @@
 // there. The same test, with a mo.Result in place of a pointer, is the
 // oracle of result-zero.
 //
-//declscope:namespace leanNil
+//declscope:namespace leanNilValue
 package internal
 
 import (
@@ -20,9 +20,9 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// leanNilOracleHeader is a generated package of the nil value rule on the
+// leanNilValueOracleHeader is a generated package of the nil value rule on the
 // runtime: the calls that the generators use, each a choice.
-const leanNilOracleHeader = `package %s
+const leanNilValueOracleHeader = `package %s
 
 import "oracle/rt"
 
@@ -53,16 +53,16 @@ func recP(line int, u *T) *T {
 
 `
 
-// leanNilOracleFlavor is the pointer dialect of the nil value rule.
-var leanNilOracleFlavor = &leanOracleFlavor{
-	header: leanNilOracleHeader,
+// leanNilValueOracleFlavor is the pointer dialect of the nil value rule.
+var leanNilValueOracleFlavor = &leanOracleFlavor{
+	header: leanNilValueOracleHeader,
 	rec:    map[string]string{"*T": "recP"},
 	arg:    map[string]string{"*T": "pIn()", "bool": "kIn()"},
 	unused: map[string]string{"*T": "nil", "bool": "false"},
 }
 
-// leanNilOracleResultHeader is the same in the dialect of result-zero.
-const leanNilOracleResultHeader = `package %s
+// leanNilValueOracleResultHeader is the same in the dialect of result-zero.
+const leanNilValueOracleResultHeader = `package %s
 
 import (
 	"oracle/rt"
@@ -95,32 +95,32 @@ func recR(line int, r mo.Result[int]) mo.Result[int] {
 
 `
 
-var leanNilOracleResultFlavor = &leanOracleFlavor{
-	header: leanNilOracleResultHeader,
+var leanNilValueOracleResultFlavor = &leanOracleFlavor{
+	header: leanNilValueOracleResultHeader,
 	rec:    map[string]string{"mo.Result[int]": "recR"},
 	arg:    map[string]string{"mo.Result[int]": "pIn()", "bool": "kIn()"},
 	unused: map[string]string{"mo.Result[int]": "mo.Result[int]{}", "bool": "false"},
 	mo:     true,
 }
 
-// leanNilOracleUse is a use, as proof/Molint/NilValue/Json.lean reads it.
-type leanNilOracleUse struct {
+// leanNilValueOracleUse is a use, as proof/Molint/NilValue/Json.lean reads it.
+type leanNilValueOracleUse struct {
 	Ret   int     `json:"ret"`
 	V     leanRef `json:"v"`
 	Check string  `json:"check"`
 }
 
-// leanNilOracleAnswer is what the model says of the uses of a function.
-type leanNilOracleAnswer struct {
+// leanNilValueOracleAnswer is what the model says of the uses of a function.
+type leanNilValueOracleAnswer struct {
 	Cut    bool       `json:"cut"`
 	Values [][]string `json:"values"`
 }
 
-// leanNilOracleReal is the set of what a value of the model can be, as what
+// leanNilValueOracleReal is the set of what a value of the model can be, as what
 // a return hands back. A value from outside may be the zero value or not. A
 // clean run takes no zero value from outside, so there it is not the zero
 // value, and the one that passed a check against the zero is no run.
-func leanNilOracleReal(values []string) (anySet, clean leanOracleSet) {
+func leanNilValueOracleReal(values []string) (anySet, clean leanOracleSet) {
 	anySet, clean = make(leanOracleSet), make(leanOracleSet)
 	for _, v := range values {
 		switch v {
@@ -141,29 +141,31 @@ func leanNilOracleReal(values []string) (anySet, clean leanOracleSet) {
 	return anySet, clean
 }
 
-func TestNilValueMatchesRuns(t *testing.T) { leanNilOracleAgrees(t, leanNilNil, leanNilOracleFlavor) }
-
-func TestResultZeroMatchesRuns(t *testing.T) {
-	leanNilOracleAgrees(t, leanNilResult, leanNilOracleResultFlavor)
+func TestNilValueMatchesRuns(t *testing.T) {
+	leanNilValueOracleAgrees(t, leanNilValueNil, leanNilValueOracleFlavor)
 }
 
-func leanNilOracleAgrees(t *testing.T, d *leanNilDialect, fl *leanOracleFlavor) {
+func TestResultZeroMatchesRuns(t *testing.T) {
+	leanNilValueOracleAgrees(t, leanNilValueResult, leanNilValueOracleResultFlavor)
+}
+
+func leanNilValueOracleAgrees(t *testing.T, d *leanNilValueDialect, fl *leanOracleFlavor) {
 	start := time.Now()
 	dir := t.TempDir()
 	d.setup(t, dir)
 	sources, paths := d.writeSources(t, dir)
-	sink := &leanNilSink{packages: make(map[string]*leanNilPackage)}
+	sink := &leanNilValueSink{packages: make(map[string]*leanNilValuePackage)}
 	infos := make(map[string]*leanOracleFnInfo)
 	analysistest.Run(t, dir, leanOracleProbe("leanoracle"+d.prefix, d.probe(sink), d.generated, nil, infos, new(sync.Mutex)), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, _ := leanNilCollect(t, sink, sources, paths)
+	cases, _ := leanNilValueCollect(t, sink, sources, paths)
 	fam := &leanOracleFamily{
 		fl: fl, zero: [2]bool{true, false}, sources: sources, infos: infos,
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
-		request: leanNilOracleRequest, model: leanNilOracleModel,
-		fixedPkg: d.fixed, fixed: leanNilOracleFixed(), floors: leanNilOracleFloors,
+		request: leanNilValueOracleRequest, model: leanNilValueOracleModel,
+		fixedPkg: d.fixed, fixed: leanNilValueOracleFixed(), floors: leanNilValueOracleFloors,
 		minFunctions: 3000, minSeveral: 1859, minDeepened: 7,
 	}
 	for _, c := range cases {
@@ -179,14 +181,14 @@ func leanNilOracleAgrees(t *testing.T, d *leanNilDialect, fl *leanOracleFlavor) 
 	fam.run(t, start)
 }
 
-// leanNilOracleRequest asks the Lean model what the returns of a function can
+// leanNilValueOracleRequest asks the Lean model what the returns of a function can
 // hand back.
-func leanNilOracleRequest(_ string, rets []*leanOracleRet, cost []int, budget int) []map[string]any {
-	prog := rets[0].prog.(*leanNilProg)
-	uses := make([]leanNilOracleUse, len(rets))
+func leanNilValueOracleRequest(_ string, rets []*leanOracleRet, cost []int, budget int) []map[string]any {
+	prog := rets[0].prog.(*leanNilValueProg)
+	uses := make([]leanNilValueOracleUse, len(rets))
 	for i, r := range rets {
-		p := r.prog.(*leanNilProg)
-		uses[i] = leanNilOracleUse{Ret: p.Ret, V: p.RetV, Check: p.RetCheck}
+		p := r.prog.(*leanNilValueProg)
+		uses[i] = leanNilValueOracleUse{Ret: p.Ret, V: p.RetV, Check: p.RetCheck}
 	}
 
 	return []map[string]any{{
@@ -195,8 +197,8 @@ func leanNilOracleRequest(_ string, rets []*leanOracleRet, cost []int, budget in
 	}}
 }
 
-func leanNilOracleModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
-	var a leanNilOracleAnswer
+func leanNilValueOracleModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
+	var a leanNilValueOracleAnswer
 	if err := json.Unmarshal(raws[0], &a); err != nil {
 		return nil, false, err
 	}
@@ -205,17 +207,17 @@ func leanNilOracleModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, b
 	}
 	sets := make([]*leanOracleObserved, n)
 	for i, values := range a.Values {
-		anySet, clean := leanNilOracleReal(values)
+		anySet, clean := leanNilValueOracleReal(values)
 		sets[i] = &leanOracleObserved{any: anySet, clean: clean}
 	}
 
 	return sets, a.Cut, nil
 }
 
-// leanNilOracleFixed is what the returns of the fixed programs hand back,
+// leanNilValueOracleFixed is what the returns of the fixed programs hand back,
 // worked out by hand from each program. The returns are in the order they are
 // written.
-func leanNilOracleFixed() map[string][]leanOracleWant {
+func leanNilValueOracleFixed() map[string][]leanOracleWant {
 	both, val := leanOracleVals("nil", "val"), leanOracleVals("val")
 	same := func(s leanOracleSet) leanOracleWant { return leanOracleWant{s, s} }
 
@@ -243,9 +245,9 @@ func leanNilOracleFixed() map[string][]leanOracleWant {
 	}
 }
 
-// leanNilOracleFloors is how many returns of each shape the test must have
+// leanNilValueOracleFloors is how many returns of each shape the test must have
 // compared, a quarter of what the generators gave when it was written.
-var leanNilOracleFloors = map[string]int{
+var leanNilValueOracleFloors = map[string]int{
 	"no other branch, no run hands back the zero value":                                      274,
 	"no other branch, the zero value from constants on a run with no bad value from outside": 360,
 	"no other branch, the zero value only when a bad value came from outside":                358,

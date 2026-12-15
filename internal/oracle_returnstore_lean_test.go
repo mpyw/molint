@@ -13,7 +13,7 @@
 // deferred literal may write the result, so the recorder is the first defer of
 // the function, which runs last.
 //
-//declscope:namespace leanRS
+//declscope:namespace leanReturnStore
 package internal
 
 import (
@@ -29,10 +29,10 @@ import (
 	"github.com/mpyw/molint/internal/leanmodel"
 )
 
-// leanRSOracleHeader is the generated package of the return store on the
+// leanReturnStoreOracleHeader is the generated package of the return store on the
 // runtime: a call whose result the analyzer cannot see is a choice, and nil is
 // the bad value.
-const leanRSOracleHeader = `package %s
+const leanReturnStoreOracleHeader = `package %s
 
 import "oracle/rt"
 
@@ -49,28 +49,28 @@ func sink(*T) {}
 
 `
 
-var leanRSOracleFlavor = &leanOracleFlavor{header: leanRSOracleHeader, verbatim: true}
+var leanReturnStoreOracleFlavor = &leanOracleFlavor{header: leanReturnStoreOracleHeader, verbatim: true}
 
-// leanRSOracleLine is the line the recorder gives the one return of a
+// leanReturnStoreOracleLine is the line the recorder gives the one return of a
 // function.
-const leanRSOracleLine = 1
+const leanReturnStoreOracleLine = 1
 
-// leanRSOracleRecorded puts the recorder at the top of a generated function:
+// leanReturnStoreOracleRecorded puts the recorder at the top of a generated function:
 // what the caller gets is what `p` holds when the last deferred call is done.
-func leanRSOracleRecorded(src string) string {
+func leanReturnStoreOracleRecorded(src string) string {
 	const open = "(p *T) {\n"
-	return strings.Replace(src, open, open+fmt.Sprintf("\tdefer func() { rt.Observe(%d, p == nil, false) }()\n", leanRSOracleLine), 1)
+	return strings.Replace(src, open, open+fmt.Sprintf("\tdefer func() { rt.Observe(%d, p == nil, false) }()\n", leanReturnStoreOracleLine), 1)
 }
 
-// leanRSOracleAnswer is what the model says of the runs of a function.
-type leanRSOracleAnswer struct {
+// leanReturnStoreOracleAnswer is what the model says of the runs of a function.
+type leanReturnStoreOracleAnswer struct {
 	Values []string `json:"values"`
 }
 
-// leanRSOracleReal is the set of what the values of the model are, as what a
+// leanReturnStoreOracleReal is the set of what the values of the model are, as what a
 // return hands back: [the result is nil, false]. A nil that came from outside
 // is a value of the run only when it took a bad value from outside.
-func leanRSOracleReal(values []string) (anySet, clean leanOracleSet) {
+func leanReturnStoreOracleReal(values []string) (anySet, clean leanOracleSet) {
 	anySet, clean = make(leanOracleSet), make(leanOracleSet)
 	for _, v := range values {
 		switch v {
@@ -88,29 +88,29 @@ func leanRSOracleReal(values []string) (anySet, clean leanOracleSet) {
 	return anySet, clean
 }
 
-// leanRSOracleCase is one function, as it was held to its runs.
-type leanRSOracleCase struct {
+// leanReturnStoreOracleCase is one function, as it was held to its runs.
+type leanReturnStoreOracleCase struct {
 	name     string
-	prog     *leanRSProg
+	prog     *leanReturnStoreProg
 	analyzer bool
 	real     *leanOracleObserved
 }
 
 // writes reports whether a deferred literal writes the result.
-func (c *leanRSOracleCase) writes() bool {
+func (c *leanReturnStoreOracleCase) writes() bool {
 	return slices.ContainsFunc(c.prog.Deferred, func(e string) bool { return e != "keeps" })
 }
 
 // nilConst reports whether some run returned the nil constant: a nil on a run
 // that took no bad value from outside.
-func (c *leanRSOracleCase) nilConst() bool { return c.real.clean[[2]bool{true, false}] }
+func (c *leanReturnStoreOracleCase) nilConst() bool { return c.real.clean[[2]bool{true, false}] }
 
 func TestReturnStoreMatchesRuns(t *testing.T) {
 	dir := t.TempDir()
-	sources, pkg := leanRSSources(t, dir)
-	var returns []leanRSReturn
+	sources, pkg := leanReturnStoreSources(t, dir)
+	var returns []leanReturnStoreReturn
 	reported := make(map[token.Pos]bool)
-	analysistest.Run(t, dir, leanRSProbe(&returns, reported), pkg)
+	analysistest.Run(t, dir, leanReturnStoreProbe(&returns, reported), pkg)
 	if t.Failed() {
 		t.FailNow()
 	}
@@ -119,11 +119,11 @@ func TestReturnStoreMatchesRuns(t *testing.T) {
 	}
 	funcs := make(map[string]string)
 	for name, src := range sources {
-		funcs[name] = leanRSOracleRecorded(src)
+		funcs[name] = leanReturnStoreOracleRecorded(src)
 	}
-	reports := leanOracleExplore(t, leanRSOracleFlavor, []leanOraclePackage{{name: pkg, funcs: funcs}}, leanOracleBudget)
+	reports := leanOracleExplore(t, leanReturnStoreOracleFlavor, []leanOraclePackage{{name: pkg, funcs: funcs}}, leanOracleBudget)
 
-	var cases []*leanRSOracleCase
+	var cases []*leanReturnStoreOracleCase
 	var requests []map[string]any
 	for _, r := range returns {
 		if r.prog == nil {
@@ -138,22 +138,22 @@ func TestReturnStoreMatchesRuns(t *testing.T) {
 		if rep.Cut > 0 || rep.Runs == 0 {
 			t.Errorf("%s: %d runs finished and %d ran past the budget, want runs and none cut", r.name, rep.Runs, rep.Cut)
 		}
-		cases = append(cases, &leanRSOracleCase{
-			name: r.name, prog: r.prog, analyzer: reported[r.pos], real: leanOracleObserve(rep, leanRSOracleLine),
+		cases = append(cases, &leanReturnStoreOracleCase{
+			name: r.name, prog: r.prog, analyzer: reported[r.pos], real: leanOracleObserve(rep, leanReturnStoreOracleLine),
 		})
 		requests = append(requests, map[string]any{"fn": "returnstoreruns", "stored": r.prog.Stored, "deferred": r.prog.Deferred})
 	}
 	for i, raw := range leanmodel.Ask(t, requests) {
-		var a leanRSOracleAnswer
+		var a leanReturnStoreOracleAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
 		c := cases[i]
-		anySet, clean := leanRSOracleReal(a.Values)
+		anySet, clean := leanReturnStoreOracleReal(a.Values)
 		// The function branches on nothing, so the model and the runs have the
 		// same values, and the same on the runs that took no bad value from
 		// outside.
-		if !leanRSOracleEqualSets(c.real.any, anySet) || !leanRSOracleEqualSets(c.real.clean, clean) {
+		if !leanReturnStoreOracleEqualSets(c.real.any, anySet) || !leanReturnStoreOracleEqualSets(c.real.clean, clean) {
 			t.Errorf("%s: the runs hand back %s (with no bad value from outside, %s), and the model lists %s (%s)\n%s",
 				c.name, leanOracleShow(c.real.any), leanOracleShow(c.real.clean), leanOracleShow(anySet), leanOracleShow(clean), sources[c.name])
 		}
@@ -166,16 +166,16 @@ func TestReturnStoreMatchesRuns(t *testing.T) {
 				c.name, c.analyzer, c.nilConst(), sources[c.name])
 		}
 	}
-	leanRSOracleFloors(t, cases)
+	leanReturnStoreOracleFloors(t, cases)
 }
 
-func leanRSOracleEqualSets(a, b leanOracleSet) bool {
+func leanReturnStoreOracleEqualSets(a, b leanOracleSet) bool {
 	return leanOracleSubset(a, b) && leanOracleSubset(b, a)
 }
 
-// leanRSOracleFloors fails the test when a shape that must be compared was
+// leanReturnStoreOracleFloors fails the test when a shape that must be compared was
 // not.
-func leanRSOracleFloors(t *testing.T, cases []*leanRSOracleCase) {
+func leanReturnStoreOracleFloors(t *testing.T, cases []*leanReturnStoreOracleCase) {
 	t.Helper()
 	// Every function of the shape: 3 stored operands, and 1 + 4 + 16 lists.
 	if want := 3 * (1 + 4 + 16); len(cases) != want {
@@ -184,41 +184,41 @@ func leanRSOracleFloors(t *testing.T, cases []*leanRSOracleCase) {
 	floors := []struct {
 		name  string
 		floor int
-		ok    func(c *leanRSOracleCase) bool
+		ok    func(c *leanReturnStoreOracleCase) bool
 	}{
-		{"no deferred literal writes: reported, and a run returns the nil constant", 1, func(c *leanRSOracleCase) bool {
+		{"no deferred literal writes: reported, and a run returns the nil constant", 1, func(c *leanReturnStoreOracleCase) bool {
 			return !c.writes() && c.analyzer && c.nilConst()
 		}},
-		{"no deferred literal writes: silent, and no run returns the nil constant", 1, func(c *leanRSOracleCase) bool {
+		{"no deferred literal writes: silent, and no run returns the nil constant", 1, func(c *leanReturnStoreOracleCase) bool {
 			return !c.writes() && !c.analyzer && !c.nilConst()
 		}},
-		{"no deferred literal writes: silent, and a run returns a nil from outside", 1, func(c *leanRSOracleCase) bool {
+		{"no deferred literal writes: silent, and a run returns a nil from outside", 1, func(c *leanReturnStoreOracleCase) bool {
 			return !c.writes() && !c.analyzer && c.real.any[[2]bool{true, false}] && !c.nilConst()
 		}},
-		{"a deferred literal writes: reported, and no run returns the nil constant", 3, func(c *leanRSOracleCase) bool {
+		{"a deferred literal writes: reported, and no run returns the nil constant", 3, func(c *leanReturnStoreOracleCase) bool {
 			return c.writes() && c.analyzer && !c.nilConst()
 		}},
-		{"a deferred literal writes: silent, and a run returns the nil constant", 3, func(c *leanRSOracleCase) bool {
+		{"a deferred literal writes: silent, and a run returns the nil constant", 3, func(c *leanReturnStoreOracleCase) bool {
 			return c.writes() && !c.analyzer && c.nilConst()
 		}},
-		{"a run returns a nil and a value that is not nil", 5, func(c *leanRSOracleCase) bool {
+		{"a run returns a nil and a value that is not nil", 5, func(c *leanReturnStoreOracleCase) bool {
 			return c.real.any[[2]bool{true, false}] && c.real.any[[2]bool{false, false}]
 		}},
-		{"two deferred literals", 12, func(c *leanRSOracleCase) bool { return len(c.prog.Deferred) == 2 }},
+		{"two deferred literals", 12, func(c *leanReturnStoreOracleCase) bool { return len(c.prog.Deferred) == 2 }},
 	}
 	for _, e := range []string{"keeps", "setsNil", "setsLit", "setsOut"} {
 		floors = append(floors, struct {
 			name  string
 			floor int
-			ok    func(c *leanRSOracleCase) bool
-		}{"a deferred literal " + e, 6, func(c *leanRSOracleCase) bool { return slices.Contains(c.prog.Deferred, e) }})
+			ok    func(c *leanReturnStoreOracleCase) bool
+		}{"a deferred literal " + e, 6, func(c *leanReturnStoreOracleCase) bool { return slices.Contains(c.prog.Deferred, e) }})
 	}
 	for _, s := range []string{"nil", "lit", "out"} {
 		floors = append(floors, struct {
 			name  string
 			floor int
-			ok    func(c *leanRSOracleCase) bool
-		}{"stores " + s, 5, func(c *leanRSOracleCase) bool { return c.prog.Stored == s }})
+			ok    func(c *leanReturnStoreOracleCase) bool
+		}{"stores " + s, 5, func(c *leanReturnStoreOracleCase) bool { return c.prog.Stored == s }})
 	}
 	for _, f := range floors {
 		n := 0

@@ -1,6 +1,6 @@
 //go:build leanmodel
 
-//declscope:namespace leanPair
+//declscope:namespace leanPairing
 package internal
 
 import (
@@ -9,9 +9,9 @@ import (
 	"strings"
 )
 
-// leanPairFixedSource is the program that the analyzer reports wrongly: u and err
+// leanPairingFixedSource is the program that the analyzer reports wrongly: u and err
 // are φs of different blocks, a loop header's and a join's.
-const leanPairFixedSource = `func Mismatched(b bool) (*T, error) {
+const leanPairingFixedSource = `func Mismatched(b bool) (*T, error) {
 	u, err := &T{}, error(nil)
 	for cond() {
 		u, err = nil, &E{}
@@ -23,8 +23,8 @@ const leanPairFixedSource = `func Mismatched(b bool) (*T, error) {
 }
 `
 
-// leanPairGen writes the body of one function.
-type leanPairGen struct {
+// leanPairingGen writes the body of one function.
+type leanPairingGen struct {
 	r *rand.Rand
 	w leanWeights
 	// boolS is true when the second result is a bool, and false for an error.
@@ -33,12 +33,12 @@ type leanPairGen struct {
 	sb     strings.Builder
 }
 
-// leanPairGenerate returns n functions, named F0, F1 and so on, from the seed.
-func leanPairGenerate(seed uint64, n int) []leanFunc {
+// leanPairingGenerate returns n functions, named F0, F1 and so on, from the seed.
+func leanPairingGenerate(seed uint64, n int) []leanFunc {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
 	funcs := make([]leanFunc, n)
 	for i := range funcs {
-		g := &leanPairGen{r: r, w: leanDraw(r), boolS: r.IntN(2) == 0, budget: 3 + r.IntN(26)}
+		g := &leanPairingGen{r: r, w: leanDraw(r), boolS: r.IntN(2) == 0, budget: 3 + r.IntN(26)}
 		name := fmt.Sprintf("F%d", i)
 		funcs[i] = leanFunc{name: name, text: g.function(name)}
 	}
@@ -46,7 +46,7 @@ func leanPairGenerate(seed uint64, n int) []leanFunc {
 	return funcs
 }
 
-func (g *leanPairGen) function(name string) string {
+func (g *leanPairingGen) function(name string) string {
 	second := "error"
 	if g.boolS {
 		second = "bool"
@@ -67,7 +67,7 @@ func (g *leanPairGen) function(name string) string {
 	return g.sb.String()
 }
 
-func (g *leanPairGen) line(depth int, format string, args ...any) {
+func (g *leanPairingGen) line(depth int, format string, args ...any) {
 	g.sb.WriteString(strings.Repeat("\t", depth))
 	fmt.Fprintf(&g.sb, format, args...)
 	g.sb.WriteByte('\n')
@@ -75,7 +75,7 @@ func (g *leanPairGen) line(depth int, format string, args ...any) {
 
 // block writes up to n statements, and reports whether the last one ends the
 // block: a return, or a break.
-func (g *leanPairGen) block(depth int, breakable bool, n int) bool {
+func (g *leanPairingGen) block(depth int, breakable bool, n int) bool {
 	for range n {
 		if g.stmt(depth, breakable) {
 			return true
@@ -85,7 +85,7 @@ func (g *leanPairGen) block(depth int, breakable bool, n int) bool {
 	return false
 }
 
-func (g *leanPairGen) stmt(depth int, breakable bool) bool {
+func (g *leanPairingGen) stmt(depth int, breakable bool) bool {
 	g.budget--
 	w := g.w
 	options := []leanOption{
@@ -124,7 +124,7 @@ func (g *leanPairGen) stmt(depth int, breakable bool) bool {
 }
 
 // assign writes a value into u, into s, into both, or into neither.
-func (g *leanPairGen) assign(depth int) {
+func (g *leanPairingGen) assign(depth int) {
 	switch g.r.IntN(20) {
 	case 0:
 		g.line(depth, "_ = cond()")
@@ -140,7 +140,7 @@ func (g *leanPairGen) assign(depth int) {
 }
 
 // guard writes a call that sets u, and a check of it that leaves.
-func (g *leanPairGen) guard(depth int, breakable bool) {
+func (g *leanPairingGen) guard(depth int, breakable bool) {
 	g.line(depth, "u = f()")
 	if breakable && g.r.IntN(2) == 0 {
 		g.checkBreak(depth)
@@ -150,26 +150,26 @@ func (g *leanPairGen) guard(depth int, breakable bool) {
 }
 
 // checkReturn writes a check of u that returns on one side.
-func (g *leanPairGen) checkReturn(depth int) {
+func (g *leanPairingGen) checkReturn(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth+1, "return u, s")
 	g.line(depth, "}")
 }
 
 // checkBreak writes a check of u that leaves the loop or switch on one side.
-func (g *leanPairGen) checkBreak(depth int) {
+func (g *leanPairingGen) checkBreak(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth+1, "break")
 	g.line(depth, "}")
 }
 
 // checkEmpty writes a check of u that does nothing on either side.
-func (g *leanPairGen) checkEmpty(depth int) {
+func (g *leanPairingGen) checkEmpty(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth, "}")
 }
 
-func (g *leanPairGen) compare() string {
+func (g *leanPairingGen) compare() string {
 	if g.r.IntN(2) == 0 {
 		return "=="
 	}
@@ -178,7 +178,7 @@ func (g *leanPairGen) compare() string {
 }
 
 // branch writes an if, on a call or on a check of u, with or without an else.
-func (g *leanPairGen) branch(depth int, breakable bool) {
+func (g *leanPairingGen) branch(depth int, breakable bool) {
 	switch {
 	case g.w.check > 0 && g.r.IntN(5) == 0:
 		g.line(depth, "if u %s nil {", g.compare())
@@ -194,7 +194,7 @@ func (g *leanPairGen) branch(depth int, breakable bool) {
 }
 
 // loop writes a for loop, and may leave it at once when u is or is not nil.
-func (g *leanPairGen) loop(depth int) {
+func (g *leanPairingGen) loop(depth int) {
 	g.line(depth, "for cond() {")
 	if g.w.check > 0 && g.r.IntN(3) == 0 {
 		g.checkBreak(depth + 1)
@@ -203,7 +203,7 @@ func (g *leanPairGen) loop(depth int) {
 	g.line(depth, "}")
 }
 
-func (g *leanPairGen) switchStmt(depth int) {
+func (g *leanPairingGen) switchStmt(depth int) {
 	g.line(depth, "switch {")
 	g.line(depth, "case cond():")
 	g.block(depth+1, true, 1+g.r.IntN(3))
@@ -217,7 +217,7 @@ func (g *leanPairGen) switchStmt(depth int) {
 }
 
 // pointer is an operand for u. Each call is a new value.
-func (g *leanPairGen) pointer() string {
+func (g *leanPairingGen) pointer() string {
 	w := g.w
 	roll := g.r.IntN(w.nilU + w.litU + w.outU + w.paramU)
 	switch {
@@ -233,7 +233,7 @@ func (g *leanPairGen) pointer() string {
 }
 
 // second is an operand for s.
-func (g *leanPairGen) second() string {
+func (g *leanPairingGen) second() string {
 	w := g.w
 	roll := g.r.IntN(w.badS + w.goodS + w.outS + w.paramS)
 	switch {
@@ -254,7 +254,7 @@ func (g *leanPairGen) second() string {
 	return "e"
 }
 
-func (g *leanPairGen) badSecond() string {
+func (g *leanPairingGen) badSecond() string {
 	if g.boolS {
 		return "true"
 	}
@@ -262,7 +262,7 @@ func (g *leanPairGen) badSecond() string {
 	return "nil"
 }
 
-func (g *leanPairGen) goodSecond() string {
+func (g *leanPairingGen) goodSecond() string {
 	if g.boolS {
 		return "false"
 	}

@@ -6,7 +6,7 @@
 // holds the answer to what checkResultZero reports at each store into the
 // variable.
 //
-//declscope:namespace leanEsc
+//declscope:namespace leanEscape
 package internal
 
 import (
@@ -33,33 +33,33 @@ import (
 )
 
 const (
-	// leanEscRandomPackages packages of leanEscPerPackage random functions
+	// leanEscapeRandomPackages packages of leanEscapePerPackage random functions
 	// each are generated, besides the families that are listed in full.
-	leanEscRandomPackages = 12
-	leanEscPerPackage     = 100
-	// leanEscMaxSkippedPercent is the share of the functions the test may
+	leanEscapeRandomPackages = 12
+	leanEscapePerPackage     = 100
+	// leanEscapeMaxSkippedPercent is the share of the functions the test may
 	// drop, those whose variable is lifted included.
-	leanEscMaxSkippedPercent = 15
+	leanEscapeMaxSkippedPercent = 15
 )
 
-// leanEscMo is where the stub of samber/mo that the analyzer's own tests use
+// leanEscapeMo is where the stub of samber/mo that the analyzer's own tests use
 // is read from, relative to this package.
-const leanEscMo = "../testdata/src/github.com/samber/mo"
+const leanEscapeMo = "../testdata/src/github.com/samber/mo"
 
-// leanEscBlock is a block, as proof/Main.lean reads it.
-type leanEscBlock struct {
+// leanEscapeBlock is a block, as proof/Main.lean reads it.
+type leanEscapeBlock struct {
 	Ops   []string `json:"ops"`
 	Preds []int    `json:"preds"`
 }
 
-type leanEscProg struct {
-	Blocks []leanEscBlock `json:"blocks"`
+type leanEscapeProg struct {
+	Blocks []leanEscapeBlock `json:"blocks"`
 }
 
-// leanEscRead is one generated function as the probe read it.
-type leanEscRead struct {
+// leanEscapeRead is one generated function as the probe read it.
+type leanEscapeRead struct {
 	pkg, name string
-	prog      *leanEscProg
+	prog      *leanEscapeProg
 	// skip is why the function is outside the model, and bad that the SSA
 	// breaks something the model assumes of it.
 	skip, bad string
@@ -83,27 +83,27 @@ type leanEscRead struct {
 	lo, hi token.Pos
 }
 
-// leanEscPackage is what the probe found in one package.
-type leanEscPackage struct {
-	fns []leanEscRead
+// leanEscapePackage is what the probe found in one package.
+type leanEscapePackage struct {
+	fns []leanEscapeRead
 	// reported holds the positions where result-zero reports.
 	reported map[token.Pos]bool
 }
 
-type leanEscSink struct {
+type leanEscapeSink struct {
 	mu       sync.Mutex
-	packages map[string]*leanEscPackage
+	packages map[string]*leanEscapePackage
 }
 
-func (s *leanEscSink) add(path string, p *leanEscPackage) {
+func (s *leanEscapeSink) add(path string, p *leanEscapePackage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.packages[path] = p
 }
 
-// leanEscProbe runs molint on its own pass, with the result-zero reports
+// leanEscapeProbe runs molint on its own pass, with the result-zero reports
 // captured, and reads each generated function from the same SSA.
-func leanEscProbe(sink *leanEscSink) *analysis.Analyzer {
+func leanEscapeProbe(sink *leanEscapeSink) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name:     "leanescprobe",
 		Doc:      "reads generated functions into the Lean model, and runs molint on the same pass",
@@ -113,7 +113,7 @@ func leanEscProbe(sink *leanEscSink) *analysis.Analyzer {
 			if !ok {
 				return nil, ErrRunWithoutSSA
 			}
-			pkg := &leanEscPackage{reported: make(map[token.Pos]bool)}
+			pkg := &leanEscapePackage{reported: make(map[token.Pos]bool)}
 			molint := *pass
 			molint.Report = func(d analysis.Diagnostic) {
 				if strings.HasSuffix(d.Message, " ["+string(rule.ResultZero)+"]") {
@@ -125,7 +125,7 @@ func leanEscProbe(sink *leanEscSink) *analysis.Analyzer {
 			}
 			for _, fn := range info.SrcFuncs {
 				if fn.Parent() == nil && strings.HasPrefix(fn.Name(), "RZ") {
-					pkg.fns = append(pkg.fns, leanEscReadFunc(pass.Pkg.Path(), fn))
+					pkg.fns = append(pkg.fns, leanEscapeReadFunc(pass.Pkg.Path(), fn))
 				}
 			}
 			sink.add(pass.Pkg.Path(), pkg)
@@ -135,9 +135,9 @@ func leanEscProbe(sink *leanEscSink) *analysis.Analyzer {
 	}
 }
 
-// leanEscReadFunc reads the SSA of fn into one program, for the variable `r`.
-func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
-	r := leanEscRead{
+// leanEscapeReadFunc reads the SSA of fn into one program, for the variable `r`.
+func leanEscapeReadFunc(pkg string, fn *ssa.Function) leanEscapeRead {
+	r := leanEscapeRead{
 		pkg: pkg, name: fn.Name(), stores: make(map[[2]int]token.Pos),
 		readLine: make(map[[2]int]int), storeLine: make(map[[2]int]int),
 	}
@@ -168,10 +168,10 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 			blocks = append(blocks, b)
 		}
 	}
-	if r.bad = leanEscEdges(fn); r.bad != "" {
+	if r.bad = leanEscapeEdges(fn); r.bad != "" {
 		return r
 	}
-	prog := &leanEscProg{}
+	prog := &leanEscapeProg{}
 	seenPos := make(map[token.Pos]bool)
 	// The store-back of a self-copy, such as the one a return with a defer
 	// makes, has the position of the return, and the rule reports a zero
@@ -180,7 +180,7 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 	backs := make(map[[2]int]token.Pos)
 	escapes := false
 	for bi, b := range blocks {
-		blk := leanEscBlock{Ops: []string{}, Preds: []int{}}
+		blk := leanEscapeBlock{Ops: []string{}, Preds: []int{}}
 		costs := []int{}
 		for _, p := range b.Preds {
 			pi, ok := idx[p]
@@ -197,7 +197,7 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 			start = slices.Index(b.Instrs, ssa.Instruction(a))
 		}
 		for _, in := range b.Instrs[start:] {
-			op, skip := leanEscOp(a, in)
+			op, skip := leanEscapeOp(a, in)
 			if skip != "" {
 				r.skip = skip
 
@@ -218,10 +218,10 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 			}
 			escapes = escapes || op == "hold" || op == "pass"
 			if op == "read" {
-				r.readLine[[2]int{bi, len(blk.Ops)}] = leanEscReadLine(b, in, line)
+				r.readLine[[2]int{bi, len(blk.Ops)}] = leanEscapeReadLine(b, in, line)
 			}
 			_, branch := in.(*ssa.If)
-			costs = append(costs, leanEscCost(op, branch))
+			costs = append(costs, leanEscapeCost(op, branch))
 			blk.Ops = append(blk.Ops, op)
 		}
 		prog.Blocks = append(prog.Blocks, blk)
@@ -240,9 +240,9 @@ func leanEscReadFunc(pkg string, fn *ssa.Function) leanEscRead {
 	return r
 }
 
-// leanEscReadLine is the line of a read. The load of a named result at a
+// leanEscapeReadLine is the line of a read. The load of a named result at a
 // return has no position, and the return that follows it has the line.
-func leanEscReadLine(b *ssa.BasicBlock, load ssa.Instruction, line func(token.Pos) int) int {
+func leanEscapeReadLine(b *ssa.BasicBlock, load ssa.Instruction, line func(token.Pos) int) int {
 	if load.Pos().IsValid() {
 		return line(load.Pos())
 	}
@@ -253,10 +253,10 @@ func leanEscReadLine(b *ssa.BasicBlock, load ssa.Instruction, line func(token.Po
 	return 0
 }
 
-// leanEscCost is how many choices an instruction makes in a run: a branch is
+// leanEscapeCost is how many choices an instruction makes in a run: a branch is
 // one, and so is each instruction that runs code, since what that code does to
 // r is a choice once the address is out.
-func leanEscCost(op string, branch bool) int {
+func leanEscapeCost(op string, branch bool) int {
 	if branch || op == "call" || op == "pass" {
 		return 1
 	}
@@ -264,9 +264,9 @@ func leanEscCost(op string, branch bool) int {
 	return 0
 }
 
-// leanEscEdges checks the edges the model assumes: Preds and Succs list the
+// leanEscapeEdges checks the edges the model assumes: Preds and Succs list the
 // same edges, as many times each.
-func leanEscEdges(fn *ssa.Function) string {
+func leanEscapeEdges(fn *ssa.Function) string {
 	count := func(list []*ssa.BasicBlock, b *ssa.BasicBlock) int {
 		n := 0
 		for _, x := range list {
@@ -293,11 +293,11 @@ func leanEscEdges(fn *ssa.Function) string {
 	return ""
 }
 
-// leanEscPlainBuiltins are the builtins that run no code of the program.
-var leanEscPlainBuiltins = []string{"append", "cap", "complex", "copy", "imag", "len", "max", "min", "real"}
+// leanEscapePlainBuiltins are the builtins that run no code of the program.
+var leanEscapePlainBuiltins = []string{"append", "cap", "complex", "copy", "imag", "len", "max", "min", "real"}
 
-// leanEscOp is what the instruction is to the model, for the variable a.
-func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
+// leanEscapeOp is what the instruction is to the model, for the variable a.
+func leanEscapeOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 	usesA := false
 	for _, p := range in.Operands(nil) {
 		usesA = usesA || (p != nil && *p == ssa.Value(a))
@@ -310,29 +310,29 @@ func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 	case *ssa.Store:
 		switch {
 		case in.Addr == a:
-			return leanEscStored(a, in.Val)
+			return leanEscapeStored(a, in.Val)
 		case in.Val == a:
 			return "hold", ""
-		case leanEscMayWrite(a, in.Addr):
+		case leanEscapeMayWrite(a, in.Addr):
 			return "call", ""
 		}
 	case *ssa.UnOp:
 		switch {
 		case in.Op == token.ARROW:
 			return "call", ""
-		case in.X == a && leanEscOnlyFeedsStores(a, in):
+		case in.X == a && leanEscapeOnlyFeedsStores(a, in):
 			return "plain", ""
 		case in.X == a:
 			return "read", ""
 		}
 	case *ssa.Call:
-		if b, ok := in.Call.Value.(*ssa.Builtin); ok && slices.Contains(leanEscPlainBuiltins, b.Name()) {
+		if b, ok := in.Call.Value.(*ssa.Builtin); ok && slices.Contains(leanEscapePlainBuiltins, b.Name()) {
 			break
 		}
 
-		return leanEscCall(usesA), ""
+		return leanEscapeCall(usesA), ""
 	case *ssa.Go, *ssa.Defer:
-		return leanEscCall(usesA), ""
+		return leanEscapeCall(usesA), ""
 	case *ssa.RunDefers, *ssa.Send, *ssa.Select:
 		return "call", ""
 	case *ssa.Phi:
@@ -345,7 +345,7 @@ func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 	case *ssa.MakeClosure:
 		// Making a closure runs no code. It takes the address out when the
 		// literal does more with it than load through it.
-		if i := slices.Index(in.Bindings, ssa.Value(a)); i >= 0 && leanEscCapturesAddress(in.Fn.(*ssa.Function).FreeVars[i]) {
+		if i := slices.Index(in.Bindings, ssa.Value(a)); i >= 0 && leanEscapeCapturesAddress(in.Fn.(*ssa.Function).FreeVars[i]) {
 			return "hold", ""
 		}
 
@@ -365,7 +365,7 @@ func leanEscOp(a *ssa.Alloc, in ssa.Instruction) (string, string) {
 	return "plain", ""
 }
 
-func leanEscCall(usesA bool) string {
+func leanEscapeCall(usesA bool) string {
 	if usesA {
 		return "pass"
 	}
@@ -373,9 +373,9 @@ func leanEscCall(usesA bool) string {
 	return "call"
 }
 
-// leanEscStored reads the value a store puts into r. A zero constant is the
+// leanEscapeStored reads the value a store puts into r. A zero constant is the
 // zero Result. A call's result, and a copy of r, are not.
-func leanEscStored(a *ssa.Alloc, v ssa.Value) (string, string) {
+func leanEscapeStored(a *ssa.Alloc, v ssa.Value) (string, string) {
 	switch v := v.(type) {
 	case *ssa.Const:
 		if v.Value == nil {
@@ -392,10 +392,10 @@ func leanEscStored(a *ssa.Alloc, v ssa.Value) (string, string) {
 	return "", fmt.Sprintf("a stored value of kind %T", v)
 }
 
-// leanEscMayWrite reports whether a store through addr may write r: a
+// leanEscapeMayWrite reports whether a store through addr may write r: a
 // pointer of r's type that is not a variable, a global, a field or an
 // element.
-func leanEscMayWrite(a *ssa.Alloc, addr ssa.Value) bool {
+func leanEscapeMayWrite(a *ssa.Alloc, addr ssa.Value) bool {
 	switch addr.(type) {
 	case *ssa.Alloc, *ssa.Global, *ssa.FieldAddr, *ssa.IndexAddr:
 		return false
@@ -404,9 +404,9 @@ func leanEscMayWrite(a *ssa.Alloc, addr ssa.Value) bool {
 	return types.Identical(addr.Type(), a.Type())
 }
 
-// leanEscOnlyFeedsStores reports whether the load is used only to store r
+// leanEscapeOnlyFeedsStores reports whether the load is used only to store r
 // back into r, which is no use of the value.
-func leanEscOnlyFeedsStores(a *ssa.Alloc, load *ssa.UnOp) bool {
+func leanEscapeOnlyFeedsStores(a *ssa.Alloc, load *ssa.UnOp) bool {
 	refs := *load.Referrers()
 	for _, r := range refs {
 		if st, ok := r.(*ssa.Store); !ok || st.Addr != a {
@@ -417,9 +417,9 @@ func leanEscOnlyFeedsStores(a *ssa.Alloc, load *ssa.UnOp) bool {
 	return len(refs) > 0
 }
 
-// leanEscCapturesAddress reports whether a function literal does more with
+// leanEscapeCapturesAddress reports whether a function literal does more with
 // a captured pointer than load through it.
-func leanEscCapturesAddress(v *ssa.FreeVar) bool {
+func leanEscapeCapturesAddress(v *ssa.FreeVar) bool {
 	for _, r := range *v.Referrers() {
 		switch r := r.(type) {
 		case *ssa.UnOp:
@@ -428,7 +428,7 @@ func leanEscCapturesAddress(v *ssa.FreeVar) bool {
 			}
 		case *ssa.MakeClosure:
 			for i, b := range r.Bindings {
-				if b == ssa.Value(v) && leanEscCapturesAddress(r.Fn.(*ssa.Function).FreeVars[i]) {
+				if b == ssa.Value(v) && leanEscapeCapturesAddress(r.Fn.(*ssa.Function).FreeVars[i]) {
 					return true
 				}
 			}
@@ -440,10 +440,10 @@ func leanEscCapturesAddress(v *ssa.FreeVar) bool {
 	return false
 }
 
-// leanEscCase is a function that was compared.
-type leanEscCase struct {
-	leanEscRead
-	f leanEscFunc
+// leanEscapeCase is a function that was compared.
+type leanEscapeCase struct {
+	leanEscapeRead
+	f leanEscapeFunc
 	// wf and model are what the Lean model answers, and goReported what the
 	// analyzer reports, by slot.
 	wf         bool
@@ -451,7 +451,7 @@ type leanEscCase struct {
 	goReported map[[2]int]bool
 }
 
-type leanEscAnswer struct {
+type leanEscapeAnswer struct {
 	Wf       bool     `json:"wf"`
 	Reported [][2]int `json:"reported"`
 }
@@ -459,16 +459,16 @@ type leanEscAnswer struct {
 func TestResultZeroEscapeAgreesWithLean(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	leanEscSetup(t, dir)
-	pkgs := leanEscPackages(leanEscRandomPackages, leanEscPerPackage)
-	funcs, paths := leanEscWriteSources(t, dir, pkgs)
-	sink := &leanEscSink{packages: make(map[string]*leanEscPackage)}
-	analysistest.Run(t, dir, leanEscProbe(sink), paths...)
+	leanEscapeSetup(t, dir)
+	pkgs := leanEscapePackages(leanEscapeRandomPackages, leanEscapePerPackage)
+	funcs, paths := leanEscapeWriteSources(t, dir, pkgs)
+	sink := &leanEscapeSink{packages: make(map[string]*leanEscapePackage)}
+	analysistest.Run(t, dir, leanEscapeProbe(sink), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
 	t.Logf("the analyzer took %s for %d packages", time.Since(start).Round(time.Millisecond), len(paths))
-	cases, skipped := leanEscCollect(t, sink, funcs, paths)
+	cases, skipped := leanEscapeCollect(t, sink, funcs, paths)
 	requests := make([]map[string]any, len(cases))
 	for i, c := range cases {
 		requests[i] = map[string]any{"fn": "resultzeroescape", "prog": c.prog}
@@ -478,7 +478,7 @@ func TestResultZeroEscapeAgreesWithLean(t *testing.T) {
 	answers := leanmodel.Ask(t, requests)
 	t.Logf("the Lean model took %s for %d programs", time.Since(askStart).Round(time.Millisecond), len(requests))
 	for i, raw := range answers {
-		var a leanEscAnswer
+		var a leanEscapeAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -492,7 +492,7 @@ func TestResultZeroEscapeAgreesWithLean(t *testing.T) {
 		for slot, pos := range c.stores {
 			c.goReported[slot] = sink.packages[c.pkg].reported[pos]
 		}
-		if why := leanEscDiffers(c); why != "" {
+		if why := leanEscapeDiffers(c); why != "" {
 			mismatches++
 			if mismatches <= 5 {
 				prog, _ := json.Marshal(c.prog)
@@ -503,20 +503,20 @@ func TestResultZeroEscapeAgreesWithLean(t *testing.T) {
 	if mismatches > 0 {
 		t.Errorf("%d of %d functions differ", mismatches, len(cases))
 	}
-	leanEscUnexpected(t, sink, cases)
-	leanEscFloors(t, cases, skipped)
+	leanEscapeUnexpected(t, sink, cases)
+	leanEscapeFloors(t, cases, skipped)
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }
 
-// leanEscDiffers says how the analyzer and the model differ on a function,
+// leanEscapeDiffers says how the analyzer and the model differ on a function,
 // or what the design says that neither of them does.
-func leanEscDiffers(c *leanEscCase) string {
+func leanEscapeDiffers(c *leanEscapeCase) string {
 	for slot := range c.model {
 		if _, ok := c.stores[slot]; !ok {
 			return fmt.Sprintf("the Lean model reports slot %v, which is no store into r", slot)
 		}
 	}
-	for _, slot := range slices.SortedFunc(maps.Keys(c.stores), leanEscSlotLess) {
+	for _, slot := range slices.SortedFunc(maps.Keys(c.stores), leanEscapeSlotLess) {
 		if c.model[slot] != c.goReported[slot] {
 			return fmt.Sprintf("the store at slot %v: the analyzer reports result-zero %v, the Lean model %v (wf %v)",
 				slot, c.goReported[slot], c.model[slot], c.wf)
@@ -526,7 +526,7 @@ func leanEscDiffers(c *leanEscCase) string {
 		return fmt.Sprintf("the Lean model says wf %v, the generator expects %v", c.wf, c.f.wf)
 	}
 	if c.f.first != nil {
-		slot := leanEscFirstStore(c)
+		slot := leanEscapeFirstStore(c)
 		if c.goReported[slot] != *c.f.first {
 			return fmt.Sprintf("the design says the first store, slot %v, is reported: %v; the analyzer says %v",
 				slot, *c.f.first, c.goReported[slot])
@@ -536,7 +536,7 @@ func leanEscDiffers(c *leanEscCase) string {
 	return ""
 }
 
-func leanEscSlotLess(a, b [2]int) int {
+func leanEscapeSlotLess(a, b [2]int) int {
 	if a[0] != b[0] {
 		return a[0] - b[0]
 	}
@@ -544,8 +544,8 @@ func leanEscSlotLess(a, b [2]int) int {
 	return a[1] - b[1]
 }
 
-// leanEscFirstStore is the slot of the store that comes first in the source.
-func leanEscFirstStore(c *leanEscCase) [2]int {
+// leanEscapeFirstStore is the slot of the store that comes first in the source.
+func leanEscapeFirstStore(c *leanEscapeCase) [2]int {
 	var first [2]int
 	pos := token.NoPos
 	for slot, p := range c.stores {
@@ -557,19 +557,19 @@ func leanEscFirstStore(c *leanEscCase) [2]int {
 	return first
 }
 
-// leanEscSetup copies the stub of samber/mo into the GOPATH dir.
-func leanEscSetup(t *testing.T, dir string) {
+// leanEscapeSetup copies the stub of samber/mo into the GOPATH dir.
+func leanEscapeSetup(t *testing.T, dir string) {
 	t.Helper()
 	to := filepath.Join(dir, "src", "github.com", "samber", "mo")
 	if err := os.MkdirAll(to, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(leanEscMo)
+	entries, err := os.ReadDir(leanEscapeMo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		b, err := os.ReadFile(filepath.Join(leanEscMo, e.Name()))
+		b, err := os.ReadFile(filepath.Join(leanEscapeMo, e.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -579,16 +579,16 @@ func leanEscSetup(t *testing.T, dir string) {
 	}
 }
 
-// leanEscWriteSources writes the generated packages under dir, a GOPATH, and
+// leanEscapeWriteSources writes the generated packages under dir, a GOPATH, and
 // returns each function by "package.function", and the import paths.
-func leanEscWriteSources(t *testing.T, dir string, pkgs [][]leanEscFunc) (map[string]leanEscFunc, []string) {
+func leanEscapeWriteSources(t *testing.T, dir string, pkgs [][]leanEscapeFunc) (map[string]leanEscapeFunc, []string) {
 	t.Helper()
-	funcs := make(map[string]leanEscFunc)
+	funcs := make(map[string]leanEscapeFunc)
 	var paths []string
 	for i, fs := range pkgs {
 		name := fmt.Sprintf("rze%02d", i)
 		var sb strings.Builder
-		fmt.Fprintf(&sb, leanEscHeader, name)
+		fmt.Fprintf(&sb, leanEscapeHeader, name)
 		for _, f := range fs {
 			sb.WriteString(f.text)
 			sb.WriteByte('\n')
@@ -607,12 +607,12 @@ func leanEscWriteSources(t *testing.T, dir string, pkgs [][]leanEscFunc) (map[st
 	return funcs, paths
 }
 
-// leanEscCollect lists the functions the model can read, in a fixed order,
+// leanEscapeCollect lists the functions the model can read, in a fixed order,
 // and counts the others by reason. It fails the test when a function went
 // missing, or the SSA broke what the model assumes.
-func leanEscCollect(t *testing.T, sink *leanEscSink, funcs map[string]leanEscFunc, paths []string) ([]*leanEscCase, map[string]int) {
+func leanEscapeCollect(t *testing.T, sink *leanEscapeSink, funcs map[string]leanEscapeFunc, paths []string) ([]*leanEscapeCase, map[string]int) {
 	t.Helper()
-	var cases []*leanEscCase
+	var cases []*leanEscapeCase
 	skipped := make(map[string]int)
 	seen := make(map[string]bool)
 	for _, path := range paths {
@@ -632,7 +632,7 @@ func leanEscCollect(t *testing.T, sink *leanEscSink, funcs map[string]leanEscFun
 					t.Errorf("%s (%s) is outside the model: %s\n%s", key, f.family, r.skip, f.text)
 				}
 			default:
-				cases = append(cases, &leanEscCase{leanEscRead: r, f: funcs[key]})
+				cases = append(cases, &leanEscapeCase{leanEscapeRead: r, f: funcs[key]})
 			}
 		}
 	}
@@ -641,18 +641,18 @@ func leanEscCollect(t *testing.T, sink *leanEscSink, funcs map[string]leanEscFun
 			t.Fatalf("the probe read no function %s", key)
 		}
 	}
-	slices.SortFunc(cases, func(a, b *leanEscCase) int {
+	slices.SortFunc(cases, func(a, b *leanEscapeCase) int {
 		return strings.Compare(a.pkg+"."+a.name, b.pkg+"."+b.name)
 	})
 
 	return cases, skipped
 }
 
-// leanEscUnexpected fails the test for a result-zero report inside a compared
+// leanEscapeUnexpected fails the test for a result-zero report inside a compared
 // function that is not at a store into r, when the address has escaped. The
 // rule reports where a zero is returned or passed only while r is followed,
 // so after an escape such a report is a use the model does not cover.
-func leanEscUnexpected(t *testing.T, sink *leanEscSink, cases []*leanEscCase) {
+func leanEscapeUnexpected(t *testing.T, sink *leanEscapeSink, cases []*leanEscapeCase) {
 	t.Helper()
 	n := 0
 	for _, c := range cases {

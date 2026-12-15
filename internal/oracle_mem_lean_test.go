@@ -15,7 +15,7 @@
 // value from outside, and the return is coarse (leanOracleRet.coarse), so only
 // what the runs hand back being in the model's list is held there.
 //
-//declscope:namespace leanMem
+//declscope:namespace leanMemory
 package internal
 
 import (
@@ -30,9 +30,9 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-// leanMemOracleBlocks lists the blocks the memory model has: all but the one
+// leanMemoryOracleBlocks lists the blocks the memory model has: all but the one
 // that recovers from a panic, since no run starts there.
-func leanMemOracleBlocks(fn *ssa.Function) []*ssa.BasicBlock {
+func leanMemoryOracleBlocks(fn *ssa.Function) []*ssa.BasicBlock {
 	var out []*ssa.BasicBlock
 	for _, b := range fn.Blocks {
 		if b != fn.Recover {
@@ -43,10 +43,10 @@ func leanMemOracleBlocks(fn *ssa.Function) []*ssa.BasicBlock {
 	return out
 }
 
-// leanMemOracleUnfollowed reports whether a variable of the program is in
+// leanMemoryOracleUnfollowed reports whether a variable of the program is in
 // memory and the rule does not follow it: a literal writes it, or its address
 // is passed on. A variable that SSA lifts has no allocation event.
-func leanMemOracleUnfollowed(p *leanMemProg) bool {
+func leanMemoryOracleUnfollowed(p *leanMemoryProg) bool {
 	for _, b := range p.Blocks {
 		for _, e := range b.Events {
 			if (e.E == "allocU" && !p.Fu) || (e.E == "allocS" && !p.Fs) {
@@ -58,12 +58,12 @@ func leanMemOracleUnfollowed(p *leanMemProg) bool {
 	return false
 }
 
-// leanMemOracleFixed splits the fixed programs of the memory test into one
+// leanMemoryOracleFixed splits the fixed programs of the memory test into one
 // source per function, without the comment above it.
-func leanMemOracleFixed(t *testing.T) map[string]string {
+func leanMemoryOracleFixed(t *testing.T) map[string]string {
 	t.Helper()
 	const prefix = "package p\n\n"
-	src := prefix + leanMemFixedSource
+	src := prefix + leanMemoryFixedSource
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "fixed.go", src, 0)
 	if err != nil {
@@ -82,21 +82,21 @@ func leanMemOracleFixed(t *testing.T) map[string]string {
 func TestMemoryPairingMatchesRuns(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanMemWriteSources(t, dir)
-	sink := &leanMemSink{packages: make(map[string]*leanMemPackage)}
+	sources, paths := leanMemoryWriteSources(t, dir)
+	sink := &leanMemorySink{packages: make(map[string]*leanMemoryPackage)}
 	infos := make(map[string]*leanOracleFnInfo)
-	analysistest.Run(t, dir, leanOracleProbe("leanoraclemem", leanMemProbe(sink), leanGenerated, leanMemOracleBlocks, infos, new(sync.Mutex)), paths...)
+	analysistest.Run(t, dir, leanOracleProbe("leanoraclemem", leanMemoryProbe(sink), leanGenerated, leanMemoryOracleBlocks, infos, new(sync.Mutex)), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, _ := leanMemCollect(t, sink, sources, paths)
+	cases, _ := leanMemoryCollect(t, sink, sources, paths)
 	// The fixed programs are listed by name in the sources of the memory test.
-	fixed := leanMemOracleFixed(t)
+	fixed := leanMemoryOracleFixed(t)
 	oracleSources := make(map[string]string, len(sources))
 	for name, src := range sources {
 		oracleSources[name] = src
 	}
-	for _, name := range leanMemFixedNames {
+	for _, name := range leanMemoryFixedNames {
 		text, ok := fixed[name]
 		if !ok {
 			t.Fatalf("the fixed program %s has no source", name)
@@ -104,16 +104,16 @@ func TestMemoryPairingMatchesRuns(t *testing.T) {
 		oracleSources["memfixed."+name] = text
 	}
 	fam := &leanOracleFamily{
-		fl: leanPairOracleFlavor, zero: [2]bool{true, true}, sources: oracleSources, infos: infos,
+		fl: leanPairingOracleFlavor, zero: [2]bool{true, true}, sources: oracleSources, infos: infos,
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
-		request: leanPairOracleRequest("memoryruns"), model: leanPairOracleModel,
-		fixedPkg: "memfixed", fixed: leanMemOracleFixedWants(), floors: leanMemOracleFloors,
+		request: leanPairingOracleRequest("memoryruns"), model: leanPairingOracleModel,
+		fixedPkg: "memfixed", fixed: leanMemoryOracleFixedWants(), floors: leanMemoryOracleFloors,
 		minFunctions: 3580, minSeveral: 872, minDeepened: 17, maxUndecided: 0, wfFn: "memory",
 	}
 	for _, c := range cases {
 		fam.rets[c.pkg+"."+c.fn] = append(fam.rets[c.pkg+"."+c.fn], &leanOracleRet{
 			pkg: c.pkg, fn: c.fn, line: c.line, analyzer: sink.packages[c.pkg].reported[c.pos],
-			coarse: leanMemOracleUnfollowed(c.prog), prog: c.prog,
+			coarse: leanMemoryOracleUnfollowed(c.prog), prog: c.prog,
 		})
 	}
 	for _, path := range paths {
@@ -122,17 +122,17 @@ func TestMemoryPairingMatchesRuns(t *testing.T) {
 	fam.run(t, start)
 }
 
-// leanMemOracleFixedWants is what the returns of the fixed programs hand back,
+// leanMemoryOracleFixedWants is what the returns of the fixed programs hand back,
 // worked out by hand. These have a loop that stores a different value each
 // time round, so what a return hands back depends on which iteration it is.
-func leanMemOracleFixedWants() map[string][]leanOracleWant {
-	all := leanPairOracleSet("val/ok", "val/bad", "nil/ok", "nil/bad")
+func leanMemoryOracleFixedWants() map[string][]leanOracleWant {
+	all := leanPairingOracleSet("val/ok", "val/bad", "nil/ok", "nil/bad")
 	return map[string][]leanOracleWant{
 		// The first iteration loads (&T{}, true), and every later one (nil,
 		// false): no run returns the nil with the true.
 		"LoopLoads": {{
-			leanPairOracleSet("val/bad", "nil/ok"),
-			leanPairOracleSet("val/bad", "nil/ok"),
+			leanPairingOracleSet("val/bad", "nil/ok"),
+			leanPairingOracleSet("val/bad", "nil/ok"),
 		}},
 		// The load of s reads what the previous iteration left, on either
 		// branch, so the nil of one iteration comes with the true of the one
@@ -142,9 +142,9 @@ func leanMemOracleFixedWants() map[string][]leanOracleWant {
 	}
 }
 
-// leanMemOracleFloors is how many returns of each shape the test must have
+// leanMemoryOracleFloors is how many returns of each shape the test must have
 // compared, a quarter of what the generators gave when it was written.
-var leanMemOracleFloors = map[string]int{
+var leanMemoryOracleFloors = map[string]int{
 	"no other branch, no run hands back the zero value":                                      1176,
 	"no other branch, the zero value from constants on a run with no bad value from outside": 973,
 	"no other branch, the zero value only when a bad value came from outside":                825,

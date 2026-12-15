@@ -5,7 +5,7 @@
 // mo.Result[int], statements that escape its address, store into it, run
 // code or branch, and a read. Each family varies what the rule branches on.
 //
-//declscope:namespace leanEsc
+//declscope:namespace leanEscape
 package internal
 
 import (
@@ -16,9 +16,9 @@ import (
 	"strings"
 )
 
-// leanEscHeader is what each generated package declares. The one placeholder
+// leanEscapeHeader is what each generated package declares. The one placeholder
 // is the package name.
-const leanEscHeader = `package %s
+const leanEscapeHeader = `package %s
 
 import (
 	"errors"
@@ -50,12 +50,12 @@ func compute() mo.Result[int] { return mo.Ok(1) }
 
 `
 
-// leanEscParams is the parameter list of each generated function.
-const leanEscParams = "c bool, n0 int, xs []int, t T, ch chan int"
+// leanEscapeParams is the parameter list of each generated function.
+const leanEscapeParams = "c bool, n0 int, xs []int, t T, ch chan int"
 
-// leanEscSteps is the source of each kind of statement. A kind is what the
+// leanEscapeSteps is the source of each kind of statement. A kind is what the
 // rule tells apart, or something it must not tell apart from another.
-var leanEscSteps = map[string]string{
+var leanEscapeSteps = map[string]string{
 	// Clean: no code runs, and r is not written.
 	"plain":       "n++",
 	"field":       "n = t.N",
@@ -91,13 +91,13 @@ var leanEscSteps = map[string]string{
 	"copyBack":  "{\nx := r\nr = x\n}",
 }
 
-// leanEscStarHeader is what each package of the oracle declares, in place of
-// leanEscHeader: the code that holds the address of r. Once the address is
+// leanEscapeStarHeader is what each package of the oracle declares, in place of
+// leanEscapeHeader: the code that holds the address of r. Once the address is
 // out (holder.p or holder.f is set), code that runs may write r with the zero
 // or another value, or leave it, which is a choice that counts against the
 // budget. Every call that the model reads as code that runs (fill, consume,
 // sink, and the constructors of the results that are stored) goes through it.
-const leanEscStarHeader = `package %s
+const leanEscapeStarHeader = `package %s
 
 import (
 	"errors"
@@ -176,13 +176,13 @@ func sink(p *mo.Result[int]) {
 
 `
 
-// leanEscStarSteps is what the oracle runs for each kind of statement, on the
+// leanEscapeStarSteps is what the oracle runs for each kind of statement, on the
 // same lines as the source. Each line that runs code makes it a call of the
 // holder, a read goes through rt.Seen, and a store tells rt.Store whether
 // the address was out. The code is the model's hypothesis made real: after a
 // load that is only read, a closure that does not write r leaves the holder
 // as it was.
-var leanEscStarSteps = map[string]string{
+var leanEscapeStarSteps = map[string]string{
 	"plain":       "n++",
 	"field":       "n = t.N",
 	"len":         "n = len(xs)",
@@ -213,38 +213,38 @@ var leanEscStarSteps = map[string]string{
 	"copyBack":    "{\nx := r\nr = x\n}",
 }
 
-var leanEscStar = leanEscStyle{
-	steps: leanEscStarSteps, cond: "rt.Cond()", loop: "rt.Cond() && i >= 0",
+var leanEscapeStar = leanEscapeStyle{
+	steps: leanEscapeStarSteps, cond: "rt.Cond()", loop: "rt.Cond() && i >= 0",
 	switchHead: "switch {", cases: [2]string{"case rt.Cond():", "case rt.Cond():"},
 	ret:   func(r string) string { return "rt.Seen(" + r + ")" },
 	alloc: "; alloc()", consume: "consume(rt.Seen(r))", bare: "rt.Seen(r); return",
 }
 
-// leanEscClean lists the kinds with no code, no write to r, and nothing that
+// leanEscapeClean lists the kinds with no code, no write to r, and nothing that
 // ends a path: a store before one of them still reaches a read after it.
-var leanEscClean = map[string]bool{
+var leanEscapeClean = map[string]bool{
 	"plain": true, "field": true, "len": true, "append": true, "mapop": true,
 	"hold": true, "holdClosure": true, "loadClosure": true, "readDead": true,
 	"read": true, "readCopy": true,
 }
 
-// leanEscEscapes lists the kinds that use the address as an escape.
-var leanEscEscapes = map[string]bool{
+// leanEscapeEscapes lists the kinds that use the address as an escape.
+var leanEscapeEscapes = map[string]bool{
 	"hold": true, "holdClosure": true, "pass": true, "goPass": true, "deferPass": true,
 }
 
-// leanEscNode is a statement: a kind from leanEscSteps, or a branch or a
+// leanEscapeNode is a statement: a kind from leanEscapeSteps, or a branch or a
 // loop with the statements of each arm.
-type leanEscNode struct {
+type leanEscapeNode struct {
 	step string
 	// kind is "", or one of "if", "ifelse", "for", "switch", "break",
 	// "continue", "retif".
 	kind string
-	body [][]leanEscNode
+	body [][]leanEscapeNode
 }
 
-// leanEscFunc is one generated function.
-type leanEscFunc struct {
+// leanEscapeFunc is one generated function.
+type leanEscapeFunc struct {
 	name   string
 	family string
 	text   string
@@ -262,12 +262,12 @@ type leanEscFunc struct {
 	first *bool
 }
 
-func leanEscBool(b bool) *bool { return &b }
+func leanEscapeBool(b bool) *bool { return &b }
 
-// leanEscStyle is how a function is written: the text of each kind of
+// leanEscapeStyle is how a function is written: the text of each kind of
 // statement, and the condition of each branch. The analyzer reads the source
 // style, and the oracle runs the star style (oracle_resultzero_escape_lean_test.go).
-type leanEscStyle struct {
+type leanEscapeStyle struct {
 	steps map[string]string
 	// cond is a branch on c, loop the condition of the loop that counts to
 	// n0, and cases the three tags of a switch on n0.
@@ -281,13 +281,13 @@ type leanEscStyle struct {
 	alloc, consume, bare string
 }
 
-var leanEscSource = leanEscStyle{
-	steps: leanEscSteps, cond: "c", loop: "i < n0",
+var leanEscapeSource = leanEscapeStyle{
+	steps: leanEscapeSteps, cond: "c", loop: "i < n0",
 	switchHead: "switch n0 {", cases: [2]string{"case 0:", "case 1:"},
 	ret: func(r string) string { return r }, consume: "consume(r)", bare: "return",
 }
 
-func (n leanEscNode) render(sb *strings.Builder, kinds map[string]bool, sty *leanEscStyle) {
+func (n leanEscapeNode) render(sb *strings.Builder, kinds map[string]bool, sty *leanEscapeStyle) {
 	if n.kind == "" {
 		kinds[n.step] = true
 		sb.WriteString(sty.steps[n.step])
@@ -334,20 +334,20 @@ func (n leanEscNode) render(sb *strings.Builder, kinds map[string]bool, sty *lea
 	}
 }
 
-func leanEscStep(name string) leanEscNode { return leanEscNode{step: name} }
+func leanEscapeStep(name string) leanEscapeNode { return leanEscapeNode{step: name} }
 
-func leanEscList(names ...string) []leanEscNode {
-	out := make([]leanEscNode, len(names))
+func leanEscapeList(names ...string) []leanEscapeNode {
+	out := make([]leanEscapeNode, len(names))
 	for i, n := range names {
-		out[i] = leanEscStep(n)
+		out[i] = leanEscapeStep(n)
 	}
 
 	return out
 }
 
-// leanEscDraw lists the kinds a random statement is drawn from, with the
+// leanEscapeDraw lists the kinds a random statement is drawn from, with the
 // weight of each.
-var leanEscDraw = []struct {
+var leanEscapeDraw = []struct {
 	name   string
 	weight int
 }{
@@ -360,13 +360,13 @@ var leanEscDraw = []struct {
 	{"storeZero", 5}, {"storeOk", 2}, {"storeErr", 1}, {"storeCall", 1}, {"copyBack", 1},
 }
 
-func leanEscDrawStep(rng *rand.Rand) string {
+func leanEscapeDrawStep(rng *rand.Rand) string {
 	total := 0
-	for _, d := range leanEscDraw {
+	for _, d := range leanEscapeDraw {
 		total += d.weight
 	}
 	x := rng.IntN(total)
-	for _, d := range leanEscDraw {
+	for _, d := range leanEscapeDraw {
 		if x < d.weight {
 			return d.name
 		}
@@ -376,88 +376,88 @@ func leanEscDrawStep(rng *rand.Rand) string {
 	return "plain"
 }
 
-// leanEscRandom draws a list of statements. Branches and loops nest to depth.
-func leanEscRandom(rng *rand.Rand, depth int, inLoop bool) []leanEscNode {
+// leanEscapeRandom draws a list of statements. Branches and loops nest to depth.
+func leanEscapeRandom(rng *rand.Rand, depth int, inLoop bool) []leanEscapeNode {
 	n := 1 + rng.IntN(4)
 	if depth == 0 {
 		n = 1 + rng.IntN(3)
 	}
-	var out []leanEscNode
+	var out []leanEscapeNode
 	for range n {
 		x := rng.IntN(20)
 		switch {
 		case x < 12 || depth >= 3:
-			out = append(out, leanEscStep(leanEscDrawStep(rng)))
+			out = append(out, leanEscapeStep(leanEscapeDrawStep(rng)))
 		case x < 14:
-			out = append(out, leanEscNode{kind: "if", body: [][]leanEscNode{leanEscRandom(rng, depth+1, inLoop)}})
+			out = append(out, leanEscapeNode{kind: "if", body: [][]leanEscapeNode{leanEscapeRandom(rng, depth+1, inLoop)}})
 		case x < 16:
-			out = append(out, leanEscNode{kind: "ifelse", body: [][]leanEscNode{
-				leanEscRandom(rng, depth+1, inLoop), leanEscRandom(rng, depth+1, inLoop),
+			out = append(out, leanEscapeNode{kind: "ifelse", body: [][]leanEscapeNode{
+				leanEscapeRandom(rng, depth+1, inLoop), leanEscapeRandom(rng, depth+1, inLoop),
 			}})
 		case x < 18:
-			out = append(out, leanEscNode{kind: "for", body: [][]leanEscNode{leanEscRandom(rng, depth+1, true)}})
+			out = append(out, leanEscapeNode{kind: "for", body: [][]leanEscapeNode{leanEscapeRandom(rng, depth+1, true)}})
 		case x < 19 && depth < 2:
-			out = append(out, leanEscNode{kind: "switch", body: [][]leanEscNode{
-				leanEscRandom(rng, depth+1, inLoop), leanEscRandom(rng, depth+1, inLoop),
-				leanEscRandom(rng, depth+1, inLoop),
+			out = append(out, leanEscapeNode{kind: "switch", body: [][]leanEscapeNode{
+				leanEscapeRandom(rng, depth+1, inLoop), leanEscapeRandom(rng, depth+1, inLoop),
+				leanEscapeRandom(rng, depth+1, inLoop),
 			}})
 		case inLoop:
 			kind := "break"
 			if rng.IntN(2) == 0 {
 				kind = "continue"
 			}
-			out = append(out, leanEscNode{kind: kind})
+			out = append(out, leanEscapeNode{kind: kind})
 		default:
-			out = append(out, leanEscNode{kind: "retif"})
+			out = append(out, leanEscapeNode{kind: "retif"})
 		}
 	}
 
 	return out
 }
 
-// leanEscWalk calls f on each statement of the list, and of the arms in it.
-func leanEscWalk(nodes []leanEscNode, f func(leanEscNode)) {
+// leanEscapeWalk calls f on each statement of the list, and of the arms in it.
+func leanEscapeWalk(nodes []leanEscapeNode, f func(leanEscapeNode)) {
 	for _, n := range nodes {
 		f(n)
 		for _, arm := range n.body {
-			leanEscWalk(arm, f)
+			leanEscapeWalk(arm, f)
 		}
 	}
 }
 
-// leanEscHas reports whether some statement of the list satisfies ok.
-func leanEscHas(nodes []leanEscNode, ok func(leanEscNode) bool) bool {
+// leanEscapeHas reports whether some statement of the list satisfies ok.
+func leanEscapeHas(nodes []leanEscapeNode, ok func(leanEscapeNode) bool) bool {
 	found := false
-	leanEscWalk(nodes, func(n leanEscNode) { found = found || ok(n) })
+	leanEscapeWalk(nodes, func(n leanEscapeNode) { found = found || ok(n) })
 
 	return found
 }
 
-func leanEscIsStep(names map[string]bool) func(leanEscNode) bool {
-	return func(n leanEscNode) bool { return n.kind == "" && names[n.step] }
+func leanEscapeIsStep(names map[string]bool) func(leanEscapeNode) bool {
+	return func(n leanEscapeNode) bool { return n.kind == "" && names[n.step] }
 }
 
-// leanEscFuncText writes one function, in the style of the source and of the
+// leanEscapeFuncText writes one function, in the style of the source and of the
 // oracle. In the plain shape `r` is declared at the top and the function
 // returns it. When named, `r` is the result. When inLoop, the body is the body
 // of a loop that declares `r` itself.
-func leanEscFuncText(name string, body []leanEscNode, named, inLoop bool, ret string) (text, star string, kinds map[string]bool) {
-	return leanEscLoopText(name, body, named, inLoop, false, ret)
+func leanEscapeFuncText(name string, body []leanEscapeNode, named, inLoop bool, ret string) (text, star string, kinds map[string]bool) {
+	return leanEscapeLoopText(name, body, named, inLoop, false, ret)
 }
 
-// leanEscLoopText is leanEscFuncText, and when bare is set the loop has no
+// leanEscapeLoopText is leanEscapeFuncText, and when bare is set the loop has no
 // condition and carries &r into the next round. go/ssa then puts the φ-node
 // of prev in the block that declares r, before r is made: an escape that
 // comes before the allocation in its own block (issue #62).
-func leanEscLoopText(name string, body []leanEscNode, named, inLoop, bare bool, ret string) (text, star string, kinds map[string]bool) {
+func leanEscapeLoopText(name string, body []leanEscapeNode, named, inLoop, bare bool, ret string) (text, star string, kinds map[string]bool) {
 	kinds = make(map[string]bool)
-	text = leanEscWrite(&leanEscSource, name, body, named, inLoop, bare, ret, kinds)
-	star = leanEscWrite(&leanEscStar, name, body, named, inLoop, bare, ret, make(map[string]bool))
+	text = leanEscapeWrite(&leanEscapeSource, name, body, named, inLoop, bare, ret, kinds)
+	star = leanEscapeWrite(&leanEscapeStar, name, body, named, inLoop, bare, ret, make(map[string]bool))
 
 	return text, star, kinds
 }
 
-func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inLoop, bare bool, ret string, kinds map[string]bool) string {
+func leanEscapeWrite(sty *leanEscapeStyle, name string, body []leanEscapeNode, named, inLoop, bare bool, ret string, kinds map[string]bool) string {
 	var inner strings.Builder
 	for _, n := range body {
 		n.render(&inner, kinds, sty)
@@ -465,11 +465,11 @@ func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inL
 	var sb strings.Builder
 	switch {
 	case inLoop:
-		fmt.Fprintf(&sb, "func %s(%s) {\n", name, leanEscParams)
+		fmt.Fprintf(&sb, "func %s(%s) {\n", name, leanEscapeParams)
 	case named:
-		fmt.Fprintf(&sb, "func %s(%s) (r mo.Result[int]) {\n", name, leanEscParams)
+		fmt.Fprintf(&sb, "func %s(%s) (r mo.Result[int]) {\n", name, leanEscapeParams)
 	default:
-		fmt.Fprintf(&sb, "func %s(%s) mo.Result[int] {\n", name, leanEscParams)
+		fmt.Fprintf(&sb, "func %s(%s) mo.Result[int] {\n", name, leanEscapeParams)
 	}
 	if named {
 		// The result is there from the first instruction.
@@ -504,28 +504,28 @@ func leanEscWrite(sty *leanEscStyle, name string, body []leanEscNode, named, inL
 	return sb.String()
 }
 
-// leanEscSpec is the shape of the former spec: an escape E, a store S, two
+// leanEscapeSpec is the shape of the former spec: an escape E, a store S, two
 // arms, and one more step. Every combination of the kinds below.
-func leanEscSpec() []leanEscFunc {
+func leanEscapeSpec() []leanEscapeFunc {
 	escapes := []string{"", "hold", "pass", "holdClosure"}
 	stores := []string{"storeZero", "storeOk"}
 	steps := []string{"plain", "call", "storeOk", "storeZero", "hold", "pass", "recv"}
-	var out []leanEscFunc
+	var out []leanEscapeFunc
 	for _, e := range escapes {
 		for _, s := range stores {
 			for _, a0 := range steps {
 				for _, a1 := range steps {
 					for _, l := range steps {
-						var body []leanEscNode
+						var body []leanEscapeNode
 						if e != "" {
-							body = append(body, leanEscStep(e))
+							body = append(body, leanEscapeStep(e))
 						}
-						body = append(body, leanEscStep(s), leanEscNode{kind: "ifelse", body: [][]leanEscNode{
-							{leanEscStep(a0)}, {leanEscStep(a1)},
-						}}, leanEscStep(l))
+						body = append(body, leanEscapeStep(s), leanEscapeNode{kind: "ifelse", body: [][]leanEscapeNode{
+							{leanEscapeStep(a0)}, {leanEscapeStep(a1)},
+						}}, leanEscapeStep(l))
 						name := fmt.Sprintf("RZ%d", len(out))
-						text, star, kinds := leanEscFuncText(name, body, false, false, "")
-						out = append(out, leanEscFunc{name: name, family: "spec", text: text, star: star, kinds: kinds, wf: true})
+						text, star, kinds := leanEscapeFuncText(name, body, false, false, "")
+						out = append(out, leanEscapeFunc{name: name, family: "spec", text: text, star: star, kinds: kinds, wf: true})
 					}
 				}
 			}
@@ -535,18 +535,18 @@ func leanEscSpec() []leanEscFunc {
 	return out
 }
 
-// leanEscKinds is every kind between a store and a read, once each, behind
+// leanEscapeKinds is every kind between a store and a read, once each, behind
 // each way to escape, with what the design says of it.
-func leanEscKinds() []leanEscFunc {
-	var out []leanEscFunc
+func leanEscapeKinds() []leanEscapeFunc {
+	var out []leanEscapeFunc
 	for _, e := range []string{"hold", "pass", "holdClosure"} {
-		for _, k := range slices.Sorted(maps.Keys(leanEscSteps)) {
-			body := leanEscList(e, "storeZero", k)
+		for _, k := range slices.Sorted(maps.Keys(leanEscapeSteps)) {
+			body := leanEscapeList(e, "storeZero", k)
 			name := fmt.Sprintf("RZ%d", len(out))
-			text, star, kinds := leanEscFuncText(name, body, false, false, "")
-			out = append(out, leanEscFunc{
+			text, star, kinds := leanEscapeFuncText(name, body, false, false, "")
+			out = append(out, leanEscapeFunc{
 				name: name, family: "kind", text: text, star: star, kinds: kinds, wf: true,
-				first: leanEscBool(leanEscClean[k]),
+				first: leanEscapeBool(leanEscapeClean[k]),
 			})
 		}
 	}
@@ -554,91 +554,91 @@ func leanEscKinds() []leanEscFunc {
 	return out
 }
 
-// leanEscShapes is the escape against the store, in the places the design
+// leanEscapeShapes is the escape against the store, in the places the design
 // lists: after the store, on one path, and in a loop.
-func leanEscShapes() []leanEscFunc {
-	var out []leanEscFunc
-	add := func(body []leanEscNode, first bool) {
+func leanEscapeShapes() []leanEscapeFunc {
+	var out []leanEscapeFunc
+	add := func(body []leanEscapeNode, first bool) {
 		name := fmt.Sprintf("RZ%d", len(out))
-		text, star, kinds := leanEscFuncText(name, body, false, false, "")
-		out = append(out, leanEscFunc{
-			name: name, family: "shape", text: text, star: star, kinds: kinds, wf: true, first: leanEscBool(first),
+		text, star, kinds := leanEscapeFuncText(name, body, false, false, "")
+		out = append(out, leanEscapeFunc{
+			name: name, family: "shape", text: text, star: star, kinds: kinds, wf: true, first: leanEscapeBool(first),
 		})
 	}
-	loop := func(arm ...string) leanEscNode {
-		return leanEscNode{kind: "for", body: [][]leanEscNode{leanEscList(arm...)}}
+	loop := func(arm ...string) leanEscapeNode {
+		return leanEscapeNode{kind: "for", body: [][]leanEscapeNode{leanEscapeList(arm...)}}
 	}
 	for _, e := range []string{"hold", "pass", "holdClosure", "goPass", "deferPass"} {
 		// The store comes before the escape: not reported.
-		add(leanEscList("storeZero", e), false)
-		add(leanEscList("storeZero", e, "readDead"), false)
+		add(leanEscapeList("storeZero", e), false)
+		add(leanEscapeList("storeZero", e, "readDead"), false)
 		// The escape on one path before the store: reported. What the escape
 		// ran does not matter, since the store comes after it.
-		add([]leanEscNode{{kind: "if", body: [][]leanEscNode{leanEscList(e)}}, leanEscStep("storeZero")}, true)
+		add([]leanEscapeNode{{kind: "if", body: [][]leanEscapeNode{leanEscapeList(e)}}, leanEscapeStep("storeZero")}, true)
 		// A branch that runs code on one path and not on the other.
-		add([]leanEscNode{
-			leanEscStep(e), leanEscStep("storeZero"),
-			{kind: "if", body: [][]leanEscNode{leanEscList("call")}},
+		add([]leanEscapeNode{
+			leanEscapeStep(e), leanEscapeStep("storeZero"),
+			{kind: "if", body: [][]leanEscapeNode{leanEscapeList("call")}},
 		}, true)
-		add([]leanEscNode{
-			leanEscStep(e), leanEscStep("storeZero"),
-			{kind: "ifelse", body: [][]leanEscNode{leanEscList("call"), leanEscList("send")}},
+		add([]leanEscapeNode{
+			leanEscapeStep(e), leanEscapeStep("storeZero"),
+			{kind: "ifelse", body: [][]leanEscapeNode{leanEscapeList("call"), leanEscapeList("send")}},
 		}, false)
 		// The round before took the address out: the store is after the
 		// escape on the second round.
-		add([]leanEscNode{loop("storeZero", e, "readDead")}, !leanEscRunsCode(e))
-		add([]leanEscNode{loop("storeZero", e, "readDead", "call")}, !leanEscRunsCode(e))
-		add([]leanEscNode{loop("storeZero", "readDead", e)}, true)
-		add([]leanEscNode{leanEscStep(e), loop("storeZero", "readDead")}, true)
-		add([]leanEscNode{leanEscStep(e), loop("storeZero", "call", "readDead")}, false)
+		add([]leanEscapeNode{loop("storeZero", e, "readDead")}, !leanEscapeRunsCode(e))
+		add([]leanEscapeNode{loop("storeZero", e, "readDead", "call")}, !leanEscapeRunsCode(e))
+		add([]leanEscapeNode{loop("storeZero", "readDead", e)}, true)
+		add([]leanEscapeNode{leanEscapeStep(e), loop("storeZero", "readDead")}, true)
+		add([]leanEscapeNode{leanEscapeStep(e), loop("storeZero", "call", "readDead")}, false)
 	}
 
 	return out
 }
 
-// leanEscRunsCode reports whether the escape runs code as well.
-func leanEscRunsCode(escape string) bool {
+// leanEscapeRunsCode reports whether the escape runs code as well.
+func leanEscapeRunsCode(escape string) bool {
 	return escape == "pass" || escape == "goPass" || escape == "deferPass"
 }
 
-// leanEscRandomFuncs draws n functions from one seed.
-func leanEscRandomFuncs(seed uint64, n int, named, inLoop, bare bool) []leanEscFunc {
+// leanEscapeRandomFuncs draws n functions from one seed.
+func leanEscapeRandomFuncs(seed uint64, n int, named, inLoop, bare bool) []leanEscapeFunc {
 	rng := rand.New(rand.NewPCG(seed, seed*2654435761+1))
-	var out []leanEscFunc
+	var out []leanEscapeFunc
 	for range n {
-		body := leanEscRandom(rng, 0, false)
+		body := leanEscapeRandom(rng, 0, false)
 		if inLoop {
-			body = leanEscRandom(rng, 1, true)
+			body = leanEscapeRandom(rng, 1, true)
 		}
 		// Most functions escape the address and store a zero, since the rule
 		// is silent on the others.
-		if !leanEscHas(body, leanEscIsStep(leanEscEscapes)) && rng.IntN(10) != 0 {
+		if !leanEscapeHas(body, leanEscapeIsStep(leanEscapeEscapes)) && rng.IntN(10) != 0 {
 			at := 0
 			if rng.IntN(2) == 0 {
 				at = rng.IntN(len(body) + 1)
 			}
-			esc := leanEscStep([]string{"hold", "pass", "holdClosure"}[rng.IntN(3)])
-			body = append(body[:at], append([]leanEscNode{esc}, body[at:]...)...)
+			esc := leanEscapeStep([]string{"hold", "pass", "holdClosure"}[rng.IntN(3)])
+			body = append(body[:at], append([]leanEscapeNode{esc}, body[at:]...)...)
 		}
-		if !leanEscHas(body, leanEscIsStep(map[string]bool{"storeZero": true})) && rng.IntN(10) != 0 {
+		if !leanEscapeHas(body, leanEscapeIsStep(map[string]bool{"storeZero": true})) && rng.IntN(10) != 0 {
 			at := rng.IntN(len(body) + 1)
-			body = append(body[:at], append([]leanEscNode{leanEscStep("storeZero")}, body[at:]...)...)
+			body = append(body[:at], append([]leanEscapeNode{leanEscapeStep("storeZero")}, body[at:]...)...)
 		}
 		ret := "return r"
 		if rng.IntN(3) == 0 {
 			ret = "return"
 		}
 		name := fmt.Sprintf("RZ%d", len(out))
-		text, star, kinds := leanEscLoopText(name, body, named, inLoop, bare, ret)
-		out = append(out, leanEscFunc{
-			name: name, family: leanEscFamily(named, inLoop, bare), text: text, star: star, kinds: kinds, wf: true,
+		text, star, kinds := leanEscapeLoopText(name, body, named, inLoop, bare, ret)
+		out = append(out, leanEscapeFunc{
+			name: name, family: leanEscapeFamily(named, inLoop, bare), text: text, star: star, kinds: kinds, wf: true,
 		})
 	}
 
 	return out
 }
 
-func leanEscFamily(named, inLoop, bare bool) string {
+func leanEscapeFamily(named, inLoop, bare bool) string {
 	switch {
 	case inLoop && bare:
 		return "declared in a loop with no condition"
@@ -651,12 +651,12 @@ func leanEscFamily(named, inLoop, bare bool) string {
 	return "random"
 }
 
-// leanEscDefers is a named result and deferred literals that store into it,
+// leanEscapeDefers is a named result and deferred literals that store into it,
 // or only load it, or that call. A return in a function with a defer runs
 // the deferred calls before it loads the result, so a read at the return
 // never reports a store. A read before the return does, once the address is
 // out.
-func leanEscDefers() []leanEscFunc {
+func leanEscapeDefers() []leanEscapeFunc {
 	// writes is whether the literal writes r, which takes its address out.
 	lits := []struct {
 		text   string
@@ -669,7 +669,7 @@ func leanEscDefers() []leanEscFunc {
 		{"defer fill()", false},
 		{"defer func() {}()", false},
 	}
-	var out []leanEscFunc
+	var out []leanEscapeFunc
 	for _, lit := range lits {
 		for _, e := range []string{"", "hold", "pass"} {
 			for _, s := range []string{"storeZero", "storeOk"} {
@@ -678,20 +678,20 @@ func leanEscDefers() []leanEscFunc {
 						var sb strings.Builder
 						kinds := map[string]bool{"defer literal": true, s: true}
 						name := fmt.Sprintf("RZ%d", len(out))
-						fmt.Fprintf(&sb, "func %s(%s) (r mo.Result[int]) {\n%s\n", name, leanEscParams, lit.text)
+						fmt.Fprintf(&sb, "func %s(%s) (r mo.Result[int]) {\n%s\n", name, leanEscapeParams, lit.text)
 						if e != "" {
-							sb.WriteString(leanEscSteps[e] + "\n")
+							sb.WriteString(leanEscapeSteps[e] + "\n")
 							kinds[e] = true
 						}
-						sb.WriteString(leanEscSteps[s] + "\n")
+						sb.WriteString(leanEscapeSteps[s] + "\n")
 						if read {
-							sb.WriteString(leanEscSteps["read"] + "\n")
+							sb.WriteString(leanEscapeSteps["read"] + "\n")
 							kinds["read"] = true
 						}
 						sb.WriteString(ret + "\n}\n")
-						out = append(out, leanEscFunc{
+						out = append(out, leanEscapeFunc{
 							name: name, family: "named result", text: sb.String(), kinds: kinds, wf: true,
-							first: leanEscBool((e != "" || lit.writes) && s == "storeZero" && read),
+							first: leanEscapeBool((e != "" || lit.writes) && s == "storeZero" && read),
 						})
 					}
 				}
@@ -702,21 +702,21 @@ func leanEscDefers() []leanEscFunc {
 	return out
 }
 
-// leanEscPackages is every generated function, in packages of per functions:
+// leanEscapePackages is every generated function, in packages of per functions:
 // the families that are listed in full, then randomPackages packages of
 // random functions, and the random ones with a named result and with a
 // variable declared in a loop. A package's functions are numbered afresh, so
 // the name of a function is its position in the package. The seeds are
 // fixed, so the floors hold and a failure repeats.
-func leanEscPackages(randomPackages, per int) [][]leanEscFunc {
-	var all []leanEscFunc
-	all = append(all, leanEscSpec()...)
-	all = append(all, leanEscKinds()...)
-	all = append(all, leanEscShapes()...)
-	all = append(all, leanEscDefers()...)
-	var pkgs [][]leanEscFunc
-	renumber := func(fs []leanEscFunc) []leanEscFunc {
-		out := make([]leanEscFunc, len(fs))
+func leanEscapePackages(randomPackages, per int) [][]leanEscapeFunc {
+	var all []leanEscapeFunc
+	all = append(all, leanEscapeSpec()...)
+	all = append(all, leanEscapeKinds()...)
+	all = append(all, leanEscapeShapes()...)
+	all = append(all, leanEscapeDefers()...)
+	var pkgs [][]leanEscapeFunc
+	renumber := func(fs []leanEscapeFunc) []leanEscapeFunc {
+		out := make([]leanEscapeFunc, len(fs))
 		for i, f := range fs {
 			out[i] = f
 			old := f.name
@@ -733,12 +733,12 @@ func leanEscPackages(randomPackages, per int) [][]leanEscFunc {
 		pkgs = append(pkgs, renumber(all[i:min(i+per, len(all))]))
 	}
 	for i := range randomPackages {
-		pkgs = append(pkgs, renumber(leanEscRandomFuncs(uint64(i+1), per, false, false, false)))
+		pkgs = append(pkgs, renumber(leanEscapeRandomFuncs(uint64(i+1), per, false, false, false)))
 	}
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(1001, per, true, false, false)))
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2001, per, false, true, false)))
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(2002, per, false, true, false)))
-	pkgs = append(pkgs, renumber(leanEscRandomFuncs(3001, per, false, true, true)))
+	pkgs = append(pkgs, renumber(leanEscapeRandomFuncs(1001, per, true, false, false)))
+	pkgs = append(pkgs, renumber(leanEscapeRandomFuncs(2001, per, false, true, false)))
+	pkgs = append(pkgs, renumber(leanEscapeRandomFuncs(2002, per, false, true, false)))
+	pkgs = append(pkgs, renumber(leanEscapeRandomFuncs(3001, per, false, true, true)))
 
 	return pkgs
 }

@@ -12,7 +12,7 @@ reports and that no run returns, and each guard of the rule that
 `design/implementation.md` names has a program that a rule without it
 misses.
 
-Each program is the Go function of `leanMemFixedSource` in
+Each program is the Go function of `leanMemoryFixedSource` in
 internal/pair_mem_lean_gen_test.go, as the differential test reads it from
 real SSA. The test holds the analyzer to the verdict of the theorem: the
 rule reports it or not, the clause it breaks, and whether the search finds a

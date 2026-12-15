@@ -630,7 +630,7 @@ control "a branch on a value is taken for a choice" internal/oracle_family_lean_
     's/\t\t\t\t\tinfo\.checked = true/\t\t\t\t\tinfo.checked = false/' \
     "${pairorc[@]}"
 control "the recorder of the return store runs before the deferred literals" internal/oracle_returnstore_lean_test.go \
-    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanRSOracleLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanRSOracleLine), 1)/' \
+    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanReturnStoreOracleLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanReturnStoreOracleLine), 1)/' \
     "${rsorc[@]}"
 
 # The oracle of the local store rule (TestLocalStoreMatchesRuns). The run
@@ -746,7 +746,7 @@ control "the generated text of a read does not record it" internal/resultzero_es
     's/"read":        "consume\(rt\.Seen\(r\)\)"/"read":        "consume(r)"/' \
     "${rzorc[@]}"
 control "the generated text of the oracle has a line fewer than its source" internal/resultzero_escape_lean_gen_test.go \
-    's/(var leanEscStarSteps.*?"mapop":\s*"m\[n\] = n)\\n(_ = m\[n\]")/$1; $2/s' \
+    's/(var leanEscapeStarSteps.*?"mapop":\s*"m\[n\] = n)\\n(_ = m\[n\]")/$1; $2/s' \
     "${rzorc[@]}"
 control "the generated text of a continue has no statement in its arm, so the branch has no slot" internal/resultzero_escape_lean_gen_test.go \
     's/\{\\nn\+\+\\ncontinue\\n\}/{\\ncontinue\\n}/' \
