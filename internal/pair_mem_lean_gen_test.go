@@ -1,6 +1,6 @@
 //go:build leanmodel
 
-//declscope:namespace lean
+//declscope:namespace leanMemory
 package internal
 
 import (
@@ -9,29 +9,29 @@ import (
 	"strings"
 )
 
-// leanMemHeader is what each package of the memory test declares, on top of
+// leanMemoryHeader is what each package of the memory test declares, on top of
 // leanHeader: a call that takes the address of a variable, so that it
 // escapes.
-const leanMemHeader = `func keep(...any) {}
+const leanMemoryHeader = `func keep(...any) {}
 
 `
 
-// leanMemStyle is how a generated function keeps u and s in memory.
-type leanMemStyle int
+// leanMemoryStyle is how a generated function keeps u and s in memory.
+type leanMemoryStyle int
 
 const (
-	// leanMemNamed has named results and a defer, so SSA keeps the results
+	// leanMemoryNamed has named results and a defer, so SSA keeps the results
 	// in memory, and a return with no operands loads them.
-	leanMemNamed leanMemStyle = iota
-	// leanMemCaptured has two variables that a function literal captures,
+	leanMemoryNamed leanMemoryStyle = iota
+	// leanMemoryCaptured has two variables that a function literal captures,
 	// and unnamed results.
-	leanMemCaptured
-	numLeanMemStyles
+	leanMemoryCaptured
+	numLeanMemoryStyles
 )
 
-// leanMemWeights is how often the generator of a function picks each kind
+// leanMemoryWeights is how often the generator of a function picks each kind
 // of statement and operand.
-type leanMemWeights struct {
+type leanMemoryWeights struct {
 	leanWeights
 	// load is a copy of u or s into a temporary, store a temporary written
 	// back, and ret the kinds of return.
@@ -41,8 +41,8 @@ type leanMemWeights struct {
 	temp, restore int
 }
 
-func leanMemDraw(r *rand.Rand) leanMemWeights {
-	w := leanMemWeights{leanWeights: leanDraw(r)}
+func leanMemoryDraw(r *rand.Rand) leanMemoryWeights {
+	w := leanMemoryWeights{leanWeights: leanDraw(r)}
 	w.load = 4 + r.IntN(12)
 	w.store = r.IntN(10)
 	w.temp = 4 + r.IntN(12)
@@ -51,11 +51,11 @@ func leanMemDraw(r *rand.Rand) leanMemWeights {
 	return w
 }
 
-// leanMemGen writes the body of one function over u and s in memory.
-type leanMemGen struct {
+// leanMemoryGen writes the body of one function over u and s in memory.
+type leanMemoryGen struct {
 	r     *rand.Rand
-	w     leanMemWeights
-	style leanMemStyle
+	w     leanMemoryWeights
+	style leanMemoryStyle
 	// boolS is true when the second result is a bool, and false for an error.
 	boolS bool
 	// bare is true when a return has no operands: only named results.
@@ -66,20 +66,20 @@ type leanMemGen struct {
 	sb    strings.Builder
 }
 
-// leanMemGenerate returns n functions, named M0, M1 and so on.
-func leanMemGenerate(seed uint64, n int) []leanFunc {
+// leanMemoryGenerate returns n functions, named M0, M1 and so on.
+func leanMemoryGenerate(seed uint64, n int) []leanFunc {
 	r := rand.New(rand.NewPCG(seed, 0x2545f4914f6cdd1d))
 	funcs := make([]leanFunc, n)
 	for i := range funcs {
-		g := &leanMemGen{
+		g := &leanMemoryGen{
 			r:      r,
-			w:      leanMemDraw(r),
-			style:  leanMemStyle(r.IntN(int(numLeanMemStyles))),
+			w:      leanMemoryDraw(r),
+			style:  leanMemoryStyle(r.IntN(int(numLeanMemoryStyles))),
 			boolS:  r.IntN(2) == 0,
 			budget: 3 + r.IntN(24),
 			temps:  1 + r.IntN(3),
 		}
-		g.bare = g.style == leanMemNamed && r.IntN(3) != 0
+		g.bare = g.style == leanMemoryNamed && r.IntN(3) != 0
 		name := fmt.Sprintf("M%d", i)
 		funcs[i] = leanFunc{name: name, text: g.function(name)}
 	}
@@ -87,7 +87,7 @@ func leanMemGenerate(seed uint64, n int) []leanFunc {
 	return funcs
 }
 
-func (g *leanMemGen) second() string {
+func (g *leanMemoryGen) second() string {
 	if g.boolS {
 		return "bool"
 	}
@@ -95,9 +95,9 @@ func (g *leanMemGen) second() string {
 	return "error"
 }
 
-func (g *leanMemGen) function(name string) string {
+func (g *leanMemoryGen) function(name string) string {
 	switch g.style {
-	case leanMemNamed:
+	case leanMemoryNamed:
 		fmt.Fprintf(&g.sb, "func %s(p *T, e error, k bool) (u *T, s %s) {\n", name, g.second())
 	default:
 		fmt.Fprintf(&g.sb, "func %s(p *T, e error, k bool) (*T, %s) {\n", name, g.second())
@@ -112,7 +112,7 @@ func (g *leanMemGen) function(name string) string {
 	for i := range g.temps {
 		g.line(1, "_, _ = a%d, b%d", i, i)
 	}
-	if g.style == leanMemNamed && g.r.IntN(2) == 0 {
+	if g.style == leanMemoryNamed && g.r.IntN(2) == 0 {
 		g.line(1, "u, s = %s, %s", g.pointer(), g.secondValue())
 	}
 	if !g.block(1, 0, false, 2+g.r.IntN(5)) {
@@ -125,10 +125,10 @@ func (g *leanMemGen) function(name string) string {
 
 // capture writes what puts the variables in memory: a defer, or a function
 // literal, that loads them, and sometimes stores or takes the address.
-func (g *leanMemGen) capture() {
+func (g *leanMemoryGen) capture() {
 	parts := []string{"_ = u", "_ = s"}
 	// A named result is used by being a result, a variable is not.
-	if g.style == leanMemNamed {
+	if g.style == leanMemoryNamed {
 		switch g.r.IntN(6) {
 		case 0:
 			parts = []string{"_ = s"}
@@ -143,7 +143,7 @@ func (g *leanMemGen) capture() {
 		parts = append(parts, "u = "+g.pointer())
 	}
 	body := strings.Join(parts, "; ")
-	if g.style == leanMemNamed || g.r.IntN(2) == 0 {
+	if g.style == leanMemoryNamed || g.r.IntN(2) == 0 {
 		g.line(1, "defer func() { %s }()", body)
 	} else {
 		g.line(1, "lit := func() { %s }", body)
@@ -157,7 +157,7 @@ func (g *leanMemGen) capture() {
 	}
 }
 
-func (g *leanMemGen) line(depth int, format string, args ...any) {
+func (g *leanMemoryGen) line(depth int, format string, args ...any) {
 	g.sb.WriteString(strings.Repeat("\t", depth))
 	fmt.Fprintf(&g.sb, format, args...)
 	g.sb.WriteByte('\n')
@@ -165,7 +165,7 @@ func (g *leanMemGen) line(depth int, format string, args ...any) {
 
 // block writes up to n statements, and reports whether the last one ends the
 // block. loops is how many loops enclose it.
-func (g *leanMemGen) block(depth, loops int, breakable bool, n int) bool {
+func (g *leanMemoryGen) block(depth, loops int, breakable bool, n int) bool {
 	for range n {
 		if g.stmt(depth, loops, breakable) {
 			return true
@@ -175,7 +175,7 @@ func (g *leanMemGen) block(depth, loops int, breakable bool, n int) bool {
 	return false
 }
 
-func (g *leanMemGen) stmt(depth, loops int, breakable bool) bool {
+func (g *leanMemoryGen) stmt(depth, loops int, breakable bool) bool {
 	g.budget--
 	w := g.w
 	options := []leanOption{
@@ -214,10 +214,10 @@ func (g *leanMemGen) stmt(depth, loops int, breakable bool) bool {
 
 // temp is the name of one of the temporaries of a kind: "a" for pointers, "b"
 // for second results.
-func (g *leanMemGen) temp(kind string) string { return fmt.Sprintf("%s%d", kind, g.r.IntN(g.temps)) }
+func (g *leanMemoryGen) temp(kind string) string { return fmt.Sprintf("%s%d", kind, g.r.IntN(g.temps)) }
 
 // assign writes a value into u, into s, into both, or into neither.
-func (g *leanMemGen) assign(depth int) {
+func (g *leanMemoryGen) assign(depth int) {
 	switch g.r.IntN(20) {
 	case 0:
 		g.line(depth, "_ = cond()")
@@ -233,7 +233,7 @@ func (g *leanMemGen) assign(depth int) {
 }
 
 // load copies u or s into a temporary, which a return may give later.
-func (g *leanMemGen) load(depth int) {
+func (g *leanMemoryGen) load(depth int) {
 	switch g.r.IntN(4) {
 	case 0:
 		g.line(depth, "%s = u", g.temp("a"))
@@ -248,7 +248,7 @@ func (g *leanMemGen) load(depth int) {
 
 // assignTemp writes a value into a temporary. A temporary that two branches
 // write is a φ-node.
-func (g *leanMemGen) assignTemp(depth int) {
+func (g *leanMemoryGen) assignTemp(depth int) {
 	if g.r.IntN(2) == 0 {
 		g.line(depth, "%s = %s", g.temp("a"), g.pointer())
 	} else {
@@ -257,7 +257,7 @@ func (g *leanMemGen) assignTemp(depth int) {
 }
 
 // restore loads a variable into a temporary and stores it back.
-func (g *leanMemGen) restore(depth int) {
+func (g *leanMemoryGen) restore(depth int) {
 	if g.r.IntN(2) == 0 {
 		a := g.temp("a")
 		g.line(depth, "%s = u", a)
@@ -270,7 +270,7 @@ func (g *leanMemGen) restore(depth int) {
 }
 
 // store writes a temporary back into its variable, as a restore.
-func (g *leanMemGen) store(depth int) {
+func (g *leanMemoryGen) store(depth int) {
 	if g.r.IntN(2) == 0 {
 		g.line(depth, "u = %s", g.temp("a"))
 	} else {
@@ -279,14 +279,14 @@ func (g *leanMemGen) store(depth int) {
 }
 
 // checkTemp checks a temporary, and returns on one side.
-func (g *leanMemGen) checkTemp(depth int) {
+func (g *leanMemoryGen) checkTemp(depth int) {
 	a := g.temp("a")
 	g.line(depth, "if %s %s nil {", a, g.compare())
 	g.ret(depth + 1)
 	g.line(depth, "}")
 }
 
-func (g *leanMemGen) compare() string {
+func (g *leanMemoryGen) compare() string {
 	if g.r.IntN(2) == 0 {
 		return "=="
 	}
@@ -296,7 +296,7 @@ func (g *leanMemGen) compare() string {
 
 // ret writes a return: bare when the results are named, and otherwise with
 // operands that are the variables, temporaries, or values.
-func (g *leanMemGen) ret(depth int) {
+func (g *leanMemoryGen) ret(depth int) {
 	if g.bare {
 		g.line(depth, "return")
 
@@ -315,7 +315,7 @@ func (g *leanMemGen) ret(depth int) {
 	g.line(depth, "return %s, %s", pick("u", "a", g.pointer), pick("s", "b", g.secondValue))
 }
 
-func (g *leanMemGen) branch(depth, loops int, breakable bool) {
+func (g *leanMemoryGen) branch(depth, loops int, breakable bool) {
 	g.line(depth, "if cond() {")
 	g.block(depth+1, loops, breakable, 1+g.r.IntN(3))
 	if g.r.IntN(2) == 0 {
@@ -325,13 +325,13 @@ func (g *leanMemGen) branch(depth, loops int, breakable bool) {
 	g.line(depth, "}")
 }
 
-func (g *leanMemGen) loop(depth, loops int) {
+func (g *leanMemoryGen) loop(depth, loops int) {
 	g.line(depth, "for cond() {")
 	g.block(depth+1, loops+1, true, 1+g.r.IntN(4))
 	g.line(depth, "}")
 }
 
-func (g *leanMemGen) switchStmt(depth, loops int) {
+func (g *leanMemoryGen) switchStmt(depth, loops int) {
 	g.line(depth, "switch {")
 	g.line(depth, "case cond():")
 	g.block(depth+1, loops, true, 1+g.r.IntN(3))
@@ -344,7 +344,7 @@ func (g *leanMemGen) switchStmt(depth, loops int) {
 	g.line(depth, "}")
 }
 
-func (g *leanMemGen) pointer() string {
+func (g *leanMemoryGen) pointer() string {
 	w := g.w
 	roll := g.r.IntN(w.nilU + w.litU + w.outU + w.paramU)
 	switch {
@@ -359,7 +359,7 @@ func (g *leanMemGen) pointer() string {
 	return "p"
 }
 
-func (g *leanMemGen) secondValue() string {
+func (g *leanMemoryGen) secondValue() string {
 	w := g.w
 	roll := g.r.IntN(w.badS + w.goodS + w.outS + w.paramS)
 	switch {
@@ -380,7 +380,7 @@ func (g *leanMemGen) secondValue() string {
 	return "e"
 }
 
-func (g *leanMemGen) badSecond() string {
+func (g *leanMemoryGen) badSecond() string {
 	if g.boolS {
 		return "true"
 	}
@@ -388,7 +388,7 @@ func (g *leanMemGen) badSecond() string {
 	return "nil"
 }
 
-func (g *leanMemGen) goodSecond() string {
+func (g *leanMemoryGen) goodSecond() string {
 	if g.boolS {
 		return "false"
 	}
@@ -396,10 +396,10 @@ func (g *leanMemGen) goodSecond() string {
 	return "&E{}"
 }
 
-// leanMemFixedSource holds the programs of proof/Molint/Memory/Counter.lean,
+// leanMemoryFixedSource holds the programs of proof/Molint/Memory/Counter.lean,
 // each as the Go function the theorem is about. The test holds the analyzer
 // to what the theorem says the rule does.
-const leanMemFixedSource = `// WholeLoad: a load judged whole in a pair with a φ-node.
+const leanMemoryFixedSource = `// WholeLoad: a load judged whole in a pair with a φ-node.
 func WholeLoad(c bool) (*T, bool) {
 	var s bool
 	defer func() { _ = s }()

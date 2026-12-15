@@ -1,6 +1,6 @@
 //go:build leanmodel
 
-//declscope:namespace lean
+//declscope:namespace leanPairing
 package internal
 
 import (
@@ -9,37 +9,9 @@ import (
 	"strings"
 )
 
-const (
-	// leanMaxDepth is how deep ifs, loops and switches nest.
-	leanMaxDepth = 4
-	// leanCheckedPercent is the share of functions that check u.
-	leanCheckedPercent = 30
-)
-
-// leanHeader is what each generated package declares: the two types, and the
-// calls that give a value the analyzer cannot see into. The one placeholder
-// is the package name.
-const leanHeader = `package %s
-
-type T struct{}
-
-type E struct{}
-
-func (*E) Error() string { return "e" }
-
-func cond() bool { return true }
-
-func f() *T { return &T{} }
-
-func g() error { return nil }
-
-func h() bool { return true }
-
-`
-
-// leanFixedSource is the program that the analyzer reports wrongly: u and err
+// leanPairingFixedSource is the program that the analyzer reports wrongly: u and err
 // are φs of different blocks, a loop header's and a join's.
-const leanFixedSource = `func Mismatched(b bool) (*T, error) {
+const leanPairingFixedSource = `func Mismatched(b bool) (*T, error) {
 	u, err := &T{}, error(nil)
 	for cond() {
 		u, err = nil, &E{}
@@ -51,53 +23,8 @@ const leanFixedSource = `func Mismatched(b bool) (*T, error) {
 }
 `
 
-// leanFunc is one generated function.
-type leanFunc struct {
-	name string
-	text string
-}
-
-// leanWeights is how often a function's generator picks each kind of
-// statement and each kind of operand. They differ from function to function,
-// so that some functions are made of assignments and others of checks.
-type leanWeights struct {
-	assign, branch, check, loop, sw, ret, brk int
-	// pointer operands: nil, &T{}, f(), the parameter.
-	nilU, litU, outU, paramU int
-	// second operands: the bad constant, the good one, a call, the parameter.
-	badS, goodS, outS, paramS int
-}
-
-func leanDraw(r *rand.Rand) leanWeights {
-	// Most functions have no check of u at all. A check holds the
-	// analyzer to what no edge slot says, and the test skips the program,
-	// so the ones that have a check are kept to a share.
-	check := 0
-	if r.IntN(100) < leanCheckedPercent {
-		check = 1 + r.IntN(4)
-	}
-
-	return leanWeights{
-		assign: 20 + r.IntN(30),
-		branch: 10 + r.IntN(30),
-		check:  check,
-		loop:   r.IntN(20),
-		sw:     r.IntN(12),
-		ret:    r.IntN(8),
-		brk:    r.IntN(10),
-		nilU:   1 + r.IntN(5),
-		litU:   1 + r.IntN(5),
-		outU:   1 + r.IntN(5),
-		paramU: r.IntN(2),
-		badS:   1 + r.IntN(5),
-		goodS:  1 + r.IntN(5),
-		outS:   1 + r.IntN(5),
-		paramS: r.IntN(2),
-	}
-}
-
-// leanGen writes the body of one function.
-type leanGen struct {
+// leanPairingGen writes the body of one function.
+type leanPairingGen struct {
 	r *rand.Rand
 	w leanWeights
 	// boolS is true when the second result is a bool, and false for an error.
@@ -106,12 +33,12 @@ type leanGen struct {
 	sb     strings.Builder
 }
 
-// leanGenerate returns n functions, named F0, F1 and so on, from the seed.
-func leanGenerate(seed uint64, n int) []leanFunc {
+// leanPairingGenerate returns n functions, named F0, F1 and so on, from the seed.
+func leanPairingGenerate(seed uint64, n int) []leanFunc {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
 	funcs := make([]leanFunc, n)
 	for i := range funcs {
-		g := &leanGen{r: r, w: leanDraw(r), boolS: r.IntN(2) == 0, budget: 3 + r.IntN(26)}
+		g := &leanPairingGen{r: r, w: leanDraw(r), boolS: r.IntN(2) == 0, budget: 3 + r.IntN(26)}
 		name := fmt.Sprintf("F%d", i)
 		funcs[i] = leanFunc{name: name, text: g.function(name)}
 	}
@@ -119,7 +46,7 @@ func leanGenerate(seed uint64, n int) []leanFunc {
 	return funcs
 }
 
-func (g *leanGen) function(name string) string {
+func (g *leanPairingGen) function(name string) string {
 	second := "error"
 	if g.boolS {
 		second = "bool"
@@ -140,7 +67,7 @@ func (g *leanGen) function(name string) string {
 	return g.sb.String()
 }
 
-func (g *leanGen) line(depth int, format string, args ...any) {
+func (g *leanPairingGen) line(depth int, format string, args ...any) {
 	g.sb.WriteString(strings.Repeat("\t", depth))
 	fmt.Fprintf(&g.sb, format, args...)
 	g.sb.WriteByte('\n')
@@ -148,7 +75,7 @@ func (g *leanGen) line(depth int, format string, args ...any) {
 
 // block writes up to n statements, and reports whether the last one ends the
 // block: a return, or a break.
-func (g *leanGen) block(depth int, breakable bool, n int) bool {
+func (g *leanPairingGen) block(depth int, breakable bool, n int) bool {
 	for range n {
 		if g.stmt(depth, breakable) {
 			return true
@@ -158,13 +85,7 @@ func (g *leanGen) block(depth int, breakable bool, n int) bool {
 	return false
 }
 
-// leanOption is one kind of statement, with how often it is picked.
-type leanOption struct {
-	weight int
-	emit   func() bool
-}
-
-func (g *leanGen) stmt(depth int, breakable bool) bool {
+func (g *leanPairingGen) stmt(depth int, breakable bool) bool {
 	g.budget--
 	w := g.w
 	options := []leanOption{
@@ -203,7 +124,7 @@ func (g *leanGen) stmt(depth int, breakable bool) bool {
 }
 
 // assign writes a value into u, into s, into both, or into neither.
-func (g *leanGen) assign(depth int) {
+func (g *leanPairingGen) assign(depth int) {
 	switch g.r.IntN(20) {
 	case 0:
 		g.line(depth, "_ = cond()")
@@ -219,7 +140,7 @@ func (g *leanGen) assign(depth int) {
 }
 
 // guard writes a call that sets u, and a check of it that leaves.
-func (g *leanGen) guard(depth int, breakable bool) {
+func (g *leanPairingGen) guard(depth int, breakable bool) {
 	g.line(depth, "u = f()")
 	if breakable && g.r.IntN(2) == 0 {
 		g.checkBreak(depth)
@@ -229,26 +150,26 @@ func (g *leanGen) guard(depth int, breakable bool) {
 }
 
 // checkReturn writes a check of u that returns on one side.
-func (g *leanGen) checkReturn(depth int) {
+func (g *leanPairingGen) checkReturn(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth+1, "return u, s")
 	g.line(depth, "}")
 }
 
 // checkBreak writes a check of u that leaves the loop or switch on one side.
-func (g *leanGen) checkBreak(depth int) {
+func (g *leanPairingGen) checkBreak(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth+1, "break")
 	g.line(depth, "}")
 }
 
 // checkEmpty writes a check of u that does nothing on either side.
-func (g *leanGen) checkEmpty(depth int) {
+func (g *leanPairingGen) checkEmpty(depth int) {
 	g.line(depth, "if u %s nil {", g.compare())
 	g.line(depth, "}")
 }
 
-func (g *leanGen) compare() string {
+func (g *leanPairingGen) compare() string {
 	if g.r.IntN(2) == 0 {
 		return "=="
 	}
@@ -257,7 +178,7 @@ func (g *leanGen) compare() string {
 }
 
 // branch writes an if, on a call or on a check of u, with or without an else.
-func (g *leanGen) branch(depth int, breakable bool) {
+func (g *leanPairingGen) branch(depth int, breakable bool) {
 	switch {
 	case g.w.check > 0 && g.r.IntN(5) == 0:
 		g.line(depth, "if u %s nil {", g.compare())
@@ -273,7 +194,7 @@ func (g *leanGen) branch(depth int, breakable bool) {
 }
 
 // loop writes a for loop, and may leave it at once when u is or is not nil.
-func (g *leanGen) loop(depth int) {
+func (g *leanPairingGen) loop(depth int) {
 	g.line(depth, "for cond() {")
 	if g.w.check > 0 && g.r.IntN(3) == 0 {
 		g.checkBreak(depth + 1)
@@ -282,7 +203,7 @@ func (g *leanGen) loop(depth int) {
 	g.line(depth, "}")
 }
 
-func (g *leanGen) switchStmt(depth int) {
+func (g *leanPairingGen) switchStmt(depth int) {
 	g.line(depth, "switch {")
 	g.line(depth, "case cond():")
 	g.block(depth+1, true, 1+g.r.IntN(3))
@@ -296,7 +217,7 @@ func (g *leanGen) switchStmt(depth int) {
 }
 
 // pointer is an operand for u. Each call is a new value.
-func (g *leanGen) pointer() string {
+func (g *leanPairingGen) pointer() string {
 	w := g.w
 	roll := g.r.IntN(w.nilU + w.litU + w.outU + w.paramU)
 	switch {
@@ -312,7 +233,7 @@ func (g *leanGen) pointer() string {
 }
 
 // second is an operand for s.
-func (g *leanGen) second() string {
+func (g *leanPairingGen) second() string {
 	w := g.w
 	roll := g.r.IntN(w.badS + w.goodS + w.outS + w.paramS)
 	switch {
@@ -333,7 +254,7 @@ func (g *leanGen) second() string {
 	return "e"
 }
 
-func (g *leanGen) badSecond() string {
+func (g *leanPairingGen) badSecond() string {
 	if g.boolS {
 		return "true"
 	}
@@ -341,7 +262,7 @@ func (g *leanGen) badSecond() string {
 	return "nil"
 }
 
-func (g *leanGen) goodSecond() string {
+func (g *leanPairingGen) goodSecond() string {
 	if g.boolS {
 		return "false"
 	}

@@ -33,7 +33,7 @@
 // stores into it) is silent by design. Its runs are held to the model as the
 // others are, and nothing is claimed of what the analyzer reports there.
 //
-//declscope:namespace leanOracle
+//declscope:namespace leanLocalStore
 package internal
 
 import (
@@ -49,9 +49,9 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-// leanOracleLSHeader is a generated package of the local store rule on the
+// leanLocalStoreOracleHeader is a generated package of the local store rule on the
 // runtime. A value from outside is nil when a choice says so.
-const leanOracleLSHeader = `package %s
+const leanLocalStoreOracleHeader = `package %s
 
 import "oracle/rt"
 
@@ -88,25 +88,25 @@ func recP(line int, u *T) *T {
 
 `
 
-var leanOracleLSFlavor = &leanOracleFlavor{
-	header: leanOracleLSHeader,
+var leanLocalStoreOracleFlavor = &leanOracleFlavor{
+	header: leanLocalStoreOracleHeader,
 	rec:    map[string]string{"*T": "recP"},
 	arg:    map[string]string{"*T": "pIn()", "bool": "kIn()"},
 	unused: map[string]string{"*T": "nil", "bool": "false"},
 	late:   true,
 }
 
-// leanOracleLSAnswer is what the model says of the runs that load p.
-type leanOracleLSAnswer struct {
+// leanLocalStoreOracleAnswer is what the model says of the runs that load p.
+type leanLocalStoreOracleAnswer struct {
 	Cut    bool     `json:"cut"`
 	Values []string `json:"values"`
 }
 
-// leanOracleLSReal is a set of values of the model as what a load hands back,
+// leanLocalStoreOracleReal is a set of values of the model as what a load hands back,
 // [the value is nil, false]. A value from outside may be nil or not. A run
 // with no bad value from outside has none from outside that is nil, and a
 // value that passed a check against nil is no such run.
-func leanOracleLSReal(values []string) (anySet, clean leanOracleSet) {
+func leanLocalStoreOracleReal(values []string) (anySet, clean leanOracleSet) {
 	anySet, clean = make(leanOracleSet), make(leanOracleSet)
 	isNil, val := [2]bool{true, false}, [2]bool{false, false}
 	for _, v := range values {
@@ -127,18 +127,18 @@ func leanOracleLSReal(values []string) (anySet, clean leanOracleSet) {
 	return anySet, clean
 }
 
-func leanOracleLSModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
+func leanLocalStoreOracleModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
 	if len(raws) != n {
 		return nil, false, fmt.Errorf("%d answers for %d returns", len(raws), n)
 	}
 	sets := make([]*leanOracleObserved, n)
 	cut := false
 	for i, raw := range raws {
-		var a leanOracleLSAnswer
+		var a leanLocalStoreOracleAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, false, err
 		}
-		anySet, clean := leanOracleLSReal(a.Values)
+		anySet, clean := leanLocalStoreOracleReal(a.Values)
 		sets[i] = &leanOracleObserved{any: anySet, clean: clean}
 		cut = cut || a.Cut
 	}
@@ -146,11 +146,11 @@ func leanOracleLSModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bo
 	return sets, cut, nil
 }
 
-// leanOracleLSHold says what the choices of a hold are: how many calls the
+// leanLocalStoreOracleHold says what the choices of a hold are: how many calls the
 // code makes whatever the condition (the calls of the literal's first block,
 // or the one call that `keep` makes), and whether the model reads it as a
 // store where the program stores on a condition.
-func leanOracleLSHold(e leanLSEvent) (calls int, loose bool) {
+func leanLocalStoreOracleHold(e leanLocalStoreEvent) (calls int, loose bool) {
 	if e.addr {
 		return 1, false
 	}
@@ -168,27 +168,27 @@ func leanOracleLSHold(e leanLSEvent) (calls int, loose bool) {
 	return calls, len(e.lit.Blocks) > 1 && e.Eff != "keeps"
 }
 
-// leanOracleLSLoose reports whether the model reads a hold of the program as
+// leanLocalStoreOracleLoose reports whether the model reads a hold of the program as
 // a store where the program stores on a condition.
-func leanOracleLSLoose(p *leanLSProg) bool {
-	return p.any(func(_ int, e leanLSEvent) bool {
-		_, loose := leanOracleLSHold(e)
+func leanLocalStoreOracleLoose(p *leanLocalStoreProg) bool {
+	return p.any(func(_ int, e leanLocalStoreEvent) bool {
+		_, loose := leanLocalStoreOracleHold(e)
 
 		return e.K == "hold" && loose
 	})
 }
 
-// leanOracleLSCost is how many calls each block of the model makes: those the
+// leanLocalStoreOracleCost is how many calls each block of the model makes: those the
 // probe read from the SSA of the function, and those of the code that holds
 // the address and runs there. A literal that stores on a condition may make
 // fewer than the first block's, never fewer than that, so the model's budget
 // is the weaker one.
-func leanOracleLSCost(p *leanLSProg, cost []int) []int {
+func leanLocalStoreOracleCost(p *leanLocalStoreProg, cost []int) []int {
 	out := slices.Clone(cost)
 	for b, blk := range p.Blocks {
 		for _, e := range blk.Events {
 			if e.K == "hold" {
-				calls, _ := leanOracleLSHold(e)
+				calls, _ := leanLocalStoreOracleHold(e)
 				out[b] += calls
 			}
 		}
@@ -197,15 +197,15 @@ func leanOracleLSCost(p *leanLSProg, cost []int) []int {
 	return out
 }
 
-// leanOracleLSCoarse is the program as the oracle asks the model about it:
+// leanLocalStoreOracleCoarse is the program as the oracle asks the model about it:
 // a hold that the program does on a condition stores a value from outside.
-func leanOracleLSCoarse(p *leanLSProg) *leanLSProg {
+func leanLocalStoreOracleCoarse(p *leanLocalStoreProg) *leanLocalStoreProg {
 	out := *p
-	out.Blocks = make([]leanLSBlock, len(p.Blocks))
+	out.Blocks = make([]leanLocalStoreBlock, len(p.Blocks))
 	for b, blk := range p.Blocks {
-		out.Blocks[b] = leanLSBlock{Preds: blk.Preds, Events: slices.Clone(blk.Events)}
+		out.Blocks[b] = leanLocalStoreBlock{Preds: blk.Preds, Events: slices.Clone(blk.Events)}
 		for i, e := range out.Blocks[b].Events {
-			if _, loose := leanOracleLSHold(e); e.K == "hold" && loose {
+			if _, loose := leanLocalStoreOracleHold(e); e.K == "hold" && loose {
 				out.Blocks[b].Events[i].Eff = "setsOut"
 			}
 		}
@@ -214,12 +214,12 @@ func leanOracleLSCoarse(p *leanLSProg) *leanLSProg {
 	return &out
 }
 
-func leanOracleLSRequest(_ string, rets []*leanOracleRet, cost []int, budget int) []map[string]any {
+func leanLocalStoreOracleRequest(_ string, rets []*leanOracleRet, cost []int, budget int) []map[string]any {
 	requests := make([]map[string]any, len(rets))
 	for i, r := range rets {
-		p := r.prog.(*leanLSProg)
+		p := r.prog.(*leanLocalStoreProg)
 		requests[i] = map[string]any{
-			"fn": "localstoreruns", "prog": leanOracleLSCoarse(p), "cost": leanOracleLSCost(p, cost),
+			"fn": "localstoreruns", "prog": leanLocalStoreOracleCoarse(p), "cost": leanLocalStoreOracleCost(p, cost),
 			"budget": budget, "fuel": leanOracleFuel,
 		}
 	}
@@ -230,29 +230,29 @@ func leanOracleLSRequest(_ string, rets []*leanOracleRet, cost []int, budget int
 func TestLocalStoreMatchesRuns(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanLSWriteSources(t, dir)
+	sources, paths := leanLocalStoreWriteSources(t, dir)
 	want := make(map[string]bool, len(sources))
 	for name := range sources {
 		want[name] = true
 	}
-	sink := &leanLSSink{packages: make(map[string]*leanLSPackage)}
+	sink := &leanLocalStoreSink{packages: make(map[string]*leanLocalStorePackage)}
 	infos := make(map[string]*leanOracleFnInfo)
 	generated := func(fn *ssa.Function) bool { return fn.Parent() == nil && want[fn.Pkg.Pkg.Path()+"."+fn.Name()] }
 	blocks := func(fn *ssa.Function) []*ssa.BasicBlock {
-		_, order := leanLSReachable(fn)
+		_, order := leanLocalStoreReachable(fn)
 
 		return order
 	}
-	analysistest.Run(t, dir, leanOracleProbe("leanoraclels", leanLSProbe(sink, want), generated, blocks, infos, new(sync.Mutex)), paths...)
+	analysistest.Run(t, dir, leanOracleProbe("leanoraclels", leanLocalStoreProbe(sink, want), generated, blocks, infos, new(sync.Mutex)), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, _ := leanLSCollect(t, sink, sources, paths)
+	cases, _ := leanLocalStoreCollect(t, sink, sources, paths)
 	fam := &leanOracleFamily{
-		fl: leanOracleLSFlavor, zero: [2]bool{true, false}, sources: sources, infos: infos,
+		fl: leanLocalStoreOracleFlavor, zero: [2]bool{true, false}, sources: sources, infos: infos,
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
-		request: leanOracleLSRequest, model: leanOracleLSModel,
-		fixedPkg: "fixed", fixed: leanOracleLSFixed(), floors: leanOracleLSFloors, shapes: leanOracleLSShapes,
+		request: leanLocalStoreOracleRequest, model: leanLocalStoreOracleModel,
+		fixedPkg: "fixed", fixed: leanLocalStoreOracleFixed(), floors: leanLocalStoreOracleFloors, shapes: leanLocalStoreOracleShapes,
 		minFunctions: 5000, minSeveral: 539, minDeepened: 1,
 	}
 	for _, c := range cases {
@@ -261,7 +261,7 @@ func TestLocalStoreMatchesRuns(t *testing.T) {
 			pkg: c.pkg, fn: c.fn, line: c.line, analyzer: sink.packages[c.pkg].reported[c.pos], prog: c.prog,
 			silent: c.prog.Escape == "storesInto" || c.prog.Escape == "addrPassed",
 		})
-		if leanOracleLSLoose(c.prog) {
+		if leanLocalStoreOracleLoose(c.prog) {
 			infos[key].loose, infos[key].checked = true, true
 		}
 	}
@@ -271,10 +271,10 @@ func TestLocalStoreMatchesRuns(t *testing.T) {
 	fam.run(t, start)
 }
 
-// leanOracleLSFixed is what the returns of the fixed programs hand back,
+// leanLocalStoreOracleFixed is what the returns of the fixed programs hand back,
 // worked out by hand from each program, after the deferred calls ran. The
-// functions of leanLSFixed are named by what the theorem says of them.
-func leanOracleLSFixed() map[string][]leanOracleWant {
+// functions of leanLocalStoreFixed are named by what the theorem says of them.
+func leanLocalStoreOracleFixed() map[string][]leanOracleWant {
 	both, val, nilOnly := leanOracleVals("nil", "val"), leanOracleVals("val"), leanOracleVals("nil")
 	same := func(s leanOracleSet) leanOracleWant { return leanOracleWant{s, s} }
 
@@ -305,14 +305,16 @@ func leanOracleLSFixed() map[string][]leanOracleWant {
 	}
 }
 
-// leanOracleLSNamed reports whether a result is named and a bare return loads
+// leanLocalStoreOracleNamed reports whether a result is named and a bare return loads
 // it after the deferred calls.
-func leanOracleLSNamed(r *leanOracleResult) bool { return strings.Contains(r.source, "(p *T) {") }
+func leanLocalStoreOracleNamed(r *leanOracleResult) bool {
+	return strings.Contains(r.source, "(p *T) {")
+}
 
-// leanOracleLSHolds says whether code that holds the address runs before the
+// leanLocalStoreOracleHolds says whether code that holds the address runs before the
 // load, with one of the effects.
-func leanOracleLSHolds(r *leanOracleResult, effs ...string) bool {
-	p := r.ret.prog.(*leanLSProg)
+func leanLocalStoreOracleHolds(r *leanOracleResult, effs ...string) bool {
+	p := r.ret.prog.(*leanLocalStoreProg)
 	for _, e := range p.Blocks[p.Ret].Events[:p.Pos] {
 		if e.K == "hold" && slices.Contains(effs, e.Eff) {
 			return true
@@ -322,8 +324,8 @@ func leanOracleLSHolds(r *leanOracleResult, effs ...string) bool {
 	return false
 }
 
-// leanOracleLSShapes are the shapes of this rule beside the family's.
-var leanOracleLSShapes = []leanOracleShape{
+// leanLocalStoreOracleShapes are the shapes of this rule beside the family's.
+var leanLocalStoreOracleShapes = []leanOracleShape{
 	{"followed, the zero value from constants on a run with no bad value from outside, the analyzer reports", func(_ *leanOracleFamily, r *leanOracleResult) bool {
 		return !r.ret.silent && r.real.clean[[2]bool{true, false}] && r.ret.analyzer
 	}},
@@ -331,24 +333,24 @@ var leanOracleLSShapes = []leanOracleShape{
 		return r.ret.silent && r.real.clean[[2]bool{true, false}] && !r.ret.analyzer
 	}},
 	{"a named result, a deferred call stores into it, and the return hands back what it stored", func(_ *leanOracleFamily, r *leanOracleResult) bool {
-		return leanOracleLSNamed(r) && leanOracleLSHolds(r, "setsNil", "setsLit", "setsOut") && len(r.real.any) > 0
+		return leanLocalStoreOracleNamed(r) && leanLocalStoreOracleHolds(r, "setsNil", "setsLit", "setsOut") && len(r.real.any) > 0
 	}},
 	{"a named result, a deferred call stores a built value, and no run hands back a nil", func(_ *leanOracleFamily, r *leanOracleResult) bool {
-		return leanOracleLSNamed(r) && leanOracleLSHolds(r, "setsLit") && len(r.real.any) > 0 && !r.real.any[[2]bool{true, false}]
+		return leanLocalStoreOracleNamed(r) && leanLocalStoreOracleHolds(r, "setsLit") && len(r.real.any) > 0 && !r.real.any[[2]bool{true, false}]
 	}},
-	{"a captured local, return p", func(_ *leanOracleFamily, r *leanOracleResult) bool { return !leanOracleLSNamed(r) }},
+	{"a captured local, return p", func(_ *leanOracleFamily, r *leanOracleResult) bool { return !leanLocalStoreOracleNamed(r) }},
 	{"a literal stores into the variable on a condition: only that a run is in the model's list is claimed", func(_ *leanOracleFamily, r *leanOracleResult) bool {
 		return r.loose
 	}},
 	{"a call that takes the address stores a value from outside, and the return hands back a nil from outside", func(_ *leanOracleFamily, r *leanOracleResult) bool {
-		return r.ret.prog.(*leanLSProg).Escape == "addrPassed" && r.real.any[[2]bool{true, false}] && !r.real.clean[[2]bool{true, false}]
+		return r.ret.prog.(*leanLocalStoreProg).Escape == "addrPassed" && r.real.any[[2]bool{true, false}] && !r.real.clean[[2]bool{true, false}]
 	}},
 }
 
-// leanOracleLSFloors is how many returns of each shape the test must have
+// leanLocalStoreOracleFloors is how many returns of each shape the test must have
 // compared, a quarter of what the generators gave when it was written (1 for
 // a shape the generators gave a handful of times).
-var leanOracleLSFloors = map[string]int{
+var leanLocalStoreOracleFloors = map[string]int{
 	"no other branch, no run hands back the zero value":                                                     1530,
 	"no other branch, the zero value from constants on a run with no bad value from outside":                1318,
 	"no other branch, the zero value only when a bad value came from outside":                               1713,

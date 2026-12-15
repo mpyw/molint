@@ -130,7 +130,7 @@ A case for "maybe" or "can't tell", such as a value from outside, must make the 
 | The rule (`Rule.lean`) | `flow.Pair` | `TestPairingAgreesWithLean`, build tag `leanmodel`, through `proof/Main.lean` |
 | The model of the SSA (`Model.lean`) | The SSA that `go/ssa` builds | The same test: it extracts the model from each generated function |
 | The nil value rule (`NilValue/Rule.lean`) | `flow.Tracer.Is` | `TestNilValueAgreesWithLean`: each return of each generated function, one tracer shared by the returns of a function |
-| The nil value rule, for `result-zero` | `checkResultZero` | `TestResultZeroAgreesWithLean`: the same generator and extractor in the dialect of `mo.Result` (`leanNilDialect`, `internal/resultzero_lean_test.go`) |
+| The nil value rule, for `result-zero` | `checkResultZero` | `TestResultZeroAgreesWithLean`: the same generator and extractor in the dialect of `mo.Result` (`leanNilValueDialect`, `internal/resultzero_lean_test.go`) |
 | The memory rule (`Memory/Rule.lean`) | `flow.Pair` over loads | `TestMemoryPairingAgreesWithLean`, through `Main.lean`'s `memory` |
 | The memory model (`Memory/Model.lean`) | The SSA of a function with a `defer` or a closure | The same test. It also compares `Prog.wfParts` with a second computation in Go, and a program that passes `Prog.wf` with the search over runs |
 | The local store rule (`LocalStore/Rule.lean`) | `Tracer.load`, `Tracer.followed`, `storesReaching` | `TestLocalStoreAgreesWithLean`, through `Main.lean`'s `localstore`: each bare return and `return p` of a generated function with `p` in memory |
@@ -153,7 +153,7 @@ The differential tests hold the Go rule to the Lean port. They do not hold the L
 * The judged value is the one the model reads. A return records before the deferred calls run. Where a deferred literal can write the judged variable (the return store), the recorder is the first defer, so it runs last.
 * A report with no run within the largest budget must be a program that fails `Prog.wf` (`leanOracleFamily.excused`). Raise `maxUndecided` only for a program that passes it, and say why.
 * A floor is a quarter of the observed count, and never 0 for a shape that is generated. `scripts/controls.sh` seeds a bug in each run semantics (it builds `molintmodel`, since only the theorems about the rule read it), in the search, and in the harness. A bug that only reorders the exploration is not a bug.
-* `TestResultZeroEscapeMatchesRuns` runs P*, a rewrite of the generated function P with the same lines (`leanEscStarSteps`), not P. A branch of P whose two arms meet at once has no slot in the model, so P must keep each branch it counts (`continue` writes `n++` in its arm). A read of a function that stores `r` into itself, or that has a `defer`, is not run, and the test logs how many.
+* `TestResultZeroEscapeMatchesRuns` runs P*, a rewrite of the generated function P with the same lines (`leanEscapeStarSteps`), not P. A branch of P whose two arms meet at once has no slot in the model, so P must keep each branch it counts (`continue` writes `n++` in its arm). A read of a function that stores `r` into itself, or that has a `defer`, is not run, and the test logs how many.
 * Generated code only, and under the sandbox: `sandbox-exec -f ~/.claude/hooks/nonet.sb go test -tags leanmodel ...`.
 
 ## What Lean can't reach

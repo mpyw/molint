@@ -7,7 +7,7 @@
 // return, and holds the answer to what the analyzer reports. It also holds
 // the model's rule to its run semantics, with a bounded search over runs.
 //
-//declscope:namespace lean
+//declscope:namespace leanMemory
 package internal
 
 import (
@@ -36,26 +36,26 @@ import (
 )
 
 const (
-	// leanMemPackages packages of leanMemPerPackage functions each are
+	// leanMemoryPackages packages of leanMemoryPerPackage functions each are
 	// generated.
-	leanMemPackages   = 150
-	leanMemPerPackage = 100
-	// leanMemSearchDepth is how many visits the search over runs follows.
-	leanMemSearchDepth = 14
-	// leanMemDeepDepth is how many visits the second search follows, for the
+	leanMemoryPackages   = 150
+	leanMemoryPerPackage = 100
+	// leanMemorySearchDepth is how many visits the search over runs follows.
+	leanMemorySearchDepth = 14
+	// leanMemoryDeepDepth is how many visits the second search follows, for the
 	// programs that the rule reports and the first search found no run of.
-	leanMemDeepDepth = 30
+	leanMemoryDeepDepth = 30
 )
 
-// leanMemRef is a value of the model: a constant or an outside value by its
+// leanMemoryRef is a value of the model: a constant or an outside value by its
 // name, the φ of a block, or the load at an event of a block.
-type leanMemRef struct {
+type leanMemoryRef struct {
 	name string
 	// block is the block of a φ or a load, and event the index of a load.
 	block, event int
 }
 
-func (r leanMemRef) MarshalJSON() ([]byte, error) {
+func (r leanMemoryRef) MarshalJSON() ([]byte, error) {
 	switch r.name {
 	case "phi":
 		return json.Marshal(map[string]int{"phi": r.block})
@@ -66,74 +66,74 @@ func (r leanMemRef) MarshalJSON() ([]byte, error) {
 	return json.Marshal(r.name)
 }
 
-func (r leanMemRef) isPhi() bool  { return r.name == "phi" }
-func (r leanMemRef) isLoad() bool { return r.name == "load" }
+func (r leanMemoryRef) isPhi() bool  { return r.name == "phi" }
+func (r leanMemoryRef) isLoad() bool { return r.name == "load" }
 
-type leanMemEdge struct {
-	Pred   int        `json:"pred"`
-	Uop    leanMemRef `json:"uop"`
-	Ucheck string     `json:"ucheck"`
-	Sop    leanMemRef `json:"sop"`
+type leanMemoryEdge struct {
+	Pred   int           `json:"pred"`
+	Uop    leanMemoryRef `json:"uop"`
+	Ucheck string        `json:"ucheck"`
+	Sop    leanMemoryRef `json:"sop"`
 }
 
-// leanMemEvent is one event of a block: an allocation, a store or a load of
+// leanMemoryEvent is one event of a block: an allocation, a store or a load of
 // u or of s.
-type leanMemEvent struct {
-	E   string      `json:"e"`
-	Bad *bool       `json:"bad,omitempty"`
-	Op  *leanMemRef `json:"op,omitempty"`
-	Chk string      `json:"chk,omitempty"`
+type leanMemoryEvent struct {
+	E   string         `json:"e"`
+	Bad *bool          `json:"bad,omitempty"`
+	Op  *leanMemoryRef `json:"op,omitempty"`
+	Chk string         `json:"chk,omitempty"`
 }
 
-type leanMemBlock struct {
-	U      bool           `json:"u"`
-	S      bool           `json:"s"`
-	Edges  []leanMemEdge  `json:"edges"`
-	Events []leanMemEvent `json:"events"`
+type leanMemoryBlock struct {
+	U      bool              `json:"u"`
+	S      bool              `json:"s"`
+	Edges  []leanMemoryEdge  `json:"edges"`
+	Events []leanMemoryEvent `json:"events"`
 }
 
-// leanMemProg is one return of a function, as the model reads it.
-type leanMemProg struct {
-	Blocks   []leanMemBlock `json:"blocks"`
-	Ret      int            `json:"ret"`
-	RetP     leanMemRef     `json:"retP"`
-	RetCheck string         `json:"retCheck"`
-	RetS     leanMemRef     `json:"retS"`
-	Fu       bool           `json:"fu"`
-	Fs       bool           `json:"fs"`
+// leanMemoryProg is one return of a function, as the model reads it.
+type leanMemoryProg struct {
+	Blocks   []leanMemoryBlock `json:"blocks"`
+	Ret      int               `json:"ret"`
+	RetP     leanMemoryRef     `json:"retP"`
+	RetCheck string            `json:"retCheck"`
+	RetS     leanMemoryRef     `json:"retS"`
+	Fu       bool              `json:"fu"`
+	Fs       bool              `json:"fs"`
 }
 
-// leanMemReturn is one return of a generated function: its program, or why
+// leanMemoryReturn is one return of a generated function: its program, or why
 // the program is outside the model.
-type leanMemReturn struct {
+type leanMemoryReturn struct {
 	pos   token.Pos
 	line  int
 	fn    string
 	boolS bool
-	prog  *leanMemProg
+	prog  *leanMemoryProg
 	skip  string
 }
 
-type leanMemPackage struct {
-	returns  []leanMemReturn
+type leanMemoryPackage struct {
+	returns  []leanMemoryReturn
 	reported map[token.Pos]bool
 }
 
-type leanMemSink struct {
+type leanMemorySink struct {
 	mu       sync.Mutex
-	packages map[string]*leanMemPackage
+	packages map[string]*leanMemoryPackage
 }
 
-func (s *leanMemSink) add(path string, p *leanMemPackage) {
+func (s *leanMemorySink) add(path string, p *leanMemoryPackage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.packages[path] = p
 }
 
-// leanMemProbe is an analyzer that reads each generated function from the
+// leanMemoryProbe is an analyzer that reads each generated function from the
 // SSA of its pass, and then runs molint on the same pass with the reports
 // captured.
-func leanMemProbe(sink *leanMemSink) *analysis.Analyzer {
+func leanMemoryProbe(sink *leanMemorySink) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name:     "leanmemprobe",
 		Doc:      "reads generated functions into the Lean memory model, and runs molint on the same pass",
@@ -143,7 +143,7 @@ func leanMemProbe(sink *leanMemSink) *analysis.Analyzer {
 			if !ok {
 				return nil, ErrRunWithoutSSA
 			}
-			pkg := &leanMemPackage{reported: make(map[token.Pos]bool)}
+			pkg := &leanMemoryPackage{reported: make(map[token.Pos]bool)}
 			molint := *pass
 			molint.Report = func(d analysis.Diagnostic) {
 				if strings.HasSuffix(d.Message, " ["+string(rule.ReturnNil)+"]") {
@@ -155,7 +155,7 @@ func leanMemProbe(sink *leanMemSink) *analysis.Analyzer {
 			}
 			for _, fn := range info.SrcFuncs {
 				if leanGenerated(fn) {
-					for _, r := range leanMemReadFunc(fn) {
+					for _, r := range leanMemoryReadFunc(fn) {
 						r.line = pass.Fset.Position(r.pos).Line
 						pkg.returns = append(pkg.returns, r)
 					}
@@ -168,9 +168,9 @@ func leanMemProbe(sink *leanMemSink) *analysis.Analyzer {
 	}
 }
 
-// leanMemFn is what the reader knows of one function before it reads a
+// leanMemoryFn is what the reader knows of one function before it reads a
 // return.
-type leanMemFn struct {
+type leanMemoryFn struct {
 	fn    *ssa.Function
 	boolS bool
 	// index is the index in the model of each block of the function: the
@@ -189,16 +189,16 @@ type leanMemFn struct {
 	// event is the index in its block of each instruction that is an event.
 	event  map[ssa.Instruction]int
 	values []ssa.Value
-	blocks []leanMemBlock
+	blocks []leanMemoryBlock
 	// slots holds the check each value has where the analyzer reads it. A
 	// value that is not a φ has the same in all of its slots.
 	slots map[ssa.Value]string
 }
 
-// leanMemReadFunc reads the SSA of fn into one program per return.
-func leanMemReadFunc(fn *ssa.Function) []leanMemReturn {
-	lf, skip := leanMemScan(fn)
-	var out []leanMemReturn
+// leanMemoryReadFunc reads the SSA of fn into one program per return.
+func leanMemoryReadFunc(fn *ssa.Function) []leanMemoryReturn {
+	lf, skip := leanMemoryScan(fn)
+	var out []leanMemoryReturn
 	for _, b := range fn.Blocks {
 		if b == fn.Recover {
 			continue
@@ -207,7 +207,7 @@ func leanMemReadFunc(fn *ssa.Function) []leanMemReturn {
 		if !ok {
 			continue
 		}
-		r := leanMemReturn{pos: ret.Pos(), fn: fn.Name(), boolS: leanIsBool(fn.Signature.Results().At(1).Type()), skip: skip}
+		r := leanMemoryReturn{pos: ret.Pos(), fn: fn.Name(), boolS: leanIsBool(fn.Signature.Results().At(1).Type()), skip: skip}
 		if skip == "" {
 			r.prog, r.skip = lf.prog(ret)
 		}
@@ -217,10 +217,10 @@ func leanMemReadFunc(fn *ssa.Function) []leanMemReturn {
 	return out
 }
 
-// leanMemScan reads what the returns of fn share. The reason is not empty
+// leanMemoryScan reads what the returns of fn share. The reason is not empty
 // when the function is outside the model.
-func leanMemScan(fn *ssa.Function) (*leanMemFn, string) {
-	lf := &leanMemFn{
+func leanMemoryScan(fn *ssa.Function) (*leanMemoryFn, string) {
+	lf := &leanMemoryFn{
 		fn:       fn,
 		boolS:    leanIsBool(fn.Signature.Results().At(1).Type()),
 		index:    make(map[*ssa.BasicBlock]int),
@@ -256,7 +256,7 @@ func leanMemScan(fn *ssa.Function) (*leanMemFn, string) {
 }
 
 // blocks lists the blocks of the function that the model has.
-func (lf *leanMemFn) modelBlocks() []*ssa.BasicBlock {
+func (lf *leanMemoryFn) modelBlocks() []*ssa.BasicBlock {
 	var out []*ssa.BasicBlock
 	for _, b := range lf.fn.Blocks {
 		if b != lf.fn.Recover {
@@ -267,11 +267,11 @@ func (lf *leanMemFn) modelBlocks() []*ssa.BasicBlock {
 	return out
 }
 
-// leanMemReturned is what the analyzer judges at result i of ret: the value
+// leanMemoryReturned is what the analyzer judges at result i of ret: the value
 // that the return statement stored into the variable the result loads, if
 // there is one, and else the result. The statement's stores carry its
 // position.
-func leanMemReturned(ret *ssa.Return, i int) ssa.Value {
+func leanMemoryReturned(ret *ssa.Return, i int) ssa.Value {
 	v := ret.Results[i]
 	load, ok := v.(*ssa.UnOp)
 	if !ok || load.Op != token.MUL || !ret.Pos().IsValid() {
@@ -300,13 +300,13 @@ func leanMemReturned(ret *ssa.Return, i int) ssa.Value {
 // an allocation of its type has a load that is not the load of a return
 // statement reading the variable it just stored. A return slot, which only
 // those loads read, is not a variable of the pair.
-func (lf *leanMemFn) findVars() string {
+func (lf *leanMemoryFn) findVars() string {
 	res := lf.fn.Signature.Results()
 	slotLoads := make(map[ssa.Value]bool)
 	for _, b := range lf.modelBlocks() {
 		if ret, ok := b.Instrs[len(b.Instrs)-1].(*ssa.Return); ok {
 			for i, v := range ret.Results {
-				if leanMemReturned(ret, i) != v {
+				if leanMemoryReturned(ret, i) != v {
 					slotLoads[v] = true
 					lf.epilogue[v.(ssa.Instruction)] = true
 				}
@@ -350,7 +350,7 @@ func (lf *leanMemFn) findVars() string {
 }
 
 // findPhis sets the φ of u and the φ of s of each block.
-func (lf *leanMemFn) findPhis() string {
+func (lf *leanMemoryFn) findPhis() string {
 	res := lf.fn.Signature.Results()
 	for _, b := range lf.modelBlocks() {
 		for _, in := range b.Instrs {
@@ -376,11 +376,11 @@ func (lf *leanMemFn) findPhis() string {
 	return ""
 }
 
-// leanMemFollowed reports whether the loads of a are followed, read from
+// leanMemoryFollowed reports whether the loads of a are followed, read from
 // the SSA: nothing but loads and stores of the variable uses its address,
 // apart from function literals that only load it. The analyzer decides it
 // in internal/flow/tracer.go. The test holds the two to each other.
-func leanMemFollowed(a *ssa.Alloc) bool {
+func leanMemoryFollowed(a *ssa.Alloc) bool {
 	for _, r := range *a.Referrers() {
 		switch r := r.(type) {
 		case *ssa.UnOp:
@@ -391,7 +391,7 @@ func leanMemFollowed(a *ssa.Alloc) bool {
 		case *ssa.MakeClosure:
 			fn := r.Fn.(*ssa.Function)
 			for i, b := range r.Bindings {
-				if b == ssa.Value(a) && !leanMemOnlyLoaded(fn.FreeVars[i]) {
+				if b == ssa.Value(a) && !leanMemoryOnlyLoaded(fn.FreeVars[i]) {
 					return false
 				}
 			}
@@ -403,16 +403,16 @@ func leanMemFollowed(a *ssa.Alloc) bool {
 	return true
 }
 
-// leanMemOnlyLoaded reports whether v, a free variable, is only loaded, or
+// leanMemoryOnlyLoaded reports whether v, a free variable, is only loaded, or
 // bound into a function literal that only loads it.
-func leanMemOnlyLoaded(v ssa.Value) bool {
+func leanMemoryOnlyLoaded(v ssa.Value) bool {
 	for _, r := range *v.Referrers() {
 		switch r := r.(type) {
 		case *ssa.UnOp:
 		case *ssa.MakeClosure:
 			fn := r.Fn.(*ssa.Function)
 			for i, b := range r.Bindings {
-				if b == v && !leanMemOnlyLoaded(fn.FreeVars[i]) {
+				if b == v && !leanMemoryOnlyLoaded(fn.FreeVars[i]) {
 					return false
 				}
 			}
@@ -426,9 +426,9 @@ func leanMemOnlyLoaded(v ssa.Value) bool {
 
 // readEvents lists the events of each block: the allocation of a variable,
 // each store into it, and each load of it.
-func (lf *leanMemFn) readEvents() string {
+func (lf *leanMemoryFn) readEvents() string {
 	for _, b := range lf.modelBlocks() {
-		blk := leanMemBlock{Events: []leanMemEvent{}}
+		blk := leanMemoryBlock{Events: []leanMemoryEvent{}}
 		for _, in := range b.Instrs {
 			ev, skip := lf.readEvent(b, in)
 			if skip != "" {
@@ -446,7 +446,7 @@ func (lf *leanMemFn) readEvents() string {
 }
 
 // variable says which variable an address is: "U", "S" or "".
-func (lf *leanMemFn) variable(addr ssa.Value) string {
+func (lf *leanMemoryFn) variable(addr ssa.Value) string {
 	switch {
 	case lf.varU != nil && addr == ssa.Value(lf.varU):
 		return "U"
@@ -460,7 +460,7 @@ func (lf *leanMemFn) variable(addr ssa.Value) string {
 // readEvent reads one instruction as an event. The store's operand is read
 // once all the events have an index, in readBlocks, so only its position is
 // recorded here.
-func (lf *leanMemFn) readEvent(b *ssa.BasicBlock, in ssa.Instruction) (*leanMemEvent, string) {
+func (lf *leanMemoryFn) readEvent(b *ssa.BasicBlock, in ssa.Instruction) (*leanMemoryEvent, string) {
 	if lf.epilogue[in] {
 		return nil, ""
 	}
@@ -471,28 +471,28 @@ func (lf *leanMemFn) readEvent(b *ssa.BasicBlock, in ssa.Instruction) (*leanMemE
 			if lf.index[b] != 0 {
 				return nil, "a variable is allocated outside the entry block"
 			}
-			return &leanMemEvent{E: "allocU"}, ""
+			return &leanMemoryEvent{E: "allocU"}, ""
 		case "S":
 			if lf.index[b] != 0 {
 				return nil, "a variable is allocated outside the entry block"
 			}
 			bad := !lf.boolS
-			return &leanMemEvent{E: "allocS", Bad: &bad}, ""
+			return &leanMemoryEvent{E: "allocS", Bad: &bad}, ""
 		}
 	case *ssa.Store:
 		switch lf.variable(in.Addr) {
 		case "U":
-			return &leanMemEvent{E: "storeU"}, ""
+			return &leanMemoryEvent{E: "storeU"}, ""
 		case "S":
-			return &leanMemEvent{E: "storeS"}, ""
+			return &leanMemoryEvent{E: "storeS"}, ""
 		}
 	case *ssa.UnOp:
 		if in.Op == token.MUL {
 			switch lf.variable(in.X) {
 			case "U":
-				return &leanMemEvent{E: "loadU"}, ""
+				return &leanMemoryEvent{E: "loadU"}, ""
 			case "S":
-				return &leanMemEvent{E: "loadS"}, ""
+				return &leanMemoryEvent{E: "loadS"}, ""
 			}
 		}
 	}
@@ -502,17 +502,17 @@ func (lf *leanMemFn) readEvent(b *ssa.BasicBlock, in ssa.Instruction) (*leanMemE
 
 // readBlocks makes the edges of the blocks, and fills in the operands and
 // checks of the stores.
-func (lf *leanMemFn) readBlocks() string {
+func (lf *leanMemoryFn) readBlocks() string {
 	for _, b := range lf.modelBlocks() {
 		i := lf.index[b]
 		blk := &lf.blocks[i]
 		blk.U, blk.S = lf.phiU[i] != nil, lf.phiS[i] != nil
-		blk.Edges = make([]leanMemEdge, 0, len(b.Preds))
+		blk.Edges = make([]leanMemoryEdge, 0, len(b.Preds))
 		for k, pred := range b.Preds {
 			if _, ok := lf.index[pred]; !ok {
 				return "a block that recovers from a panic is a predecessor"
 			}
-			e := leanMemEdge{Pred: lf.index[pred], Uop: leanMemRef{name: "nil"}, Ucheck: "none", Sop: leanMemRef{name: "bad"}}
+			e := leanMemoryEdge{Pred: lf.index[pred], Uop: leanMemoryRef{name: "nil"}, Ucheck: "none", Sop: leanMemoryRef{name: "bad"}}
 			if blk.U {
 				v := lf.phiU[i].Edges[k]
 				ref, skip := lf.pointer(v)
@@ -569,7 +569,7 @@ func (lf *leanMemFn) readBlocks() string {
 // on the edge slot of a φ operand of u, at a store, and at the return. A
 // check on an edge into a block with a φ that is not on a φ operand of u is
 // outside the model, as is the check of an error.
-func (lf *leanMemFn) holdEdges() string {
+func (lf *leanMemoryFn) holdEdges() string {
 	for _, v := range lf.values {
 		for _, b := range lf.modelBlocks() {
 			i := lf.index[b]
@@ -603,9 +603,9 @@ func (lf *leanMemFn) holdEdges() string {
 	return ""
 }
 
-func (lf *leanMemFn) checkedError(v ssa.Value) bool { return !lf.boolS && leanIsError(v.Type()) }
+func (lf *leanMemoryFn) checkedError(v ssa.Value) bool { return !lf.boolS && leanIsError(v.Type()) }
 
-func (lf *leanMemFn) hold(v ssa.Value, check string) string {
+func (lf *leanMemoryFn) hold(v ssa.Value, check string) string {
 	if _, isPhi := v.(*ssa.Phi); isPhi {
 		return ""
 	}
@@ -618,9 +618,9 @@ func (lf *leanMemFn) hold(v ssa.Value, check string) string {
 }
 
 // prog reads one return, on top of what the function gives.
-func (lf *leanMemFn) prog(ret *ssa.Return) (*leanMemProg, string) {
+func (lf *leanMemoryFn) prog(ret *ssa.Return) (*leanMemoryProg, string) {
 	b := ret.Block()
-	rp, rs := leanMemReturned(ret, 0), leanMemReturned(ret, 1)
+	rp, rs := leanMemoryReturned(ret, 0), leanMemoryReturned(ret, 1)
 	retP, skip := lf.pointer(rp)
 	if skip != "" {
 		return nil, skip
@@ -645,45 +645,45 @@ func (lf *leanMemFn) prog(ret *ssa.Return) (*leanMemProg, string) {
 		return nil, "a value is checked differently in two slots"
 	}
 
-	return &leanMemProg{
+	return &leanMemoryProg{
 		Blocks: lf.blocks, Ret: lf.index[b], RetP: retP, RetCheck: check, RetS: retS,
-		Fu: lf.varU != nil && leanMemFollowed(lf.varU), Fs: lf.varS != nil && leanMemFollowed(lf.varS),
+		Fu: lf.varU != nil && leanMemoryFollowed(lf.varU), Fs: lf.varS != nil && leanMemoryFollowed(lf.varS),
 	}, ""
 }
 
 // load is the reference of a load of variable which, when v is one.
-func (lf *leanMemFn) load(v ssa.Value, which string) (leanMemRef, bool) {
+func (lf *leanMemoryFn) load(v ssa.Value, which string) (leanMemoryRef, bool) {
 	in, ok := v.(*ssa.UnOp)
 	if !ok || in.Op != token.MUL || lf.variable(in.X) != which {
-		return leanMemRef{}, false
+		return leanMemoryRef{}, false
 	}
 
-	return leanMemRef{name: "load", block: lf.index[in.Block()], event: lf.event[in]}, true
+	return leanMemoryRef{name: "load", block: lf.index[in.Block()], event: lf.event[in]}, true
 }
 
 // pointer is v as a value of u.
-func (lf *leanMemFn) pointer(v ssa.Value) (leanMemRef, string) {
+func (lf *leanMemoryFn) pointer(v ssa.Value) (leanMemoryRef, string) {
 	if r, ok := lf.load(v, "U"); ok {
 		return r, ""
 	}
 	switch v := v.(type) {
 	case *ssa.Const:
 		if v.IsNil() {
-			return leanMemRef{name: "nil"}, ""
+			return leanMemoryRef{name: "nil"}, ""
 		}
 	case *ssa.Alloc:
-		return leanMemRef{name: "lit"}, ""
+		return leanMemoryRef{name: "lit"}, ""
 	case *ssa.Phi:
-		return leanMemRef{name: "phi", block: lf.index[v.Block()]}, ""
+		return leanMemoryRef{name: "phi", block: lf.index[v.Block()]}, ""
 	case *ssa.Call, *ssa.Parameter:
-		return leanMemRef{name: "out"}, ""
+		return leanMemoryRef{name: "out"}, ""
 	}
 
-	return leanMemRef{}, fmt.Sprintf("a pointer value of kind %T", v)
+	return leanMemoryRef{}, fmt.Sprintf("a pointer value of kind %T", v)
 }
 
 // second is v as a value of s.
-func (lf *leanMemFn) second(v ssa.Value) (leanMemRef, string) {
+func (lf *leanMemoryFn) second(v ssa.Value) (leanMemoryRef, string) {
 	if r, ok := lf.load(v, "S"); ok {
 		return r, ""
 	}
@@ -691,29 +691,29 @@ func (lf *leanMemFn) second(v ssa.Value) (leanMemRef, string) {
 	case *ssa.Const:
 		switch {
 		case lf.boolS && v.Value != nil && v.Value.Kind() == constant.Bool && constant.BoolVal(v.Value):
-			return leanMemRef{name: "bad"}, ""
+			return leanMemoryRef{name: "bad"}, ""
 		case lf.boolS && v.Value != nil && v.Value.Kind() == constant.Bool:
-			return leanMemRef{name: "good"}, ""
+			return leanMemoryRef{name: "good"}, ""
 		case !lf.boolS && v.IsNil():
-			return leanMemRef{name: "bad"}, ""
+			return leanMemoryRef{name: "bad"}, ""
 		}
 	case *ssa.MakeInterface:
 		if !lf.boolS {
-			return leanMemRef{name: "good"}, ""
+			return leanMemoryRef{name: "good"}, ""
 		}
 	case *ssa.Phi:
-		return leanMemRef{name: "phi", block: lf.index[v.Block()]}, ""
+		return leanMemoryRef{name: "phi", block: lf.index[v.Block()]}, ""
 	case *ssa.Call, *ssa.Parameter:
-		return leanMemRef{name: "out"}, ""
+		return leanMemoryRef{name: "out"}, ""
 	}
 
-	return leanMemRef{}, fmt.Sprintf("a second value of kind %T", v)
+	return leanMemoryRef{}, fmt.Sprintf("a second value of kind %T", v)
 }
 
-// leanMemCase is a program that was compared.
-type leanMemCase struct {
+// leanMemoryCase is a program that was compared.
+type leanMemoryCase struct {
 	pkg string
-	leanMemReturn
+	leanMemoryReturn
 	// wf, parts, reports and found are what the Lean model answers: whether
 	// the program is well formed, each clause by name, whether its rule
 	// reports the return, and whether a run of the search returns the pair.
@@ -722,7 +722,7 @@ type leanMemCase struct {
 	analyzer           bool
 }
 
-type leanMemAnswer struct {
+type leanMemoryAnswer struct {
 	Wf      bool            `json:"wf"`
 	Parts   map[string]bool `json:"parts"`
 	Reports bool            `json:"reports"`
@@ -732,19 +732,19 @@ type leanMemAnswer struct {
 func TestMemoryPairingAgreesWithLean(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanMemWriteSources(t, dir)
-	sink := &leanMemSink{packages: make(map[string]*leanMemPackage)}
-	analysistest.Run(t, dir, leanMemProbe(sink), paths...)
+	sources, paths := leanMemoryWriteSources(t, dir)
+	sink := &leanMemorySink{packages: make(map[string]*leanMemoryPackage)}
+	analysistest.Run(t, dir, leanMemoryProbe(sink), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, skipped := leanMemCollect(t, sink, sources, paths)
+	cases, skipped := leanMemoryCollect(t, sink, sources, paths)
 	requests := make([]map[string]any, len(cases))
 	for i, c := range cases {
-		requests[i] = map[string]any{"fn": "memory", "prog": c.prog, "depth": leanMemSearchDepth}
+		requests[i] = map[string]any{"fn": "memory", "prog": c.prog, "depth": leanMemorySearchDepth}
 	}
 	for i, raw := range leanmodel.Ask(t, requests) {
-		var a leanMemAnswer
+		var a leanMemoryAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -752,12 +752,12 @@ func TestMemoryPairingAgreesWithLean(t *testing.T) {
 		c.wf, c.parts, c.reports, c.found = a.Wf, a.Parts, a.Reports, a.Found
 		c.analyzer = sink.packages[c.pkg].reported[c.pos]
 	}
-	leanMemDeepen(t, cases)
-	leanMemAgree(t, cases, sources)
-	leanMemClauses(t, cases, sources)
-	leanMemExact(t, cases, sources)
-	leanMemFixedCases(t, cases)
-	leanMemFloors(t, cases, skipped)
+	leanMemoryDeepen(t, cases)
+	leanMemoryAgree(t, cases, sources)
+	leanMemoryClauses(t, cases, sources)
+	leanMemoryExact(t, cases, sources)
+	leanMemoryFixedCases(t, cases)
+	leanMemoryFloors(t, cases, skipped)
 	if path := os.Getenv("MOLINT_MEM_DUMP"); path != "" {
 		var sb strings.Builder
 		for _, c := range cases {
@@ -772,19 +772,19 @@ func TestMemoryPairingAgreesWithLean(t *testing.T) {
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }
 
-// leanMemWriteSources writes the generated packages under dir, a GOPATH, and
+// leanMemoryWriteSources writes the generated packages under dir, a GOPATH, and
 // returns the source of each function by "package.function" and the import
 // paths.
-func leanMemWriteSources(t *testing.T, dir string) (map[string]string, []string) {
+func leanMemoryWriteSources(t *testing.T, dir string) (map[string]string, []string) {
 	t.Helper()
 	sources := make(map[string]string)
 	var paths []string
-	for i := range leanMemPackages {
+	for i := range leanMemoryPackages {
 		name := fmt.Sprintf("mem%02d", i)
 		var sb strings.Builder
 		fmt.Fprintf(&sb, leanHeader, name)
-		sb.WriteString(leanMemHeader)
-		for _, f := range leanMemGenerate(uint64(i+1), leanMemPerPackage) {
+		sb.WriteString(leanMemoryHeader)
+		for _, f := range leanMemoryGenerate(uint64(i+1), leanMemoryPerPackage) {
 			sb.WriteString(f.text)
 			sb.WriteByte('\n')
 			sources[name+"."+f.name] = f.text
@@ -800,8 +800,8 @@ func leanMemWriteSources(t *testing.T, dir string) (map[string]string, []string)
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, leanHeader, "memfixed")
-	sb.WriteString(leanMemHeader)
-	sb.WriteString(leanMemFixedSource)
+	sb.WriteString(leanMemoryHeader)
+	sb.WriteString(leanMemoryFixedSource)
 	pkgDir := filepath.Join(dir, "src", "memfixed")
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -810,23 +810,23 @@ func leanMemWriteSources(t *testing.T, dir string) (map[string]string, []string)
 		t.Fatal(err)
 	}
 	paths = append(paths, "memfixed")
-	for _, name := range leanMemFixedNames {
+	for _, name := range leanMemoryFixedNames {
 		sources["memfixed."+name] = name
 	}
 
 	return sources, paths
 }
 
-// leanMemFixedNames are the functions of leanMemFixedSource.
-var leanMemFixedNames = []string{
+// leanMemoryFixedNames are the functions of leanMemoryFixedSource.
+var leanMemoryFixedNames = []string{
 	"WholeLoad", "LaterBlock", "LoopLoads", "LoopLoad", "LoopLoadU", "BareEach", "EarlyLoad", "NoKill", "LoadCheck", "LoadOperand", "Restore", "StoreBack", "StoreBackNil", "StoredPhis", "SplitRounds", "PhiAfterStore", "PhiChain", "LoopPhi",
 }
 
-// leanMemCollect lists the programs the model can read, in a fixed order,
+// leanMemoryCollect lists the programs the model can read, in a fixed order,
 // and counts the others by reason.
-func leanMemCollect(t *testing.T, sink *leanMemSink, sources map[string]string, paths []string) ([]*leanMemCase, map[string]int) {
+func leanMemoryCollect(t *testing.T, sink *leanMemorySink, sources map[string]string, paths []string) ([]*leanMemoryCase, map[string]int) {
 	t.Helper()
-	var cases []*leanMemCase
+	var cases []*leanMemoryCase
 	skipped := make(map[string]int)
 	seen := make(map[string]bool)
 	for _, path := range paths {
@@ -840,7 +840,7 @@ func leanMemCollect(t *testing.T, sink *leanMemSink, sources map[string]string, 
 				skipped[r.skip]++
 				continue
 			}
-			cases = append(cases, &leanMemCase{pkg: path, leanMemReturn: r})
+			cases = append(cases, &leanMemoryCase{pkg: path, leanMemoryReturn: r})
 		}
 	}
 	for name := range sources {
@@ -852,24 +852,24 @@ func leanMemCollect(t *testing.T, sink *leanMemSink, sources map[string]string, 
 	return cases, skipped
 }
 
-// leanMemDeepen searches again, deeper, for the programs where the first
+// leanMemoryDeepen searches again, deeper, for the programs where the first
 // search found no run for a program the rule reports. A run can need more
 // visits than the first search follows.
-func leanMemDeepen(t *testing.T, cases []*leanMemCase) {
+func leanMemoryDeepen(t *testing.T, cases []*leanMemoryCase) {
 	t.Helper()
-	var again []*leanMemCase
+	var again []*leanMemoryCase
 	var requests []map[string]any
 	for _, c := range cases {
 		if c.reports && !c.found {
 			again = append(again, c)
-			requests = append(requests, map[string]any{"fn": "memory", "prog": c.prog, "depth": leanMemDeepDepth})
+			requests = append(requests, map[string]any{"fn": "memory", "prog": c.prog, "depth": leanMemoryDeepDepth})
 		}
 	}
 	if len(again) == 0 {
 		return
 	}
 	for i, raw := range leanmodel.Ask(t, requests) {
-		var a leanMemAnswer
+		var a leanMemoryAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -877,9 +877,9 @@ func leanMemDeepen(t *testing.T, cases []*leanMemCase) {
 	}
 }
 
-// leanMemAgree holds the analyzer to the Lean port of the rule, on every
+// leanMemoryAgree holds the analyzer to the Lean port of the rule, on every
 // program, well formed or not.
-func leanMemAgree(t *testing.T, cases []*leanMemCase, sources map[string]string) {
+func leanMemoryAgree(t *testing.T, cases []*leanMemoryCase, sources map[string]string) {
 	t.Helper()
 	mismatches := 0
 	for _, c := range cases {
@@ -898,12 +898,12 @@ func leanMemAgree(t *testing.T, cases []*leanMemCase, sources map[string]string)
 	}
 }
 
-// leanMemExact holds the rule to the runs on the programs that pass
+// leanMemoryExact holds the rule to the runs on the programs that pass
 // Prog.wf: it reports a return exactly when the search finds a run that
 // returns the pair. A run found that the rule does not report is a miss
 // whatever the depth. A report with no run in the deeper search is a false
 // positive of the rule, or a run longer than the search.
-func leanMemExact(t *testing.T, cases []*leanMemCase, sources map[string]string) {
+func leanMemoryExact(t *testing.T, cases []*leanMemoryCase, sources map[string]string) {
 	t.Helper()
 	bad := 0
 	for _, c := range cases {
@@ -922,10 +922,10 @@ func leanMemExact(t *testing.T, cases []*leanMemCase, sources map[string]string)
 	}
 }
 
-// leanMemClauses holds Prog.wf to a second reading of the same clauses, made
+// leanMemoryClauses holds Prog.wf to a second reading of the same clauses, made
 // in Go from the program, and holds the clauses about go/ssa to the real SSA:
 // every program read from real SSA has them.
-func leanMemClauses(t *testing.T, cases []*leanMemCase, sources map[string]string) {
+func leanMemoryClauses(t *testing.T, cases []*leanMemoryCase, sources map[string]string) {
 	t.Helper()
 	ssaClauses := []string{"shape", "placed", "alloc"}
 	wrong := 0
@@ -950,17 +950,17 @@ func leanMemClauses(t *testing.T, cases []*leanMemCase, sources map[string]strin
 	}
 }
 
-// leanMemFixedWant is what the Lean model must say of a fixed program, and
+// leanMemoryFixedWant is what the Lean model must say of a fixed program, and
 // so what the theorem of Counter.lean says. fails names the clause that the
 // program breaks, if any.
-type leanMemFixedWant struct {
+type leanMemoryFixedWant struct {
 	fails   string
 	reports bool
 	found   bool
 }
 
-// leanMemFixedWants has an entry for each function of leanMemFixedSource.
-var leanMemFixedWants = map[string]leanMemFixedWant{
+// leanMemoryFixedWants has an entry for each function of leanMemoryFixedSource.
+var leanMemoryFixedWants = map[string]leanMemoryFixedWant{
 	"WholeLoad":     {"", false, false},
 	"LaterBlock":    {"", false, false},
 	"LoopLoads":     {"", false, false},
@@ -981,10 +981,10 @@ var leanMemFixedWants = map[string]leanMemFixedWant{
 	"LoopPhi":       {"phiAfterStore", true, false},
 }
 
-// leanMemFixedCases holds each program of Counter.lean, written as Go, to the
+// leanMemoryFixedCases holds each program of Counter.lean, written as Go, to the
 // verdict its theorem gives: the rule, the clause it breaks, and whether a
 // run returns the pair.
-func leanMemFixedCases(t *testing.T, cases []*leanMemCase) {
+func leanMemoryFixedCases(t *testing.T, cases []*leanMemoryCase) {
 	t.Helper()
 	found := make(map[string]int)
 	for _, c := range cases {
@@ -992,7 +992,7 @@ func leanMemFixedCases(t *testing.T, cases []*leanMemCase) {
 			continue
 		}
 		found[c.fn]++
-		want, ok := leanMemFixedWants[c.fn]
+		want, ok := leanMemoryFixedWants[c.fn]
 		if !ok {
 			t.Errorf("memfixed.%s has no expectation", c.fn)
 			continue
@@ -1013,7 +1013,7 @@ func leanMemFixedCases(t *testing.T, cases []*leanMemCase) {
 		prog, _ := json.Marshal(c.prog)
 		t.Logf("%s, as the model reads it: %s", c.fn, prog)
 	}
-	for _, name := range leanMemFixedNames {
+	for _, name := range leanMemoryFixedNames {
 		if found[name] != 1 {
 			t.Errorf("the Lean model judged %d returns of %s, want 1", found[name], name)
 		}

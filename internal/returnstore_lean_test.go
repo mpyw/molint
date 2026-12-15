@@ -7,7 +7,7 @@
 // proof/Molint/ReturnStore, asks the model whether it reports the return,
 // and holds the answer to what the analyzer reports there.
 //
-//declscope:namespace leanreturnstore
+//declscope:namespace leanReturnStore
 package internal
 
 import (
@@ -29,9 +29,9 @@ import (
 	"github.com/mpyw/molint/internal/rule"
 )
 
-// leanRSHeader is what the generated package declares. The one placeholder
+// leanReturnStoreHeader is what the generated package declares. The one placeholder
 // is the package name.
-const leanRSHeader = `package %s
+const leanReturnStoreHeader = `package %s
 
 type T struct{}
 
@@ -41,12 +41,12 @@ func sink(*T) {}
 
 `
 
-// leanRSOperands and leanRSEffects name the stored operands and the deferred
+// leanReturnStoreOperands and leanReturnStoreEffects name the stored operands and the deferred
 // literals the generator mixes. The source of each is the statement that
 // stores, or the one that only loads the variable.
 var (
-	leanRSOperands = map[string]string{"nil": "nil", "lit": "&T{}", "out": "f()"}
-	leanRSEffects  = map[string]string{
+	leanReturnStoreOperands = map[string]string{"nil": "nil", "lit": "&T{}", "out": "f()"}
+	leanReturnStoreEffects  = map[string]string{
 		"keeps":   "sink(p)",
 		"setsNil": "p = nil",
 		"setsLit": "p = &T{}",
@@ -54,28 +54,28 @@ var (
 	}
 )
 
-// leanRSMaxDefers is how many deferred literals a function has at most.
-const leanRSMaxDefers = 2
+// leanReturnStoreMaxDefers is how many deferred literals a function has at most.
+const leanReturnStoreMaxDefers = 2
 
-// leanRSProg is one function, as proof/Main.lean reads it.
-type leanRSProg struct {
+// leanReturnStoreProg is one function, as proof/Main.lean reads it.
+type leanReturnStoreProg struct {
 	Stored string `json:"stored"`
 	// Deferred lists the literals in the order they run.
 	Deferred []string `json:"deferred"`
 }
 
-// leanRSReturn is one function the probe read: its program, or why it is
+// leanReturnStoreReturn is one function the probe read: its program, or why it is
 // outside the model.
-type leanRSReturn struct {
+type leanReturnStoreReturn struct {
 	name string
 	pos  token.Pos
-	prog *leanRSProg
+	prog *leanReturnStoreProg
 	skip string
 }
 
-// leanRSProbe runs molint on its own pass, with the return-nil reports
+// leanReturnStoreProbe runs molint on its own pass, with the return-nil reports
 // captured, and reads each generated function from the same SSA.
-func leanRSProbe(returns *[]leanRSReturn, reported map[token.Pos]bool) *analysis.Analyzer {
+func leanReturnStoreProbe(returns *[]leanReturnStoreReturn, reported map[token.Pos]bool) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name:     "leanrsprobe",
 		Doc:      "reads generated functions into the Lean model, and runs molint on the same pass",
@@ -96,7 +96,7 @@ func leanRSProbe(returns *[]leanRSReturn, reported map[token.Pos]bool) *analysis
 			}
 			for _, fn := range info.SrcFuncs {
 				if strings.HasPrefix(fn.Name(), "RS") && fn.Parent() == nil {
-					*returns = append(*returns, leanRSRead(fn))
+					*returns = append(*returns, leanReturnStoreRead(fn))
 				}
 			}
 
@@ -105,9 +105,9 @@ func leanRSProbe(returns *[]leanRSReturn, reported map[token.Pos]bool) *analysis
 	}
 }
 
-// leanRSRead reads the one return of fn into the model.
-func leanRSRead(fn *ssa.Function) leanRSReturn {
-	r := leanRSReturn{name: fn.Name()}
+// leanReturnStoreRead reads the one return of fn into the model.
+func leanReturnStoreRead(fn *ssa.Function) leanReturnStoreReturn {
+	r := leanReturnStoreReturn{name: fn.Name()}
 	var rets []*ssa.Return
 	for _, b := range fn.Blocks {
 		if ret, ok := b.Instrs[len(b.Instrs)-1].(*ssa.Return); ok && ret.Pos().IsValid() {
@@ -121,13 +121,13 @@ func leanRSRead(fn *ssa.Function) leanRSReturn {
 	}
 	ret := rets[0]
 	r.pos = ret.Pos()
-	prog, skip := leanRSProgOf(fn, ret)
+	prog, skip := leanReturnStoreProgOf(fn, ret)
 	r.prog, r.skip = prog, skip
 
 	return r
 }
 
-func leanRSProgOf(fn *ssa.Function, ret *ssa.Return) (*leanRSProg, string) {
+func leanReturnStoreProgOf(fn *ssa.Function, ret *ssa.Return) (*leanReturnStoreProg, string) {
 	var defers []*ssa.Defer
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
@@ -154,14 +154,14 @@ func leanRSProgOf(fn *ssa.Function, ret *ssa.Return) (*leanRSProg, string) {
 			return nil, "the return stores nothing into its result"
 		}
 	}
-	op, skip := leanRSOperand(stored)
+	op, skip := leanReturnStoreOperand(stored)
 	if skip != "" {
 		return nil, skip
 	}
-	prog := &leanRSProg{Stored: op, Deferred: []string{}}
+	prog := &leanReturnStoreProg{Stored: op, Deferred: []string{}}
 	// The deferred literals run last first.
 	for _, d := range slices.Backward(defers) {
-		eff, skip := leanRSEffect(d, variable)
+		eff, skip := leanReturnStoreEffect(d, variable)
 		if skip != "" {
 			return nil, skip
 		}
@@ -171,7 +171,7 @@ func leanRSProgOf(fn *ssa.Function, ret *ssa.Return) (*leanRSProg, string) {
 	return prog, ""
 }
 
-func leanRSOperand(v ssa.Value) (string, string) {
+func leanReturnStoreOperand(v ssa.Value) (string, string) {
 	switch v := v.(type) {
 	case *ssa.Const:
 		if v.IsNil() {
@@ -186,9 +186,9 @@ func leanRSOperand(v ssa.Value) (string, string) {
 	return "", fmt.Sprintf("a stored value of kind %T", v)
 }
 
-// leanRSEffect reads one deferred literal: what it stores into the captured
+// leanReturnStoreEffect reads one deferred literal: what it stores into the captured
 // result variable, or that it only loads it.
-func leanRSEffect(d *ssa.Defer, variable ssa.Value) (string, string) {
+func leanReturnStoreEffect(d *ssa.Defer, variable ssa.Value) (string, string) {
 	mc, ok := d.Call.Value.(*ssa.MakeClosure)
 	if !ok {
 		return "", "a deferred call that is not a literal"
@@ -210,7 +210,7 @@ func leanRSEffect(d *ssa.Defer, variable ssa.Value) (string, string) {
 	case 0:
 		return "keeps", ""
 	case 1:
-		op, skip := leanRSOperand(stores[0].Val)
+		op, skip := leanReturnStoreOperand(stores[0].Val)
 		if skip != "" {
 			return "", skip
 		}
@@ -221,20 +221,20 @@ func leanRSEffect(d *ssa.Defer, variable ssa.Value) (string, string) {
 	return "", "a deferred literal with several stores"
 }
 
-// leanRSSources writes every function of the shape and returns its source by
+// leanReturnStoreSources writes every function of the shape and returns its source by
 // name. Each function is `RS<n>`.
-func leanRSSources(t *testing.T, dir string) (map[string]string, string) {
+func leanReturnStoreSources(t *testing.T, dir string) (map[string]string, string) {
 	t.Helper()
 	const pkg = "rs"
 	var sb strings.Builder
-	fmt.Fprintf(&sb, leanRSHeader, pkg)
+	fmt.Fprintf(&sb, leanReturnStoreHeader, pkg)
 	sources := make(map[string]string)
 	effects := []string{"keeps", "setsNil", "setsLit", "setsOut"}
 	stored := []string{"nil", "lit", "out"}
-	// lists holds every sequence of at most leanRSMaxDefers effects, in the
+	// lists holds every sequence of at most leanReturnStoreMaxDefers effects, in the
 	// order the defer statements are written.
 	lists := [][]string{nil}
-	for n := 1; n <= leanRSMaxDefers; n++ {
+	for n := 1; n <= leanReturnStoreMaxDefers; n++ {
 		for _, prefix := range slices.Clone(lists) {
 			if len(prefix) != n-1 {
 				continue
@@ -252,9 +252,9 @@ func leanRSSources(t *testing.T, dir string) (map[string]string, string) {
 			var body strings.Builder
 			fmt.Fprintf(&body, "func %s() (p *T) {\n", name)
 			for _, e := range list {
-				fmt.Fprintf(&body, "\tdefer func() { %s }()\n", leanRSEffects[e])
+				fmt.Fprintf(&body, "\tdefer func() { %s }()\n", leanReturnStoreEffects[e])
 			}
-			fmt.Fprintf(&body, "\treturn %s\n}\n\n", leanRSOperands[s])
+			fmt.Fprintf(&body, "\treturn %s\n}\n\n", leanReturnStoreOperands[s])
 			sources[name] = body.String()
 			sb.WriteString(body.String())
 		}
@@ -270,44 +270,44 @@ func leanRSSources(t *testing.T, dir string) (map[string]string, string) {
 	return sources, pkg
 }
 
-type leanRSAnswer struct {
+type leanReturnStoreAnswer struct {
 	Reports    bool `json:"reports"`
 	ReturnsNil bool `json:"returnsNil"`
 }
 
-// leanRSCase is a function that was compared.
-type leanRSCase struct {
-	leanRSReturn
+// leanReturnStoreCase is a function that was compared.
+type leanReturnStoreCase struct {
+	leanReturnStoreReturn
 	reports, returnsNil, analyzer bool
 }
 
 func TestReturnStoreAgreesWithLean(t *testing.T) {
 	dir := t.TempDir()
-	sources, pkg := leanRSSources(t, dir)
-	var returns []leanRSReturn
+	sources, pkg := leanReturnStoreSources(t, dir)
+	var returns []leanReturnStoreReturn
 	reported := make(map[token.Pos]bool)
-	analysistest.Run(t, dir, leanRSProbe(&returns, reported), pkg)
+	analysistest.Run(t, dir, leanReturnStoreProbe(&returns, reported), pkg)
 	if t.Failed() {
 		t.FailNow()
 	}
 	if len(returns) != len(sources) {
 		t.Fatalf("the probe read %d of %d functions", len(returns), len(sources))
 	}
-	var cases []*leanRSCase
+	var cases []*leanReturnStoreCase
 	requests := []map[string]any{}
 	for _, r := range returns {
 		if r.prog == nil {
 			t.Errorf("%s: outside the model: %s\n%s", r.name, r.skip, sources[r.name])
 			continue
 		}
-		cases = append(cases, &leanRSCase{leanRSReturn: r, analyzer: reported[r.pos]})
+		cases = append(cases, &leanReturnStoreCase{leanReturnStoreReturn: r, analyzer: reported[r.pos]})
 		requests = append(requests, map[string]any{
 			"fn": "returnstore", "stored": r.prog.Stored, "deferred": r.prog.Deferred,
 		})
 	}
 	mismatches := 0
 	for i, raw := range leanmodel.Ask(t, requests) {
-		var a leanRSAnswer
+		var a leanReturnStoreAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -324,14 +324,14 @@ func TestReturnStoreAgreesWithLean(t *testing.T) {
 	if mismatches > 0 {
 		t.Errorf("%d of %d functions differ", mismatches, len(cases))
 	}
-	leanRSAgreement(t, cases)
-	leanRSFloors(t, cases)
+	leanReturnStoreAgreement(t, cases)
+	leanReturnStoreFloors(t, cases)
 }
 
-// leanRSAgreement holds the model's own run to the theorem
+// leanReturnStoreAgreement holds the model's own run to the theorem
 // agree_iff_no_writes: grouped by the deferred literals, the verdict and the
 // returned nil agree on every return exactly when no literal writes.
-func leanRSAgreement(t *testing.T, cases []*leanRSCase) {
+func leanReturnStoreAgreement(t *testing.T, cases []*leanReturnStoreCase) {
 	t.Helper()
 	agree := make(map[string]bool)
 	for _, c := range cases {
@@ -354,14 +354,14 @@ func leanRSAgreement(t *testing.T, cases []*leanRSCase) {
 	}
 }
 
-// leanRSFloors fails the test when a shape that must be generated is not.
-func leanRSFloors(t *testing.T, cases []*leanRSCase) {
+// leanReturnStoreFloors fails the test when a shape that must be generated is not.
+func leanReturnStoreFloors(t *testing.T, cases []*leanReturnStoreCase) {
 	t.Helper()
 	// Every function of the shape: 3 stored operands, and 1 + 4 + 16 lists.
 	if want := 3 * (1 + 4 + 16); len(cases) != want {
 		t.Errorf("compared %d functions, want %d", len(cases), want)
 	}
-	count := func(ok func(c *leanRSCase) bool) int {
+	count := func(ok func(c *leanReturnStoreCase) bool) int {
 		n := 0
 		for _, c := range cases {
 			if ok(c) {
@@ -374,32 +374,32 @@ func leanRSFloors(t *testing.T, cases []*leanRSCase) {
 	floors := []struct {
 		name  string
 		floor int
-		ok    func(c *leanRSCase) bool
+		ok    func(c *leanReturnStoreCase) bool
 	}{
-		{"reported, and the run returns the nil", 1, func(c *leanRSCase) bool { return c.reports && c.returnsNil }},
-		{"reported, and the run returns no nil: a deferred literal overwrites it", 1, func(c *leanRSCase) bool {
+		{"reported, and the run returns the nil", 1, func(c *leanReturnStoreCase) bool { return c.reports && c.returnsNil }},
+		{"reported, and the run returns no nil: a deferred literal overwrites it", 1, func(c *leanReturnStoreCase) bool {
 			return c.reports && !c.returnsNil
 		}},
-		{"not reported, and the run returns nil: a deferred literal stores nil", 1, func(c *leanRSCase) bool {
+		{"not reported, and the run returns nil: a deferred literal stores nil", 1, func(c *leanReturnStoreCase) bool {
 			return !c.reports && c.returnsNil
 		}},
-		{"not reported, and the run returns no nil", 1, func(c *leanRSCase) bool { return !c.reports && !c.returnsNil }},
-		{"no deferred literal", 3, func(c *leanRSCase) bool { return len(c.prog.Deferred) == 0 }},
-		{"two deferred literals", 3, func(c *leanRSCase) bool { return len(c.prog.Deferred) == 2 }},
+		{"not reported, and the run returns no nil", 1, func(c *leanReturnStoreCase) bool { return !c.reports && !c.returnsNil }},
+		{"no deferred literal", 3, func(c *leanReturnStoreCase) bool { return len(c.prog.Deferred) == 0 }},
+		{"two deferred literals", 3, func(c *leanReturnStoreCase) bool { return len(c.prog.Deferred) == 2 }},
 	}
 	for _, e := range []string{"keeps", "setsNil", "setsLit", "setsOut"} {
 		floors = append(floors, struct {
 			name  string
 			floor int
-			ok    func(c *leanRSCase) bool
-		}{"a deferred literal " + e, 3, func(c *leanRSCase) bool { return slices.Contains(c.prog.Deferred, e) }})
+			ok    func(c *leanReturnStoreCase) bool
+		}{"a deferred literal " + e, 3, func(c *leanReturnStoreCase) bool { return slices.Contains(c.prog.Deferred, e) }})
 	}
 	for _, s := range []string{"nil", "lit", "out"} {
 		floors = append(floors, struct {
 			name  string
 			floor int
-			ok    func(c *leanRSCase) bool
-		}{"stores " + s, 3, func(c *leanRSCase) bool { return c.prog.Stored == s }})
+			ok    func(c *leanReturnStoreCase) bool
+		}{"stores " + s, 3, func(c *leanReturnStoreCase) bool { return c.prog.Stored == s }})
 	}
 	for _, f := range floors {
 		n := count(f.ok)

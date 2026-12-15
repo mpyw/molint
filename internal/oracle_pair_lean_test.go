@@ -7,7 +7,7 @@
 // Lean run semantics (proof/Molint/Pairing/Runs.lean and
 // proof/Molint/Memory/Runs.lean) says a run can hand back there.
 //
-//declscope:namespace leanOracle
+//declscope:namespace leanPairing
 package internal
 
 import (
@@ -20,10 +20,10 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// leanOraclePairHeader is a generated package of the pairing rules on the
+// leanPairingOracleHeader is a generated package of the pairing rules on the
 // runtime: the calls that the generators use, each a choice. An error or a
 // bool from outside is the bad value when it is nil or true.
-const leanOraclePairHeader = `package %s
+const leanPairingOracleHeader = `package %s
 
 import "oracle/rt"
 
@@ -81,27 +81,29 @@ func keep(...any) {}
 
 `
 
-// leanOraclePairFlavor is the dialect of the pairing rules: a pointer and an
+// leanPairingOracleFlavor is the dialect of the pairing rules: a pointer and an
 // error or a bool.
-var leanOraclePairFlavor = &leanOracleFlavor{
-	header: leanOraclePairHeader,
+//
+//declscope:shared // TestMemoryPairingMatchesRuns asks the same
+var leanPairingOracleFlavor = &leanOracleFlavor{
+	header: leanPairingOracleHeader,
 	rec:    map[string]string{"*T,error": "recPE", "*T,bool": "recPB"},
 	arg:    map[string]string{"*T": "pIn()", "error": "eIn()", "bool": "kIn()"},
 	unused: map[string]string{"*T": "nil", "error": "nil", "bool": "false"},
 }
 
-// leanOraclePairAnswer is what the model says of the runs of a return.
-type leanOraclePairAnswer struct {
+// leanPairingOracleAnswer is what the model says of the runs of a return.
+type leanPairingOracleAnswer struct {
 	Cut   bool       `json:"cut"`
 	Pairs [][]string `json:"pairs"`
 }
 
-// leanOraclePairReal is the set of what the pairs of the model can be, as what
+// leanPairingOracleReal is the set of what the pairs of the model can be, as what
 // a return hands back: [the pointer is nil, the second result is bad]. A
 // value from outside may be bad or not. A clean run takes no bad value from
 // outside, so there it is not bad, and a nil that passed a check against nil
 // is no run.
-func leanOraclePairReal(pairs [][]string) (anySet, clean leanOracleSet) {
+func leanPairingOracleReal(pairs [][]string) (anySet, clean leanOracleSet) {
 	anySet, clean = make(leanOracleSet), make(leanOracleSet)
 	ptrAny := map[string][]bool{"nilC": {true}, "nilChecked": {true}, "nonNil": {false}, "unknown": {false, true}}
 	ptrClean := map[string][]bool{"nilC": {true}, "nilChecked": nil, "nonNil": {false}, "unknown": {false}}
@@ -126,20 +128,22 @@ func leanOraclePairReal(pairs [][]string) (anySet, clean leanOracleSet) {
 	return anySet, clean
 }
 
-// leanOraclePairModel reads the answers about the returns of a function, one
+// leanPairingOracleModel reads the answers about the returns of a function, one
 // each.
-func leanOraclePairModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
+//
+//declscope:shared // TestMemoryPairingMatchesRuns asks the same
+func leanPairingOracleModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, bool, error) {
 	if len(raws) != n {
 		return nil, false, fmt.Errorf("%d answers for %d returns", len(raws), n)
 	}
 	sets := make([]*leanOracleObserved, n)
 	cut := false
 	for i, raw := range raws {
-		var a leanOraclePairAnswer
+		var a leanPairingOracleAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, false, err
 		}
-		anySet, clean := leanOraclePairReal(a.Pairs)
+		anySet, clean := leanPairingOracleReal(a.Pairs)
 		sets[i] = &leanOracleObserved{any: anySet, clean: clean}
 		cut = cut || a.Cut
 	}
@@ -147,9 +151,11 @@ func leanOraclePairModel(raws []json.RawMessage, n int) ([]*leanOracleObserved, 
 	return sets, cut, nil
 }
 
-// leanOraclePairRequest asks the Lean model what each return of a function can
+// leanPairingOracleRequest asks the Lean model what each return of a function can
 // hand back.
-func leanOraclePairRequest(fn string) func(string, []*leanOracleRet, []int, int) []map[string]any {
+//
+//declscope:shared // TestMemoryPairingMatchesRuns asks the same
+func leanPairingOracleRequest(fn string) func(string, []*leanOracleRet, []int, int) []map[string]any {
 	return func(_ string, rets []*leanOracleRet, cost []int, budget int) []map[string]any {
 		requests := make([]map[string]any, len(rets))
 		for i, r := range rets {
@@ -160,10 +166,12 @@ func leanOraclePairRequest(fn string) func(string, []*leanOracleRet, []int, int)
 	}
 }
 
-// leanOraclePairs writes a set of what a return hands back: the pointer and
+// leanPairingOracleSet writes a set of what a return hands back: the pointer and
 // the second result, each "nil" or "val" for the pointer and "bad" or "ok"
 // for the second.
-func leanOraclePairs(pairs ...string) leanOracleSet {
+//
+//declscope:shared // TestMemoryPairingMatchesRuns asks the same
+func leanPairingOracleSet(pairs ...string) leanOracleSet {
 	set := make(leanOracleSet)
 	for _, p := range pairs {
 		var ptr, sec string
@@ -179,19 +187,19 @@ func leanOraclePairs(pairs ...string) leanOracleSet {
 func TestPairingMatchesRuns(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanWriteSources(t, dir)
-	sink := &leanSink{packages: make(map[string]*leanPackage)}
+	sources, paths := leanPairingWriteSources(t, dir)
+	sink := &leanPairingSink{packages: make(map[string]*leanPairingPackage)}
 	infos := make(map[string]*leanOracleFnInfo)
-	analysistest.Run(t, dir, leanOracleProbe("leanoraclepair", leanProbe(sink), leanGenerated, nil, infos, new(sync.Mutex)), paths...)
+	analysistest.Run(t, dir, leanOracleProbe("leanoraclepair", leanPairingProbe(sink), leanGenerated, nil, infos, new(sync.Mutex)), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, _ := leanCollect(t, sink, sources, paths)
+	cases, _ := leanPairingCollect(t, sink, sources, paths)
 	fam := &leanOracleFamily{
-		fl: leanOraclePairFlavor, zero: [2]bool{true, true}, sources: sources, infos: infos,
+		fl: leanPairingOracleFlavor, zero: [2]bool{true, true}, sources: sources, infos: infos,
 		rets: make(map[string][]*leanOracleRet), starts: make(map[string]map[string]int),
-		request: leanOraclePairRequest("pairingruns"), model: leanOraclePairModel,
-		fixedPkg: "fixed", fixed: leanOraclePairFixed(), floors: leanOraclePairFloors,
+		request: leanPairingOracleRequest("pairingruns"), model: leanPairingOracleModel,
+		fixedPkg: "fixed", fixed: leanPairingOracleFixed(), floors: leanPairingOracleFloors,
 		minFunctions: 3000, minSeveral: 1287, minDeepened: 39, maxUndecided: 0, wfFn: "pairing",
 	}
 	for _, c := range cases {
@@ -204,24 +212,24 @@ func TestPairingMatchesRuns(t *testing.T) {
 	fam.run(t, start)
 }
 
-// leanOraclePairFixed is what the returns of the fixed program hand back,
+// leanPairingOracleFixed is what the returns of the fixed program hand back,
 // worked out by hand.
-func leanOraclePairFixed() map[string][]leanOracleWant {
+func leanPairingOracleFixed() map[string][]leanOracleWant {
 	return map[string][]leanOracleWant{
 		// u, err start as a built value with the bad result, and the loop
 		// stores a nil with a good one. After a round the pair is (nil, ok),
 		// and `if b` makes the pointer a built value. The nil with the bad
 		// result is never returned. A true b is a bad value from outside.
 		"Mismatched": {{
-			leanOraclePairs("val/bad", "nil/ok", "val/ok"),
-			leanOraclePairs("val/bad", "nil/ok"),
+			leanPairingOracleSet("val/bad", "nil/ok", "val/ok"),
+			leanPairingOracleSet("val/bad", "nil/ok"),
 		}},
 	}
 }
 
-// leanOraclePairFloors is how many returns of each shape the test must have
+// leanPairingOracleFloors is how many returns of each shape the test must have
 // compared, a quarter of what the generators gave when it was written.
-var leanOraclePairFloors = map[string]int{
+var leanPairingOracleFloors = map[string]int{
 	"no other branch, no run hands back the zero value":                                      1690,
 	"no other branch, the zero value from constants on a run with no bad value from outside": 1516,
 	"no other branch, the zero value only when a bad value came from outside":                1511,

@@ -7,7 +7,7 @@
 // loops and switches, and stores of nil, &T{}, a call's result, and a
 // parameter.
 //
-//declscope:namespace lean
+//declscope:namespace leanLocalStore
 package internal
 
 import (
@@ -16,9 +16,9 @@ import (
 	"strings"
 )
 
-// leanLSHeader is what each generated package declares. The one placeholder
+// leanLocalStoreHeader is what each generated package declares. The one placeholder
 // is the package name. keep takes the address of p, so that it escapes.
-const leanLSHeader = `package %s
+const leanLocalStoreHeader = `package %s
 
 type T struct{}
 
@@ -34,43 +34,43 @@ func cleanup() {}
 
 `
 
-// leanLSFunc is one generated function.
-type leanLSFunc struct {
+// leanLocalStoreFunc is one generated function.
+type leanLocalStoreFunc struct {
 	name string
 	text string
 }
 
-// leanLSStyle is how a function keeps p in memory.
-type leanLSStyle int
+// leanLocalStoreStyle is how a function keeps p in memory.
+type leanLocalStoreStyle int
 
 const (
-	// leanLSNamed has a named result and a defer, so SSA keeps the result in
+	// leanLocalStoreNamed has a named result and a defer, so SSA keeps the result in
 	// memory, and a return with no operands loads it after the deferred
 	// calls ran.
-	leanLSNamed leanLSStyle = iota
-	// leanLSCaptured has a local that a function literal captures, or whose
+	leanLocalStoreNamed leanLocalStoreStyle = iota
+	// leanLocalStoreCaptured has a local that a function literal captures, or whose
 	// address is taken, and `return p`, which loads it where it stands.
-	leanLSCaptured
-	numLeanLSStyles
+	leanLocalStoreCaptured
+	numLeanLocalStoreStyles
 )
 
-// leanLSEscape is how the address of p is used, apart from its own loads and
+// leanLocalStoreEscape is how the address of p is used, apart from its own loads and
 // stores. It is the generator's intent. The test reads the escape from the
 // real SSA, and fails when the intent and the SSA differ.
-type leanLSEscape int
+type leanLocalStoreEscape int
 
 const (
-	leanLSNoEscape leanLSEscape = iota
-	leanLSLoadsOnly
-	leanLSStoresInto
-	leanLSAddrPassed
-	numLeanLSEscapes
+	leanLocalStoreNoEscape leanLocalStoreEscape = iota
+	leanLocalStoreLoadsOnly
+	leanLocalStoreStoresInto
+	leanLocalStoreAddrPassed
+	numLeanLocalStoreEscapes
 )
 
-// leanLSWeights is how often the generator of a function picks each kind of
+// leanLocalStoreWeights is how often the generator of a function picks each kind of
 // statement and each operand. They differ from function to function, so that
 // some functions are made of stores and others of branches.
-type leanLSWeights struct {
+type leanLocalStoreWeights struct {
 	store, checked, load, branch, loop, sw, ret, brk, callLit, keepAddr int
 	// nilV, litV, outV and paramV weight the operands: nil, &T{}, f(), q.
 	nilV, litV, outV, paramV int
@@ -81,8 +81,8 @@ type leanLSWeights struct {
 	dead int
 }
 
-func leanLSDraw(r *rand.Rand) leanLSWeights {
-	return leanLSWeights{
+func leanLocalStoreDraw(r *rand.Rand) leanLocalStoreWeights {
+	return leanLocalStoreWeights{
 		store:    20 + r.IntN(30),
 		checked:  r.IntN(8),
 		load:     r.IntN(6),
@@ -102,12 +102,12 @@ func leanLSDraw(r *rand.Rand) leanLSWeights {
 	}
 }
 
-// leanLSGen writes the body of one function.
-type leanLSGen struct {
+// leanLocalStoreGen writes the body of one function.
+type leanLocalStoreGen struct {
 	r      *rand.Rand
-	w      leanLSWeights
-	style  leanLSStyle
-	esc    leanLSEscape
+	w      leanLocalStoreWeights
+	style  leanLocalStoreStyle
+	esc    leanLocalStoreEscape
 	budget int
 	// lit is true when the function has a literal named lit that the body
 	// may call.
@@ -115,39 +115,39 @@ type leanLSGen struct {
 	sb  strings.Builder
 }
 
-// leanLSGenerate returns n random functions named LSR0, LSR1 and so on, from
+// leanLocalStoreGenerate returns n random functions named LSR0, LSR1 and so on, from
 // the seed.
-func leanLSGenerate(seed uint64, n int) []leanLSFunc {
+func leanLocalStoreGenerate(seed uint64, n int) []leanLocalStoreFunc {
 	r := rand.New(rand.NewPCG(seed, 0x6a09e667f3bcc908))
-	funcs := make([]leanLSFunc, n)
+	funcs := make([]leanLocalStoreFunc, n)
 	for i := range funcs {
-		g := &leanLSGen{
+		g := &leanLocalStoreGen{
 			r:      r,
-			w:      leanLSDraw(r),
-			style:  leanLSStyle(r.IntN(int(numLeanLSStyles))),
-			esc:    leanLSEscape(r.IntN(int(numLeanLSEscapes))),
+			w:      leanLocalStoreDraw(r),
+			style:  leanLocalStoreStyle(r.IntN(int(numLeanLocalStoreStyles))),
+			esc:    leanLocalStoreEscape(r.IntN(int(numLeanLocalStoreEscapes))),
 			budget: 3 + r.IntN(24),
 		}
-		if g.style == leanLSCaptured && g.esc == leanLSNoEscape {
+		if g.style == leanLocalStoreCaptured && g.esc == leanLocalStoreNoEscape {
 			// A local that nothing captures and nothing takes the address
 			// of is lifted, so it has no loads.
-			g.esc = leanLSLoadsOnly
+			g.esc = leanLocalStoreLoadsOnly
 		}
 		name := fmt.Sprintf("LSR%d", i)
-		funcs[i] = leanLSFunc{name: name, text: g.function(name)}
+		funcs[i] = leanLocalStoreFunc{name: name, text: g.function(name)}
 	}
 
 	return funcs
 }
 
-func (g *leanLSGen) line(depth int, format string, args ...any) {
+func (g *leanLocalStoreGen) line(depth int, format string, args ...any) {
 	g.sb.WriteString(strings.Repeat("\t", depth))
 	fmt.Fprintf(&g.sb, format, args...)
 	g.sb.WriteByte('\n')
 }
 
-func (g *leanLSGen) function(name string) string {
-	if g.style == leanLSNamed {
+func (g *leanLocalStoreGen) function(name string) string {
+	if g.style == leanLocalStoreNamed {
 		fmt.Fprintf(&g.sb, "func %s(q *T) (p *T) {\n", name)
 	} else {
 		fmt.Fprintf(&g.sb, "func %s(q *T) *T {\n", name)
@@ -158,7 +158,7 @@ func (g *leanLSGen) function(name string) string {
 		}
 	}
 	g.prelude()
-	if g.style == leanLSNamed && g.r.IntN(2) == 0 {
+	if g.style == leanLocalStoreNamed && g.r.IntN(2) == 0 {
 		g.line(1, "p = %s", g.value())
 	}
 	if !g.block(1, 0, false, 2+g.r.IntN(5)) {
@@ -170,38 +170,38 @@ func (g *leanLSGen) function(name string) string {
 }
 
 // prelude writes what puts p in memory and how its address is used.
-func (g *leanLSGen) prelude() {
+func (g *leanLocalStoreGen) prelude() {
 	switch g.style {
-	case leanLSNamed:
+	case leanLocalStoreNamed:
 		switch g.esc {
-		case leanLSNoEscape, leanLSAddrPassed:
+		case leanLocalStoreNoEscape, leanLocalStoreAddrPassed:
 			g.line(1, "defer cleanup()")
-		case leanLSLoadsOnly:
+		case leanLocalStoreLoadsOnly:
 			g.line(1, "defer func() { %s }()", g.loadBody())
-		case leanLSStoresInto:
+		case leanLocalStoreStoresInto:
 			g.line(1, "defer func() { %s }()", g.storeBody())
 		}
 	default:
 		switch g.esc {
-		case leanLSLoadsOnly:
+		case leanLocalStoreLoadsOnly:
 			g.line(1, "lit := func() { %s }", g.loadBody())
 			g.line(1, "_ = lit")
 			g.lit = true
-		case leanLSStoresInto:
+		case leanLocalStoreStoresInto:
 			g.line(1, "lit := func() { %s }", g.storeBody())
 			g.line(1, "_ = lit")
 			g.lit = true
-		case leanLSAddrPassed:
+		case leanLocalStoreAddrPassed:
 			g.line(1, "keep(&p)")
 		}
 	}
-	if g.esc == leanLSAddrPassed && g.style == leanLSNamed {
+	if g.esc == leanLocalStoreAddrPassed && g.style == leanLocalStoreNamed {
 		g.line(1, "keep(&p)")
 	}
 }
 
 // loadBody is a literal body that only reads p.
-func (g *leanLSGen) loadBody() string {
+func (g *leanLocalStoreGen) loadBody() string {
 	switch g.r.IntN(3) {
 	case 0:
 		return "sink(p)"
@@ -216,7 +216,7 @@ func (g *leanLSGen) loadBody() string {
 // p first. It never reads the parameter: a parameter that a literal captures
 // is kept in memory too, and a store of it is then a load of another
 // variable, which the model leaves out.
-func (g *leanLSGen) storeBody() string {
+func (g *leanLocalStoreGen) storeBody() string {
 	v := g.value()
 	if v == "q" {
 		v = "f()"
@@ -234,8 +234,8 @@ func (g *leanLSGen) storeBody() string {
 // ret writes a return: bare when the result is named, and `return p` when it
 // is a local. A return with operands is judged on the value it stores, which
 // is not a load.
-func (g *leanLSGen) ret(depth int) {
-	if g.style == leanLSNamed {
+func (g *leanLocalStoreGen) ret(depth int) {
+	if g.style == leanLocalStoreNamed {
 		g.line(depth, "return")
 	} else {
 		g.line(depth, "return p")
@@ -244,7 +244,7 @@ func (g *leanLSGen) ret(depth int) {
 
 // block writes up to n statements, and reports whether the last one ends the
 // block. loops is how many loops enclose it.
-func (g *leanLSGen) block(depth, loops int, breakable bool, n int) bool {
+func (g *leanLocalStoreGen) block(depth, loops int, breakable bool, n int) bool {
 	for range n {
 		if g.stmt(depth, loops, breakable) {
 			return true
@@ -254,43 +254,43 @@ func (g *leanLSGen) block(depth, loops int, breakable bool, n int) bool {
 	return false
 }
 
-// leanLSOption is one kind of statement, with how often it is picked.
-type leanLSOption struct {
+// leanLocalStoreOption is one kind of statement, with how often it is picked.
+type leanLocalStoreOption struct {
 	weight int
 	emit   func() bool
 }
 
-func (g *leanLSGen) stmt(depth, loops int, breakable bool) bool {
+func (g *leanLocalStoreGen) stmt(depth, loops int, breakable bool) bool {
 	g.budget--
 	w := g.w
-	options := []leanLSOption{
+	options := []leanLocalStoreOption{
 		{w.store, func() bool { g.storeStmt(depth); return false }},
 		{w.checked, func() bool { g.checkedStore(depth); return false }},
 		{w.load, func() bool { g.line(depth, "sink(p)"); return false }},
 		{w.ret, func() bool { g.ret(depth); return true }},
 	}
-	if g.esc == leanLSAddrPassed {
-		options = append(options, leanLSOption{w.keepAddr, func() bool { g.line(depth, "keep(&p)"); return false }})
+	if g.esc == leanLocalStoreAddrPassed {
+		options = append(options, leanLocalStoreOption{w.keepAddr, func() bool { g.line(depth, "keep(&p)"); return false }})
 	}
 	if g.lit {
-		options = append(options, leanLSOption{w.callLit, func() bool { g.line(depth, "lit()"); return false }})
+		options = append(options, leanLocalStoreOption{w.callLit, func() bool { g.line(depth, "lit()"); return false }})
 	}
-	if g.esc == leanLSStoresInto && g.style == leanLSNamed {
-		options = append(options, leanLSOption{w.callLit, func() bool {
+	if g.esc == leanLocalStoreStoresInto && g.style == leanLocalStoreNamed {
+		options = append(options, leanLocalStoreOption{w.callLit, func() bool {
 			g.line(depth, "func() { %s }()", g.storeBody())
 			return false
 		}})
 	}
 	if g.budget > 0 && depth <= leanMaxDepth {
 		options = append(options,
-			leanLSOption{w.branch, func() bool { g.branch(depth, loops, breakable); return false }},
-			leanLSOption{w.loop, func() bool { g.loop(depth, loops); return false }},
-			leanLSOption{w.sw, func() bool { g.switchStmt(depth, loops); return false }},
-			leanLSOption{w.onP, func() bool { g.branchOnP(depth, loops, breakable); return false }},
+			leanLocalStoreOption{w.branch, func() bool { g.branch(depth, loops, breakable); return false }},
+			leanLocalStoreOption{w.loop, func() bool { g.loop(depth, loops); return false }},
+			leanLocalStoreOption{w.sw, func() bool { g.switchStmt(depth, loops); return false }},
+			leanLocalStoreOption{w.onP, func() bool { g.branchOnP(depth, loops, breakable); return false }},
 		)
 	}
 	if breakable {
-		options = append(options, leanLSOption{w.brk, func() bool { g.line(depth, "break"); return true }})
+		options = append(options, leanLocalStoreOption{w.brk, func() bool { g.line(depth, "break"); return true }})
 	}
 	total := 0
 	for _, o := range options {
@@ -312,7 +312,7 @@ func (g *leanLSGen) stmt(depth, loops int, breakable bool) bool {
 	panic("unreachable: the roll is below the total")
 }
 
-func (g *leanLSGen) storeStmt(depth int) {
+func (g *leanLocalStoreGen) storeStmt(depth int) {
 	if g.r.IntN(15) == 0 {
 		g.line(depth, "_ = cond()")
 
@@ -324,7 +324,7 @@ func (g *leanLSGen) storeStmt(depth int) {
 // checkedStore writes a store of a value that a check on it guards: a
 // parameter or a call's result checked nil or non-nil, or, as a dead check,
 // an &T{} checked nil.
-func (g *leanLSGen) checkedStore(depth int) {
+func (g *leanLocalStoreGen) checkedStore(depth int) {
 	if g.w.dead > 0 && g.r.IntN(g.w.dead+2) == 0 {
 		g.line(depth, "if r := (&T{}); r == nil {")
 		g.line(depth+1, "p = r")
@@ -349,7 +349,7 @@ func (g *leanLSGen) checkedStore(depth int) {
 }
 
 // value is an operand for p. Each call is a new value.
-func (g *leanLSGen) value() string {
+func (g *leanLocalStoreGen) value() string {
 	w := g.w
 	if w.nilV+w.litV+w.outV+w.paramV == 0 {
 		return "nil"
@@ -367,7 +367,7 @@ func (g *leanLSGen) value() string {
 	return "q"
 }
 
-func (g *leanLSGen) branch(depth, loops int, breakable bool) {
+func (g *leanLocalStoreGen) branch(depth, loops int, breakable bool) {
 	g.line(depth, "if cond() {")
 	g.block(depth+1, loops, breakable, 1+g.r.IntN(3))
 	if g.r.IntN(2) == 0 {
@@ -379,7 +379,7 @@ func (g *leanLSGen) branch(depth, loops int, breakable bool) {
 
 // branchOnP writes a branch on p. The check is on a load of p, which the
 // rule does not carry to a later load (design/rules.md, Gaps).
-func (g *leanLSGen) branchOnP(depth, loops int, breakable bool) {
+func (g *leanLocalStoreGen) branchOnP(depth, loops int, breakable bool) {
 	cmp := "=="
 	if g.r.IntN(2) == 0 {
 		cmp = "!="
@@ -393,13 +393,13 @@ func (g *leanLSGen) branchOnP(depth, loops int, breakable bool) {
 	g.line(depth, "}")
 }
 
-func (g *leanLSGen) loop(depth, loops int) {
+func (g *leanLocalStoreGen) loop(depth, loops int) {
 	g.line(depth, "for cond() {")
 	g.block(depth+1, loops+1, true, 1+g.r.IntN(4))
 	g.line(depth, "}")
 }
 
-func (g *leanLSGen) switchStmt(depth, loops int) {
+func (g *leanLocalStoreGen) switchStmt(depth, loops int) {
 	g.line(depth, "switch {")
 	g.line(depth, "case cond():")
 	g.block(depth+1, loops, true, 1+g.r.IntN(3))
@@ -412,45 +412,45 @@ func (g *leanLSGen) switchStmt(depth, loops int) {
 	g.line(depth, "}")
 }
 
-// leanLSSpecStores are the stores of the spec shape, in the order of the
+// leanLocalStoreSpecStores are the stores of the spec shape, in the order of the
 // former enum: no store, nil, &T{}, and a call's result.
-var leanLSSpecStores = []string{"", "p = nil", "p = &T{}", "p = f()"}
+var leanLocalStoreSpecStores = []string{"", "p = nil", "p = &T{}", "p = f()"}
 
-// leanLSSpecEscapes are the ways the spec shape uses the address of p.
+// leanLocalStoreSpecEscapes are the ways the spec shape uses the address of p.
 // deferred is true when the code that holds the address runs at the return.
-type leanLSSpecEscape struct {
-	kind     leanLSEscape
+type leanLocalStoreSpecEscape struct {
+	kind     leanLocalStoreEscape
 	deferred bool
 }
 
-var leanLSSpecEscapeList = []leanLSSpecEscape{
-	{leanLSNoEscape, false},
-	{leanLSLoadsOnly, false}, {leanLSLoadsOnly, true},
-	{leanLSStoresInto, false}, {leanLSStoresInto, true},
-	{leanLSAddrPassed, false}, {leanLSAddrPassed, true},
+var leanLocalStoreSpecEscapeList = []leanLocalStoreSpecEscape{
+	{leanLocalStoreNoEscape, false},
+	{leanLocalStoreLoadsOnly, false}, {leanLocalStoreLoadsOnly, true},
+	{leanLocalStoreStoresInto, false}, {leanLocalStoreStoresInto, true},
+	{leanLocalStoreAddrPassed, false}, {leanLocalStoreAddrPassed, true},
 }
 
-// leanLSSpecProg is one program of the spec shape: an entry store, three arms
+// leanLocalStoreSpecProg is one program of the spec shape: an entry store, three arms
 // of a switch that each store or keep, an optional loop around the switch, an
 // escape point, a later store, and a bare return that loads p.
-type leanLSSpecProg struct {
+type leanLocalStoreSpecProg struct {
 	entry  int
 	arms   [3]int
 	looped bool
-	esc    leanLSSpecEscape
+	esc    leanLocalStoreSpecEscape
 	later  int
 }
 
-// leanLSSpecAll lists every program of the shape: 4 entry stores, 4^3 arms,
+// leanLocalStoreSpecAll lists every program of the shape: 4 entry stores, 4^3 arms,
 // with and without the loop, 4 later stores, and 7 escapes.
-func leanLSSpecAll() []leanLSSpecProg {
-	var out []leanLSSpecProg
-	for entry := range len(leanLSSpecStores) {
+func leanLocalStoreSpecAll() []leanLocalStoreSpecProg {
+	var out []leanLocalStoreSpecProg
+	for entry := range len(leanLocalStoreSpecStores) {
 		for a := range 64 {
 			for _, looped := range []bool{false, true} {
-				for later := range len(leanLSSpecStores) {
-					for _, esc := range leanLSSpecEscapeList {
-						out = append(out, leanLSSpecProg{
+				for later := range len(leanLocalStoreSpecStores) {
+					for _, esc := range leanLocalStoreSpecEscapeList {
+						out = append(out, leanLocalStoreSpecProg{
 							entry: entry, arms: [3]int{a % 4, a / 4 % 4, a / 16}, looped: looped,
 							esc: esc, later: later,
 						})
@@ -464,7 +464,7 @@ func leanLSSpecAll() []leanLSSpecProg {
 }
 
 // text writes the program as the function of its name, with a named result.
-func (s leanLSSpecProg) text(name string) string {
+func (s leanLocalStoreSpecProg) text(name string) string {
 	var sb strings.Builder
 	line := func(depth int, format string, args ...any) {
 		sb.WriteString(strings.Repeat("\t", depth))
@@ -473,16 +473,16 @@ func (s leanLSSpecProg) text(name string) string {
 	}
 	fmt.Fprintf(&sb, "func %s(q *T) (p *T) {\n", name)
 	switch {
-	case s.esc.kind == leanLSLoadsOnly && s.esc.deferred:
+	case s.esc.kind == leanLocalStoreLoadsOnly && s.esc.deferred:
 		line(1, "defer func() { sink(p) }()")
-	case s.esc.kind == leanLSStoresInto && s.esc.deferred:
+	case s.esc.kind == leanLocalStoreStoresInto && s.esc.deferred:
 		line(1, "defer func() { p = &T{} }()")
-	case s.esc.kind == leanLSAddrPassed && s.esc.deferred:
+	case s.esc.kind == leanLocalStoreAddrPassed && s.esc.deferred:
 		line(1, "defer keep(&p)")
 	default:
 		line(1, "defer cleanup()")
 	}
-	if st := leanLSSpecStores[s.entry]; st != "" {
+	if st := leanLocalStoreSpecStores[s.entry]; st != "" {
 		line(1, "%s", st)
 	}
 	depth := 1
@@ -492,15 +492,15 @@ func (s leanLSSpecProg) text(name string) string {
 	}
 	line(depth, "switch {")
 	line(depth, "case cond():")
-	if st := leanLSSpecStores[s.arms[0]]; st != "" {
+	if st := leanLocalStoreSpecStores[s.arms[0]]; st != "" {
 		line(depth+1, "%s", st)
 	}
 	line(depth, "case cond():")
-	if st := leanLSSpecStores[s.arms[1]]; st != "" {
+	if st := leanLocalStoreSpecStores[s.arms[1]]; st != "" {
 		line(depth+1, "%s", st)
 	}
 	line(depth, "default:")
-	if st := leanLSSpecStores[s.arms[2]]; st != "" {
+	if st := leanLocalStoreSpecStores[s.arms[2]]; st != "" {
 		line(depth+1, "%s", st)
 	}
 	line(depth, "}")
@@ -509,15 +509,15 @@ func (s leanLSSpecProg) text(name string) string {
 	}
 	if !s.esc.deferred {
 		switch s.esc.kind {
-		case leanLSLoadsOnly:
+		case leanLocalStoreLoadsOnly:
 			line(1, "func() { sink(p) }()")
-		case leanLSStoresInto:
+		case leanLocalStoreStoresInto:
 			line(1, "func() { p = &T{} }()")
-		case leanLSAddrPassed:
+		case leanLocalStoreAddrPassed:
 			line(1, "keep(&p)")
 		}
 	}
-	if st := leanLSSpecStores[s.later]; st != "" {
+	if st := leanLocalStoreSpecStores[s.later]; st != "" {
 		line(1, "%s", st)
 	}
 	line(1, "return")
@@ -526,11 +526,11 @@ func (s leanLSSpecProg) text(name string) string {
 	return sb.String()
 }
 
-// leanLSFixedSource holds the programs of proof/Molint/LocalStore/Counter.lean
+// leanLocalStoreFixedSource holds the programs of proof/Molint/LocalStore/Counter.lean
 // and Witness.lean, each as the Go function the theorem is about, with what
 // the analyzer must say. The test holds the analyzer to what the theorem says
 // the rule does.
-var leanLSFixed = []struct {
+var leanLocalStoreFixed = []struct {
 	name     string
 	text     string
 	reported bool

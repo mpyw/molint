@@ -9,7 +9,7 @@
 // in the dialect of mo.Result, holds result-zero to the same model
 // (internal/resultzero_lean_test.go).
 //
-//declscope:namespace lean
+//declscope:namespace leanNilValue
 package internal
 
 import (
@@ -38,73 +38,73 @@ import (
 )
 
 const (
-	// leanNilPackages packages of leanNilPerPackage functions each are
+	// leanNilValuePackages packages of leanNilValuePerPackage functions each are
 	// generated.
-	leanNilPackages   = 120
-	leanNilPerPackage = 100
-	// leanNilMinCompared is how many programs the Lean model must have judged.
+	leanNilValuePackages   = 120
+	leanNilValuePerPackage = 100
+	// leanNilValueMinCompared is how many programs the Lean model must have judged.
 	// Observed: 28373.
-	leanNilMinCompared = 7093
-	// leanNilMaxSkippedPercent is the share of the programs the test may drop.
+	leanNilValueMinCompared = 7093
+	// leanNilValueMaxSkippedPercent is the share of the programs the test may drop.
 	// Observed: 0.
-	leanNilMaxSkippedPercent = 10
+	leanNilValueMaxSkippedPercent = 10
 )
 
-// leanNilOperand is what a φ takes on one edge, as proof/Molint/NilValue/Json.lean
+// leanNilValueOperand is what a φ takes on one edge, as proof/Molint/NilValue/Json.lean
 // reads it.
-type leanNilOperand struct {
+type leanNilValueOperand struct {
 	Val   leanRef `json:"val"`
 	Check string  `json:"check"`
 }
 
-type leanNilPhi struct {
-	Blk int              `json:"blk"`
-	Ops []leanNilOperand `json:"ops"`
+type leanNilValuePhi struct {
+	Blk int                   `json:"blk"`
+	Ops []leanNilValueOperand `json:"ops"`
 }
 
-// leanNilProg is one return of a function, as the model reads it.
-type leanNilProg struct {
-	Preds    [][]int      `json:"preds"`
-	Phis     []leanNilPhi `json:"phis"`
-	Ret      int          `json:"ret"`
-	RetV     leanRef      `json:"retV"`
-	RetCheck string       `json:"retCheck"`
+// leanNilValueProg is one return of a function, as the model reads it.
+type leanNilValueProg struct {
+	Preds    [][]int           `json:"preds"`
+	Phis     []leanNilValuePhi `json:"phis"`
+	Ret      int               `json:"ret"`
+	RetV     leanRef           `json:"retV"`
+	RetCheck string            `json:"retCheck"`
 }
 
-// leanNilReturn is one return of a generated function: its program, or why
+// leanNilValueReturn is one return of a generated function: its program, or why
 // the program is outside the model.
-type leanNilReturn struct {
+type leanNilValueReturn struct {
 	pos  token.Pos
 	line int
 	fn   string
-	prog *leanNilProg
+	prog *leanNilValueProg
 	skip string
 }
 
-type leanNilPackage struct {
-	returns []leanNilReturn
+type leanNilValuePackage struct {
+	returns []leanNilValueReturn
 	// reported holds the positions where the analyzer reports the rule of the
 	// dialect.
 	reported map[token.Pos]bool
 }
 
-type leanNilSink struct {
+type leanNilValueSink struct {
 	mu       sync.Mutex
-	packages map[string]*leanNilPackage
+	packages map[string]*leanNilValuePackage
 }
 
-func (s *leanNilSink) add(path string, p *leanNilPackage) {
+func (s *leanNilValueSink) add(path string, p *leanNilValuePackage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.packages[path] = p
 }
 
-// leanNilDialect is what the test reads of the rule it holds to the model:
+// leanNilValueDialect is what the test reads of the rule it holds to the model:
 // the type of the values the rule judges, the constants and calls it sees,
 // and the rule whose reports it captures. The generator writes every
 // function in the dialect of nil, and source puts it into the dialect of the
 // rule.
-type leanNilDialect struct {
+type leanNilValueDialect struct {
 	// rule is the rule whose reports at a return the analyzer is held to.
 	rule rule.Name
 	// prefix starts the name of each generated package, and fixed names the
@@ -125,8 +125,8 @@ type leanNilDialect struct {
 	setup func(t *testing.T, dir string)
 }
 
-// leanNilNil is the dialect of the nil value rule: a pointer, and nil.
-var leanNilNil = &leanNilDialect{
+// leanNilValueNil is the dialect of the nil value rule: a pointer, and nil.
+var leanNilValueNil = &leanNilValueDialect{
 	rule:   rule.ReturnNil,
 	prefix: "nil",
 	fixed:  "nilfixed",
@@ -152,7 +152,7 @@ var leanNilNil = &leanNilDialect{
 
 // probe is an analyzer that runs molint on its own pass, with the reports
 // captured, and reads each generated function from the same SSA.
-func (d *leanNilDialect) probe(sink *leanNilSink) *analysis.Analyzer {
+func (d *leanNilValueDialect) probe(sink *leanNilValueSink) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name:     "lean" + d.prefix + "probe",
 		Doc:      "reads generated functions into the Lean nil value model, and runs molint on the same pass",
@@ -162,7 +162,7 @@ func (d *leanNilDialect) probe(sink *leanNilSink) *analysis.Analyzer {
 			if !ok {
 				return nil, ErrRunWithoutSSA
 			}
-			pkg := &leanNilPackage{reported: make(map[token.Pos]bool)}
+			pkg := &leanNilValuePackage{reported: make(map[token.Pos]bool)}
 			molint := *pass
 			molint.Report = func(diag analysis.Diagnostic) {
 				if strings.HasSuffix(diag.Message, " ["+string(d.rule)+"]") {
@@ -189,26 +189,26 @@ func (d *leanNilDialect) probe(sink *leanNilSink) *analysis.Analyzer {
 
 // generated reports whether fn has the shape of a generated function: one
 // result, of the type the rule judges.
-func (d *leanNilDialect) generated(fn *ssa.Function) bool {
+func (d *leanNilValueDialect) generated(fn *ssa.Function) bool {
 	res := fn.Signature.Results()
 
 	return fn.Parent() == nil && res.Len() == 1 && d.is(res.At(0).Type())
 }
 
 // readFunc reads the SSA of fn into one program per return.
-func (d *leanNilDialect) readFunc(fn *ssa.Function) []leanNilReturn {
+func (d *leanNilValueDialect) readFunc(fn *ssa.Function) []leanNilValueReturn {
 	base, ids, skip := d.scan(fn)
-	var out []leanNilReturn
+	var out []leanNilValueReturn
 	for _, b := range fn.Blocks {
 		ret, ok := b.Instrs[len(b.Instrs)-1].(*ssa.Return)
 		if !ok {
 			continue
 		}
-		r := leanNilReturn{pos: ret.Pos(), fn: fn.Name(), skip: skip}
+		r := leanNilValueReturn{pos: ret.Pos(), fn: fn.Name(), skip: skip}
 		if skip == "" {
 			prog := *base
 			prog.Ret = b.Index
-			prog.RetCheck = leanNilCheck(nilcheck.At(ret.Results[0], b))
+			prog.RetCheck = leanNilValueCheck(nilcheck.At(ret.Results[0], b))
 			prog.RetV, r.skip = d.ref(ret.Results[0], ids)
 			if r.skip == "" {
 				r.prog = &prog
@@ -223,7 +223,7 @@ func (d *leanNilDialect) readFunc(fn *ssa.Function) []leanNilReturn {
 // scan reads what the returns of fn share: the blocks' predecessors and
 // every φ of the type, with what each takes along each edge. The reason is
 // not empty when the function is outside the model.
-func (d *leanNilDialect) scan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int, string) {
+func (d *leanNilValueDialect) scan(fn *ssa.Function) (*leanNilValueProg, map[*ssa.Phi]int, string) {
 	for i, b := range fn.Blocks {
 		if b.Index != i {
 			panic(fmt.Sprintf("%s: block %d is at index %d", fn.Name(), b.Index, i))
@@ -243,7 +243,7 @@ func (d *leanNilDialect) scan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int,
 			}
 		}
 	}
-	prog := &leanNilProg{Preds: make([][]int, len(fn.Blocks)), Phis: make([]leanNilPhi, 0, len(phis))}
+	prog := &leanNilValueProg{Preds: make([][]int, len(fn.Blocks)), Phis: make([]leanNilValuePhi, 0, len(phis))}
 	for i, b := range fn.Blocks {
 		prog.Preds[i] = make([]int, len(b.Preds))
 		for k, pred := range b.Preds {
@@ -252,22 +252,22 @@ func (d *leanNilDialect) scan(fn *ssa.Function) (*leanNilProg, map[*ssa.Phi]int,
 	}
 	for _, phi := range phis {
 		b := phi.Block()
-		ops := make([]leanNilOperand, len(phi.Edges))
+		ops := make([]leanNilValueOperand, len(phi.Edges))
 		for k, v := range phi.Edges {
 			ref, skip := d.ref(v, ids)
 			if skip != "" {
 				return nil, nil, skip
 			}
-			ops[k] = leanNilOperand{Val: ref, Check: leanNilCheck(nilcheck.OnEdge(v, b.Preds[k], b))}
+			ops[k] = leanNilValueOperand{Val: ref, Check: leanNilValueCheck(nilcheck.OnEdge(v, b.Preds[k], b))}
 		}
-		prog.Phis = append(prog.Phis, leanNilPhi{Blk: b.Index, Ops: ops})
+		prog.Phis = append(prog.Phis, leanNilValuePhi{Blk: b.Index, Ops: ops})
 	}
 
 	return prog, ids, ""
 }
 
-// leanNilCheck is what the checks against nil say, as the model's check.
-func leanNilCheck(st nilcheck.State) string {
+// leanNilValueCheck is what the checks against nil say, as the model's check.
+func leanNilValueCheck(st nilcheck.State) string {
 	switch st {
 	case nilcheck.Nil:
 		return "isBad"
@@ -279,7 +279,7 @@ func leanNilCheck(st nilcheck.State) string {
 }
 
 // ref is v as a value of the model.
-func (d *leanNilDialect) ref(v ssa.Value, ids map[*ssa.Phi]int) (leanRef, string) {
+func (d *leanNilValueDialect) ref(v ssa.Value, ids map[*ssa.Phi]int) (leanRef, string) {
 	if phi, ok := v.(*ssa.Phi); ok {
 		if id, ok := ids[phi]; ok {
 			return leanRef{name: "phi", phi: id}, ""
@@ -291,33 +291,33 @@ func (d *leanNilDialect) ref(v ssa.Value, ids map[*ssa.Phi]int) (leanRef, string
 	return leanRef{}, fmt.Sprintf("a value of kind %T", v)
 }
 
-// leanNilCase is a program that was compared.
-type leanNilCase struct {
+// leanNilValueCase is a program that was compared.
+type leanNilValueCase struct {
 	pkg string
-	leanNilReturn
+	leanNilValueReturn
 	// wf and reports are what the Lean model answers, and analyzer what the
 	// analyzer does at the return.
 	wf, reports, analyzer bool
 }
 
-type leanNilAnswer struct {
+type leanNilValueAnswer struct {
 	Wf      bool `json:"wf"`
 	Reports bool `json:"reports"`
 }
 
-func TestNilValueAgreesWithLean(t *testing.T) { leanNilAgrees(t, leanNilNil) }
+func TestNilValueAgreesWithLean(t *testing.T) { leanNilValueAgrees(t, leanNilValueNil) }
 
-func leanNilAgrees(t *testing.T, d *leanNilDialect) {
+func leanNilValueAgrees(t *testing.T, d *leanNilValueDialect) {
 	start := time.Now()
 	dir := t.TempDir()
 	d.setup(t, dir)
 	sources, paths := d.writeSources(t, dir)
-	sink := &leanNilSink{packages: make(map[string]*leanNilPackage)}
+	sink := &leanNilValueSink{packages: make(map[string]*leanNilValuePackage)}
 	analysistest.Run(t, dir, d.probe(sink), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, skipped := leanNilCollect(t, sink, sources, paths)
+	cases, skipped := leanNilValueCollect(t, sink, sources, paths)
 	requests := make([]map[string]any, len(cases))
 	for i, c := range cases {
 		requests[i] = map[string]any{"fn": "nilvalue", "prog": c.prog}
@@ -327,7 +327,7 @@ func leanNilAgrees(t *testing.T, d *leanNilDialect) {
 	answers := leanmodel.Ask(t, requests)
 	t.Logf("the Lean model took %s for %d programs", time.Since(askStart).Round(time.Millisecond), len(requests))
 	for i, raw := range answers {
-		var a leanNilAnswer
+		var a leanNilValueAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -346,16 +346,16 @@ func leanNilAgrees(t *testing.T, d *leanNilDialect) {
 	if mismatches > 0 {
 		t.Errorf("%d of %d programs differ", mismatches, len(cases))
 	}
-	leanNilHoldWF(t, cases, sources)
+	leanNilValueHoldWF(t, cases, sources)
 	d.fixedCases(t, cases)
-	leanNilFloors(t, cases, skipped)
+	leanNilValueFloors(t, cases, skipped)
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }
 
 // writeSources writes the generated packages under dir, a GOPATH, and
 // returns the source of each function by "package.function", and the import
 // paths. The last package holds the fixed programs.
-func (d *leanNilDialect) writeSources(t *testing.T, dir string) (map[string]string, []string) {
+func (d *leanNilValueDialect) writeSources(t *testing.T, dir string) (map[string]string, []string) {
 	t.Helper()
 	sources := make(map[string]string)
 	var paths []string
@@ -377,19 +377,19 @@ func (d *leanNilDialect) writeSources(t *testing.T, dir string) (map[string]stri
 		}
 		paths = append(paths, name)
 	}
-	for i := range leanNilPackages {
-		write(fmt.Sprintf("%s%02d", d.prefix, i), leanNilGenerate(leanNilSeedBase(t)+uint64(i+1), leanNilPerPackage))
+	for i := range leanNilValuePackages {
+		write(fmt.Sprintf("%s%02d", d.prefix, i), leanNilValueGenerate(leanNilValueSeedBase(t)+uint64(i+1), leanNilValuePerPackage))
 	}
-	write(d.fixed, leanNilFixed)
+	write(d.fixed, leanNilValueFixed)
 
 	return sources, paths
 }
 
-// leanNilSeedBase is where the seeds of the generated packages start. The
-// packages of seeds 1 to leanNilPackages are the same on every run, so that
+// leanNilValueSeedBase is where the seeds of the generated packages start. The
+// packages of seeds 1 to leanNilValuePackages are the same on every run, so that
 // the floors hold and a failure repeats. MOLINT_LEAN_SEED moves the start, to
 // look at more programs than that.
-func leanNilSeedBase(t *testing.T) uint64 {
+func leanNilValueSeedBase(t *testing.T) uint64 {
 	t.Helper()
 	v := os.Getenv("MOLINT_LEAN_SEED")
 	if v == "" {
@@ -403,12 +403,12 @@ func leanNilSeedBase(t *testing.T) uint64 {
 	return n
 }
 
-// leanNilCollect lists the programs the model can read, in a fixed order,
+// leanNilValueCollect lists the programs the model can read, in a fixed order,
 // and counts the others by reason. It fails the test when a generated
 // function went missing.
-func leanNilCollect(t *testing.T, sink *leanNilSink, sources map[string]string, paths []string) ([]*leanNilCase, map[string]int) {
+func leanNilValueCollect(t *testing.T, sink *leanNilValueSink, sources map[string]string, paths []string) ([]*leanNilValueCase, map[string]int) {
 	t.Helper()
-	var cases []*leanNilCase
+	var cases []*leanNilValueCase
 	skipped := make(map[string]int)
 	seen := make(map[string]bool)
 	for _, path := range paths {
@@ -422,7 +422,7 @@ func leanNilCollect(t *testing.T, sink *leanNilSink, sources map[string]string, 
 				skipped[r.skip]++
 				continue
 			}
-			cases = append(cases, &leanNilCase{pkg: path, leanNilReturn: r})
+			cases = append(cases, &leanNilValueCase{pkg: path, leanNilValueReturn: r})
 		}
 	}
 	for name := range sources {
@@ -434,12 +434,12 @@ func leanNilCollect(t *testing.T, sink *leanNilSink, sources map[string]string, 
 	return cases, skipped
 }
 
-// leanNilHoldWF holds Prog.wf to a second reading of the real SSA: the model
+// leanNilValueHoldWF holds Prog.wf to a second reading of the real SSA: the model
 // calls a program well formed exactly when no check of it is dead, a
 // `v == nil` on a value that no run makes nil. Every other clause of Prog.wf is a
 // fact about SSA, and a program that fails one has no reason, so it fails
 // the test.
-func leanNilHoldWF(t *testing.T, cases []*leanNilCase, sources map[string]string) {
+func leanNilValueHoldWF(t *testing.T, cases []*leanNilValueCase, sources map[string]string) {
 	t.Helper()
 	notWF, wrong := 0, 0
 	for _, c := range cases {
@@ -464,7 +464,7 @@ func leanNilHoldWF(t *testing.T, cases []*leanNilCase, sources map[string]string
 // nilable returns for each φ whether some run may give it as nil, or as a
 // value from outside that a check makes nil: it takes, on an edge not
 // checked non-nil, the constant, a value from outside, or a φ that does.
-func (p *leanNilProg) nilable() []bool {
+func (p *leanNilValueProg) nilable() []bool {
 	nilable := make([]bool, len(p.Phis))
 	for changed := true; changed; {
 		changed = false
@@ -473,7 +473,7 @@ func (p *leanNilProg) nilable() []bool {
 				continue
 			}
 			for _, op := range ph.Ops {
-				if op.Check != "notBad" && leanNilMayBeNil(op.Val, nilable) {
+				if op.Check != "notBad" && leanNilValueMayBeNil(op.Val, nilable) {
 					nilable[id], changed = true, true
 
 					break
@@ -485,9 +485,9 @@ func (p *leanNilProg) nilable() []bool {
 	return nilable
 }
 
-// leanNilMayBeNil reports whether some run may give r as nil, where nilable
+// leanNilValueMayBeNil reports whether some run may give r as nil, where nilable
 // says it of each φ.
-func leanNilMayBeNil(r leanRef, nilable []bool) bool {
+func leanNilValueMayBeNil(r leanRef, nilable []bool) bool {
 	switch {
 	case r.isPhi():
 		return nilable[r.phi]
@@ -500,14 +500,14 @@ func leanNilMayBeNil(r leanRef, nilable []bool) bool {
 
 // deadCheck reports whether a value that no run makes nil is checked nil,
 // on a φ edge or at the use. Such a run cannot pass the check.
-func (p *leanNilProg) deadCheck() bool {
+func (p *leanNilValueProg) deadCheck() bool {
 	nilable := p.nilable()
-	if p.RetCheck == "isBad" && !leanNilMayBeNil(p.RetV, nilable) {
+	if p.RetCheck == "isBad" && !leanNilValueMayBeNil(p.RetV, nilable) {
 		return true
 	}
 	for _, ph := range p.Phis {
 		for _, op := range ph.Ops {
-			if op.Check == "isBad" && !leanNilMayBeNil(op.Val, nilable) {
+			if op.Check == "isBad" && !leanNilValueMayBeNil(op.Val, nilable) {
 				return true
 			}
 		}
@@ -519,7 +519,7 @@ func (p *leanNilProg) deadCheck() bool {
 // fixedCases holds the fixed programs to what each must do. The model
 // and the analyzer have agreed on them already, so this holds the programs to
 // the shapes they stand for. A program has one verdict per return.
-func (d *leanNilDialect) fixedCases(t *testing.T, cases []*leanNilCase) {
+func (d *leanNilValueDialect) fixedCases(t *testing.T, cases []*leanNilValueCase) {
 	t.Helper()
 	type verdict struct{ reports, wf bool }
 	want := map[string][]verdict{
@@ -553,15 +553,15 @@ func (d *leanNilDialect) fixedCases(t *testing.T, cases []*leanNilCase) {
 	}
 }
 
-// leanNilFloors fails the test when a shape that must be generated was not,
+// leanNilValueFloors fails the test when a shape that must be generated was not,
 // and logs how many there were of each.
-func leanNilFloors(t *testing.T, cases []*leanNilCase, skipped map[string]int) {
+func leanNilValueFloors(t *testing.T, cases []*leanNilValueCase, skipped map[string]int) {
 	t.Helper()
 	counts := make(map[string]int)
 	perFunc := make(map[string]int)
 	for _, c := range cases {
 		perFunc[c.pkg+"."+c.fn]++
-		for _, s := range leanNilShapes {
+		for _, s := range leanNilValueShapes {
 			if s.has(c) {
 				counts[s.name]++
 			}
@@ -590,11 +590,11 @@ func leanNilFloors(t *testing.T, cases []*leanNilCase, skipped map[string]int) {
 	}
 	total := len(cases) + skippedTotal
 	t.Logf("compared %d of %d programs, skipped %d", len(cases), total, skippedTotal)
-	if len(cases) < leanNilMinCompared {
-		t.Errorf("compared %d programs, want at least %d", len(cases), leanNilMinCompared)
+	if len(cases) < leanNilValueMinCompared {
+		t.Errorf("compared %d programs, want at least %d", len(cases), leanNilValueMinCompared)
 	}
-	if skippedTotal*100 > total*leanNilMaxSkippedPercent {
-		t.Errorf("skipped %d of %d programs, want at most %d%%", skippedTotal, total, leanNilMaxSkippedPercent)
+	if skippedTotal*100 > total*leanNilValueMaxSkippedPercent {
+		t.Errorf("skipped %d of %d programs, want at most %d%%", skippedTotal, total, leanNilValueMaxSkippedPercent)
 	}
 	floor := func(name string, n, min int) {
 		t.Logf("shape %-72s %5d (floor %d)", name, n, min)
@@ -602,88 +602,88 @@ func leanNilFloors(t *testing.T, cases []*leanNilCase, skipped map[string]int) {
 			t.Errorf("shape %q: %d programs, want at least %d", name, n, min)
 		}
 	}
-	for _, s := range leanNilShapes {
+	for _, s := range leanNilValueShapes {
 		floor(s.name, counts[s.name], s.min)
 	}
-	floor("function with several returns", several, leanNilMinSeveralReturns)
-	floor("function with a reported return and a silent one", differ, leanNilMinReturnsDiffer)
+	floor("function with several returns", several, leanNilValueMinSeveralReturns)
+	floor("function with a reported return and a silent one", differ, leanNilValueMinReturnsDiffer)
 }
 
-// leanNilMinSeveralReturns is how many functions must have more than one
+// leanNilValueMinSeveralReturns is how many functions must have more than one
 // return compared. Observed: 7437.
-const leanNilMinSeveralReturns = 1859
+const leanNilValueMinSeveralReturns = 1859
 
-// leanNilMinReturnsDiffer is how many functions must have a return that is
+// leanNilValueMinReturnsDiffer is how many functions must have a return that is
 // reported and one that is not, which the tracer judges with what it
 // remembered of the one before. Observed: 5104.
-const leanNilMinReturnsDiffer = 1276
+const leanNilValueMinReturnsDiffer = 1276
 
-// leanNilShape is a kind of program the test must have compared, and how
+// leanNilValueShape is a kind of program the test must have compared, and how
 // many times at least.
-type leanNilShape struct {
+type leanNilValueShape struct {
 	name string
 	min  int
-	has  func(c *leanNilCase) bool
+	has  func(c *leanNilValueCase) bool
 }
 
-var leanNilShapes = []leanNilShape{
+var leanNilValueShapes = []leanNilValueShape{
 	// observed 13614
-	{"reported", 3403, func(c *leanNilCase) bool { return c.reports }},
+	{"reported", 3403, func(c *leanNilValueCase) bool { return c.reports }},
 	// observed 14759
-	{"silent", 3689, func(c *leanNilCase) bool { return !c.reports }},
+	{"silent", 3689, func(c *leanNilValueCase) bool { return !c.reports }},
 	// observed 1333
-	{"reported, the nil is two φs away or more", 333, func(c *leanNilCase) bool {
+	{"reported, the nil is two φs away or more", 333, func(c *leanNilValueCase) bool {
 		return c.reports && c.prog.nilDistance() >= 2
 	}},
 	// observed 859
-	{"reported, a cycle of φs is on the way", 214, func(c *leanNilCase) bool {
+	{"reported, a cycle of φs is on the way", 214, func(c *leanNilValueCase) bool {
 		return c.reports && c.prog.phiCycle()
 	}},
 	// observed 10355
-	{"a block has several φs", 2588, func(c *leanNilCase) bool { return c.prog.severalPhis() }},
+	{"a block has several φs", 2588, func(c *leanNilValueCase) bool { return c.prog.severalPhis() }},
 	// observed 4790
-	{"reported, the use is checked nil", 1197, func(c *leanNilCase) bool {
+	{"reported, the use is checked nil", 1197, func(c *leanNilValueCase) bool {
 		return c.reports && c.prog.RetCheck == "isBad"
 	}},
 	// observed 4783
-	{"silent, the use is checked non-nil", 1195, func(c *leanNilCase) bool {
+	{"silent, the use is checked non-nil", 1195, func(c *leanNilValueCase) bool {
 		return !c.reports && c.prog.RetCheck == "notBad"
 	}},
 	// observed 7663
-	{"reported, an edge is checked nil", 1915, func(c *leanNilCase) bool {
-		return c.reports && c.prog.anyEdge(func(op leanNilOperand) bool { return op.Check == "isBad" })
+	{"reported, an edge is checked nil", 1915, func(c *leanNilValueCase) bool {
+		return c.reports && c.prog.anyEdge(func(op leanNilValueOperand) bool { return op.Check == "isBad" })
 	}},
 	// observed 4088
-	{"reported, a value from outside is checked nil on its edge", 1022, func(c *leanNilCase) bool {
-		return c.reports && c.prog.anyEdge(func(op leanNilOperand) bool { return op.Val.name == "out" && op.Check == "isBad" })
+	{"reported, a value from outside is checked nil on its edge", 1022, func(c *leanNilValueCase) bool {
+		return c.reports && c.prog.anyEdge(func(op leanNilValueOperand) bool { return op.Val.name == "out" && op.Check == "isBad" })
 	}},
 	// observed 3188
-	{"silent, an edge is checked non-nil, and a nil is on the way to it", 797, func(c *leanNilCase) bool {
+	{"silent, an edge is checked non-nil, and a nil is on the way to it", 797, func(c *leanNilValueCase) bool {
 		return !c.reports && c.prog.checkedNilEdge()
 	}},
 	// observed 629
-	{"silent, a nil is on some path and no check stops it", 157, func(c *leanNilCase) bool {
-		return !c.reports && c.prog.RetCheck == "none" && c.prog.nilConstant() && !c.prog.anyEdge(func(op leanNilOperand) bool { return op.Check != "none" })
+	{"silent, a nil is on some path and no check stops it", 157, func(c *leanNilValueCase) bool {
+		return !c.reports && c.prog.RetCheck == "none" && c.prog.nilConstant() && !c.prog.anyEdge(func(op leanNilValueOperand) bool { return op.Check != "none" })
 	}},
 	// observed 470
-	{"silent, a cycle of φs is on the way", 117, func(c *leanNilCase) bool {
+	{"silent, a cycle of φs is on the way", 117, func(c *leanNilValueCase) bool {
 		return !c.reports && c.prog.phiCycle()
 	}},
 	// observed 2269
-	{"reported, a φ takes a φ of its own block", 567, func(c *leanNilCase) bool {
+	{"reported, a φ takes a φ of its own block", 567, func(c *leanNilValueCase) bool {
 		return c.reports && c.prog.sameBlockPhi()
 	}},
 	// observed 4401
-	{"reported, an edge checked nil takes a φ", 1100, func(c *leanNilCase) bool {
-		return c.reports && c.prog.anyEdge(func(op leanNilOperand) bool { return op.Check == "isBad" && op.Val.isPhi() })
+	{"reported, an edge checked nil takes a φ", 1100, func(c *leanNilValueCase) bool {
+		return c.reports && c.prog.anyEdge(func(op leanNilValueOperand) bool { return op.Check == "isBad" && op.Val.isPhi() })
 	}},
 	// observed 2583
-	{"reported, not well formed", 645, func(c *leanNilCase) bool { return c.reports && !c.wf }},
+	{"reported, not well formed", 645, func(c *leanNilValueCase) bool { return c.reports && !c.wf }},
 }
 
 // sameBlockPhi reports whether a φ takes a φ that sits in its own block, as
 // a loop header's does when `a, b = b, nil` swaps its variables.
-func (p *leanNilProg) sameBlockPhi() bool {
+func (p *leanNilValueProg) sameBlockPhi() bool {
 	for _, ph := range p.Phis {
 		for _, op := range ph.Ops {
 			if op.Val.isPhi() && p.Phis[op.Val.phi].Blk == ph.Blk {
@@ -696,7 +696,7 @@ func (p *leanNilProg) sameBlockPhi() bool {
 }
 
 // anyEdge reports whether a φ operand satisfies ok.
-func (p *leanNilProg) anyEdge(ok func(leanNilOperand) bool) bool {
+func (p *leanNilValueProg) anyEdge(ok func(leanNilValueOperand) bool) bool {
 	for _, ph := range p.Phis {
 		if slices.ContainsFunc(ph.Ops, ok) {
 			return true
@@ -707,7 +707,7 @@ func (p *leanNilProg) anyEdge(ok func(leanNilOperand) bool) bool {
 }
 
 // severalPhis reports whether a block has more than one φ.
-func (p *leanNilProg) severalPhis() bool {
+func (p *leanNilValueProg) severalPhis() bool {
 	perBlock := make(map[int]int)
 	for _, ph := range p.Phis {
 		perBlock[ph.Blk]++
@@ -720,13 +720,13 @@ func (p *leanNilProg) severalPhis() bool {
 }
 
 // nilConstant reports whether some φ takes the constant.
-func (p *leanNilProg) nilConstant() bool {
-	return p.anyEdge(func(op leanNilOperand) bool { return op.Val.name == "bad" })
+func (p *leanNilValueProg) nilConstant() bool {
+	return p.anyEdge(func(op leanNilValueOperand) bool { return op.Val.name == "bad" })
 }
 
 // phiCycle reports whether the φ that is returned is, through its operands,
 // a φ that it reaches again.
-func (p *leanNilProg) phiCycle() bool {
+func (p *leanNilValueProg) phiCycle() bool {
 	if !p.RetV.isPhi() {
 		return false
 	}
@@ -755,13 +755,13 @@ func (p *leanNilProg) phiCycle() bool {
 // nilDistance is how many φs the returned value is from a nil that no check
 // has to stop: 0 when it is the constant or checked nil, and -1 when no
 // chain of unchecked edges brings one.
-func (p *leanNilProg) nilDistance() int {
+func (p *leanNilValueProg) nilDistance() int {
 	const far = 1 << 30
 	dist := make([]int, len(p.Phis))
 	for i := range dist {
 		dist[i] = far
 	}
-	opDist := func(op leanNilOperand) int {
+	opDist := func(op leanNilValueOperand) int {
 		switch {
 		case op.Check == "isBad" || op.Check == "none" && op.Val.name == "bad":
 			return 0
@@ -782,7 +782,7 @@ func (p *leanNilProg) nilDistance() int {
 			}
 		}
 	}
-	d := opDist(leanNilOperand{Val: p.RetV, Check: p.RetCheck})
+	d := opDist(leanNilValueOperand{Val: p.RetV, Check: p.RetCheck})
 	if d >= far {
 		return -1
 	}
@@ -792,10 +792,10 @@ func (p *leanNilProg) nilDistance() int {
 
 // checkedNilEdge reports whether an edge is checked non-nil that takes a φ
 // that may be nil, and the returned value is not checked itself.
-func (p *leanNilProg) checkedNilEdge() bool {
+func (p *leanNilValueProg) checkedNilEdge() bool {
 	nilable := p.nilable()
 
-	return p.anyEdge(func(op leanNilOperand) bool {
+	return p.anyEdge(func(op leanNilValueOperand) bool {
 		return op.Check == "notBad" && op.Val.isPhi() && nilable[op.Val.phi]
 	})
 }

@@ -5,7 +5,7 @@
 // the model whether it reports each return, and holds the answer to what the
 // analyzer reports at that return.
 //
-//declscope:namespace lean
+//declscope:namespace leanPairing
 package internal
 
 import (
@@ -34,91 +34,74 @@ import (
 )
 
 const (
-	// leanPackages packages of leanPerPackage functions each are generated.
-	leanPackages   = 150
-	leanPerPackage = 100
-	// leanMinCompared is how many programs the Lean model must have judged.
+	// leanPairingPackages packages of leanPairingPerPackage functions each are generated.
+	leanPairingPackages   = 150
+	leanPairingPerPackage = 100
+	// leanPairingMinCompared is how many programs the Lean model must have judged.
 	// Observed: 21536.
-	leanMinCompared = 5000
-	// leanMaxSkippedPercent is the share of the programs the test may drop.
+	leanPairingMinCompared = 5000
+	// leanPairingMaxSkippedPercent is the share of the programs the test may drop.
 	// Observed: 33.
-	leanMaxSkippedPercent = 40
+	leanPairingMaxSkippedPercent = 40
 )
 
-// leanRef is a value of the model: a constant or an outside value by its
-// name, or the φ of a block.
-type leanRef struct {
-	name string
-	phi  int
-}
-
-func (r leanRef) MarshalJSON() ([]byte, error) {
-	if r.isPhi() {
-		return json.Marshal(map[string]int{"phi": r.phi})
-	}
-
-	return json.Marshal(r.name)
-}
-
-func (r leanRef) isPhi() bool { return r.name == "phi" }
-
-// leanEdge is an incoming edge of a block, as proof/Main.lean reads it.
-type leanEdge struct {
+// leanPairingEdge is an incoming edge of a block, as proof/Main.lean reads it.
+type leanPairingEdge struct {
 	Pred   int     `json:"pred"`
 	Uop    leanRef `json:"uop"`
 	Ucheck string  `json:"ucheck"`
 	Sop    leanRef `json:"sop"`
 }
 
-type leanBlock struct {
-	U     bool       `json:"u"`
-	S     bool       `json:"s"`
-	Edges []leanEdge `json:"edges"`
+type leanPairingBlock struct {
+	U     bool              `json:"u"`
+	S     bool              `json:"s"`
+	Edges []leanPairingEdge `json:"edges"`
 	// header is set on a loop header. The model does not read it.
 	header bool
 }
 
-// leanProg is one return of a function, as the model reads it.
-type leanProg struct {
-	Blocks   []leanBlock `json:"blocks"`
-	Ret      int         `json:"ret"`
-	RetP     leanRef     `json:"retP"`
-	RetCheck string      `json:"retCheck"`
-	RetS     leanRef     `json:"retS"`
+// leanPairingProg is one return of a function, as the model reads it.
+type leanPairingProg struct {
+	Blocks   []leanPairingBlock `json:"blocks"`
+	Ret      int                `json:"ret"`
+	RetP     leanRef            `json:"retP"`
+	RetCheck string             `json:"retCheck"`
+	RetS     leanRef            `json:"retS"`
 }
 
-// leanReturn is one return of a generated function: its program, or why the
+// leanPairingReturn is one return of a generated function: its program, or why the
 // program is outside the model.
-type leanReturn struct {
+type leanPairingReturn struct {
 	pos   token.Pos
 	line  int
 	fn    string
 	boolS bool
-	prog  *leanProg
+	prog  *leanPairingProg
 	skip  string
 }
 
-// leanPackage is what the probe found in one package.
-type leanPackage struct {
-	returns []leanReturn
+// leanPairingPackage is what the probe found in one package.
+type leanPairingPackage struct {
+	returns []leanPairingReturn
 	// reported holds the positions where the analyzer reports return-nil.
 	reported map[token.Pos]bool
 }
 
-type leanSink struct {
+type leanPairingSink struct {
 	mu       sync.Mutex
-	packages map[string]*leanPackage
+	packages map[string]*leanPairingPackage
 }
 
-func (s *leanSink) add(path string, p *leanPackage) {
+func (s *leanPairingSink) add(path string, p *leanPairingPackage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.packages[path] = p
 }
 
-// leanProbe is an analyzer that runs molint on its own pass, with the
+// leanPairingProbe is an analyzer that runs molint on its own pass, with the
 // reports captured, and reads each generated function from the same SSA.
-func leanProbe(sink *leanSink) *analysis.Analyzer {
+func leanPairingProbe(sink *leanPairingSink) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name:     "leanprobe",
 		Doc:      "reads generated functions into the Lean model, and runs molint on the same pass",
@@ -128,7 +111,7 @@ func leanProbe(sink *leanSink) *analysis.Analyzer {
 			if !ok {
 				return nil, ErrRunWithoutSSA
 			}
-			pkg := &leanPackage{reported: make(map[token.Pos]bool)}
+			pkg := &leanPairingPackage{reported: make(map[token.Pos]bool)}
 			molint := *pass
 			molint.Report = func(d analysis.Diagnostic) {
 				if strings.HasSuffix(d.Message, " ["+string(rule.ReturnNil)+"]") {
@@ -140,7 +123,7 @@ func leanProbe(sink *leanSink) *analysis.Analyzer {
 			}
 			for _, fn := range info.SrcFuncs {
 				if leanGenerated(fn) {
-					for _, r := range leanReadFunc(fn) {
+					for _, r := range leanPairingReadFunc(fn) {
 						r.line = pass.Fset.Position(r.pos).Line
 						pkg.returns = append(pkg.returns, r)
 					}
@@ -153,40 +136,8 @@ func leanProbe(sink *leanSink) *analysis.Analyzer {
 	}
 }
 
-// leanGenerated reports whether fn has the shape of a generated function:
-// two results, a pointer and an error or a bool.
-func leanGenerated(fn *ssa.Function) bool {
-	res := fn.Signature.Results()
-	if fn.Parent() != nil || res.Len() != 2 || !leanIsPointer(res.At(0).Type()) {
-		return false
-	}
-
-	return leanIsError(res.At(1).Type()) || leanIsBool(res.At(1).Type())
-}
-
-func leanIsPointer(t types.Type) bool {
-	_, ok := t.Underlying().(*types.Pointer)
-
-	return ok
-}
-
-func leanIsError(t types.Type) bool { return types.Identical(t, types.Universe.Lookup("error").Type()) }
-
-func leanIsBool(t types.Type) bool { return types.Identical(t, types.Typ[types.Bool]) }
-
-func leanCheck(st nilcheck.State) string {
-	switch st {
-	case nilcheck.Nil:
-		return "isNil"
-	case nilcheck.NonNil:
-		return "notNil"
-	}
-
-	return "none"
-}
-
-// leanFn is what the reader knows of one function before it reads a return.
-type leanFn struct {
+// leanPairingFn is what the reader knows of one function before it reads a return.
+type leanPairingFn struct {
 	fn *ssa.Function
 	// boolS is true when the second result is a bool, false for an error.
 	boolS bool
@@ -195,22 +146,22 @@ type leanFn struct {
 	// values holds every value the function has: parameters, instructions,
 	// and the operands of the instructions.
 	values []ssa.Value
-	blocks []leanBlock
+	blocks []leanPairingBlock
 	// slots holds the check each value has where a φ of u takes it as an
 	// operand. A value that is not a φ has the same in all of its slots.
 	slots map[ssa.Value]string
 }
 
-// leanReadFunc reads the SSA of fn into one program per return.
-func leanReadFunc(fn *ssa.Function) []leanReturn {
-	lf, skip := leanScan(fn)
-	var out []leanReturn
+// leanPairingReadFunc reads the SSA of fn into one program per return.
+func leanPairingReadFunc(fn *ssa.Function) []leanPairingReturn {
+	lf, skip := leanPairingScan(fn)
+	var out []leanPairingReturn
 	for _, b := range fn.Blocks {
 		ret, ok := b.Instrs[len(b.Instrs)-1].(*ssa.Return)
 		if !ok {
 			continue
 		}
-		r := leanReturn{pos: ret.Pos(), fn: fn.Name(), boolS: leanIsBool(fn.Signature.Results().At(1).Type()), skip: skip}
+		r := leanPairingReturn{pos: ret.Pos(), fn: fn.Name(), boolS: leanIsBool(fn.Signature.Results().At(1).Type()), skip: skip}
 		if skip == "" {
 			r.prog, r.skip = lf.prog(ret)
 		}
@@ -220,10 +171,10 @@ func leanReadFunc(fn *ssa.Function) []leanReturn {
 	return out
 }
 
-// leanScan reads what the returns of fn share: the φs, and the edges. The
+// leanPairingScan reads what the returns of fn share: the φs, and the edges. The
 // reason is not empty when the function is outside the model.
-func leanScan(fn *ssa.Function) (*leanFn, string) {
-	lf := &leanFn{
+func leanPairingScan(fn *ssa.Function) (*leanPairingFn, string) {
+	lf := &leanPairingFn{
 		fn:    fn,
 		boolS: leanIsBool(fn.Signature.Results().At(1).Type()),
 		phiU:  make([]*ssa.Phi, len(fn.Blocks)),
@@ -249,37 +200,9 @@ func leanScan(fn *ssa.Function) (*leanFn, string) {
 	return lf, ""
 }
 
-// leanValues lists the values of fn once each: the parameters, and the value
-// and the operands of each instruction.
-func leanValues(fn *ssa.Function) []ssa.Value {
-	seen := make(map[ssa.Value]bool)
-	var out []ssa.Value
-	add := func(v ssa.Value) {
-		if v != nil && !seen[v] {
-			seen[v] = true
-			out = append(out, v)
-		}
-	}
-	for _, p := range fn.Params {
-		add(p)
-	}
-	for _, b := range fn.Blocks {
-		for _, in := range b.Instrs {
-			if v, ok := in.(ssa.Value); ok {
-				add(v)
-			}
-			for _, op := range in.Operands(nil) {
-				add(*op)
-			}
-		}
-	}
-
-	return out
-}
-
 // findPhis sets the φ of u and the φ of s of each block. A function with
 // two of one kind in a block, or a φ of any other type, is outside the model.
-func (lf *leanFn) findPhis() string {
+func (lf *leanPairingFn) findPhis() string {
 	res := lf.fn.Signature.Results()
 	for i, b := range lf.fn.Blocks {
 		for _, in := range b.Instrs {
@@ -307,17 +230,17 @@ func (lf *leanFn) findPhis() string {
 
 // readBlocks makes the blocks of the model: each edge, with what the φs of u
 // and of s bring along it.
-func (lf *leanFn) readBlocks() string {
+func (lf *leanPairingFn) readBlocks() string {
 	for i, b := range lf.fn.Blocks {
-		blk := leanBlock{U: lf.phiU[i] != nil, S: lf.phiS[i] != nil, Edges: make([]leanEdge, 0, len(b.Preds))}
+		blk := leanPairingBlock{U: lf.phiU[i] != nil, S: lf.phiS[i] != nil, Edges: make([]leanPairingEdge, 0, len(b.Preds))}
 		for _, pred := range b.Preds {
 			blk.header = blk.header || b.Dominates(pred)
 		}
 		for k, pred := range b.Preds {
-			e := leanEdge{Pred: pred.Index, Uop: leanRef{name: "nil"}, Ucheck: "none", Sop: leanRef{name: "bad"}}
+			e := leanPairingEdge{Pred: pred.Index, Uop: leanRef{name: "nil"}, Ucheck: "none", Sop: leanRef{name: "bad"}}
 			if blk.U {
 				v := lf.phiU[i].Edges[k]
-				ref, skip := leanPointer(v)
+				ref, skip := leanPairingPointer(v)
 				if skip != "" {
 					return skip
 				}
@@ -343,7 +266,7 @@ func (lf *leanFn) readBlocks() string {
 // reads the checks on an edge into a block that has a φ, for each value it
 // carries along. A check on such an edge that is not on a φ operand of u is
 // outside the model. An edge into a block with no φ is never read.
-func (lf *leanFn) holdEdges() string {
+func (lf *leanPairingFn) holdEdges() string {
 	for _, v := range lf.values {
 		for _, b := range lf.fn.Blocks {
 			if lf.phiU[b.Index] == nil && lf.phiS[b.Index] == nil {
@@ -376,11 +299,11 @@ func (lf *leanFn) holdEdges() string {
 }
 
 // checkedError reports whether v is an error that the analyzer reads checks of.
-func (lf *leanFn) checkedError(v ssa.Value) bool { return !lf.boolS && leanIsError(v.Type()) }
+func (lf *leanPairingFn) checkedError(v ssa.Value) bool { return !lf.boolS && leanIsError(v.Type()) }
 
 // hold records the check v has in one more slot. A value that is not a φ has
 // one check, wherever the analyzer meets it.
-func (lf *leanFn) hold(v ssa.Value, check string) string {
+func (lf *leanPairingFn) hold(v ssa.Value, check string) string {
 	if _, isPhi := v.(*ssa.Phi); isPhi {
 		return ""
 	}
@@ -393,9 +316,9 @@ func (lf *leanFn) hold(v ssa.Value, check string) string {
 }
 
 // prog reads one return, on top of what the function gives.
-func (lf *leanFn) prog(ret *ssa.Return) (*leanProg, string) {
+func (lf *leanPairingFn) prog(ret *ssa.Return) (*leanPairingProg, string) {
 	b := ret.Block()
-	retP, skip := leanPointer(ret.Results[0])
+	retP, skip := leanPairingPointer(ret.Results[0])
 	if skip != "" {
 		return nil, skip
 	}
@@ -419,11 +342,11 @@ func (lf *leanFn) prog(ret *ssa.Return) (*leanProg, string) {
 		return nil, "a value is checked differently in two slots"
 	}
 
-	return &leanProg{Blocks: lf.blocks, Ret: b.Index, RetP: retP, RetCheck: check, RetS: retS}, ""
+	return &leanPairingProg{Blocks: lf.blocks, Ret: b.Index, RetP: retP, RetCheck: check, RetS: retS}, ""
 }
 
-// leanPointer is v as a value of u.
-func leanPointer(v ssa.Value) (leanRef, string) {
+// leanPairingPointer is v as a value of u.
+func leanPairingPointer(v ssa.Value) (leanRef, string) {
 	switch v := v.(type) {
 	case *ssa.Const:
 		if v.IsNil() {
@@ -441,7 +364,7 @@ func leanPointer(v ssa.Value) (leanRef, string) {
 }
 
 // second is v as a value of s.
-func (lf *leanFn) second(v ssa.Value) (leanRef, string) {
+func (lf *leanPairingFn) second(v ssa.Value) (leanRef, string) {
 	switch v := v.(type) {
 	case *ssa.Const:
 		switch {
@@ -465,16 +388,16 @@ func (lf *leanFn) second(v ssa.Value) (leanRef, string) {
 	return leanRef{}, fmt.Sprintf("a second value of kind %T", v)
 }
 
-// leanCase is a program that was compared.
-type leanCase struct {
+// leanPairingCase is a program that was compared.
+type leanPairingCase struct {
 	pkg string
-	leanReturn
+	leanPairingReturn
 	// wf and reports are what the Lean model answers, and analyzer what the
 	// analyzer does at the return.
 	wf, reports, analyzer bool
 }
 
-type leanAnswer struct {
+type leanPairingAnswer struct {
 	Wf      bool `json:"wf"`
 	Reports bool `json:"reports"`
 }
@@ -482,20 +405,20 @@ type leanAnswer struct {
 func TestPairingAgreesWithLean(t *testing.T) {
 	start := time.Now()
 	dir := t.TempDir()
-	sources, paths := leanWriteSources(t, dir)
-	sink := &leanSink{packages: make(map[string]*leanPackage)}
-	analysistest.Run(t, dir, leanProbe(sink), paths...)
+	sources, paths := leanPairingWriteSources(t, dir)
+	sink := &leanPairingSink{packages: make(map[string]*leanPairingPackage)}
+	analysistest.Run(t, dir, leanPairingProbe(sink), paths...)
 	if t.Failed() {
 		t.FailNow()
 	}
-	cases, skipped := leanCollect(t, sink, sources, paths)
+	cases, skipped := leanPairingCollect(t, sink, sources, paths)
 	requests := make([]map[string]any, len(cases))
 	for i, c := range cases {
 		requests[i] = map[string]any{"fn": "pairing", "prog": c.prog}
 	}
 	mismatches := 0
 	for i, raw := range leanmodel.Ask(t, requests) {
-		var a leanAnswer
+		var a leanPairingAnswer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			t.Fatalf("the Lean model answered %s: %v", raw, err)
 		}
@@ -514,16 +437,16 @@ func TestPairingAgreesWithLean(t *testing.T) {
 	if mismatches > 0 {
 		t.Errorf("%d of %d programs differ", mismatches, len(cases))
 	}
-	leanFixed(t, cases)
-	leanExplainNotWF(t, cases, sources)
-	leanFloors(t, cases, skipped)
+	leanPairingFixed(t, cases)
+	leanPairingExplainNotWF(t, cases, sources)
+	leanPairingFloors(t, cases, skipped)
 	t.Logf("wall time %s", time.Since(start).Round(time.Millisecond))
 }
 
-// leanWriteSources writes the generated packages under dir, a GOPATH, and
+// leanPairingWriteSources writes the generated packages under dir, a GOPATH, and
 // returns the source of each function by "package.function", and the import
 // paths. The last package holds the fixed case.
-func leanWriteSources(t *testing.T, dir string) (map[string]string, []string) {
+func leanPairingWriteSources(t *testing.T, dir string) (map[string]string, []string) {
 	t.Helper()
 	sources := make(map[string]string)
 	var paths []string
@@ -545,20 +468,20 @@ func leanWriteSources(t *testing.T, dir string) (map[string]string, []string) {
 		}
 		paths = append(paths, name)
 	}
-	for i := range leanPackages {
-		write(fmt.Sprintf("gen%02d", i), "", leanGenerate(uint64(i+1), leanPerPackage))
+	for i := range leanPairingPackages {
+		write(fmt.Sprintf("gen%02d", i), "", leanPairingGenerate(uint64(i+1), leanPairingPerPackage))
 	}
-	write("fixed", "", []leanFunc{{name: "Mismatched", text: leanFixedSource}})
+	write("fixed", "", []leanFunc{{name: "Mismatched", text: leanPairingFixedSource}})
 
 	return sources, paths
 }
 
-// leanCollect lists the programs the model can read, in a fixed order, and
+// leanPairingCollect lists the programs the model can read, in a fixed order, and
 // counts the others by reason. It fails the test when a generated function
 // went missing.
-func leanCollect(t *testing.T, sink *leanSink, sources map[string]string, paths []string) ([]*leanCase, map[string]int) {
+func leanPairingCollect(t *testing.T, sink *leanPairingSink, sources map[string]string, paths []string) ([]*leanPairingCase, map[string]int) {
 	t.Helper()
-	var cases []*leanCase
+	var cases []*leanPairingCase
 	skipped := make(map[string]int)
 	seen := make(map[string]bool)
 	for _, path := range paths {
@@ -572,7 +495,7 @@ func leanCollect(t *testing.T, sink *leanSink, sources map[string]string, paths 
 				skipped[r.skip]++
 				continue
 			}
-			cases = append(cases, &leanCase{pkg: path, leanReturn: r})
+			cases = append(cases, &leanPairingCase{pkg: path, leanPairingReturn: r})
 		}
 	}
 	for name := range sources {
@@ -584,9 +507,9 @@ func leanCollect(t *testing.T, sink *leanSink, sources map[string]string, paths 
 	return cases, skipped
 }
 
-// leanFixed holds the known false positive: u and err are φs of two blocks,
+// leanPairingFixed holds the known false positive: u and err are φs of two blocks,
 // so the program is not coherent, and the rule reports it.
-func leanFixed(t *testing.T, cases []*leanCase) {
+func leanPairingFixed(t *testing.T, cases []*leanPairingCase) {
 	t.Helper()
 	found := 0
 	for _, c := range cases {
@@ -605,11 +528,11 @@ func leanFixed(t *testing.T, cases []*leanCase) {
 	}
 }
 
-// leanExplainNotWF holds Prog.wf to the real SSA: a program that the model
+// leanPairingExplainNotWF holds Prog.wf to the real SSA: a program that the model
 // calls not well formed must have a reason that the proof states, the φs of
 // u and s in two blocks, or an &T{} checked nil, which no run can pass. Any
 // other program that fails Prog.wf is a φ the model did not expect.
-func leanExplainNotWF(t *testing.T, cases []*leanCase, sources map[string]string) {
+func leanPairingExplainNotWF(t *testing.T, cases []*leanPairingCase, sources map[string]string) {
 	t.Helper()
 	notWF, unexplained := 0, 0
 	for _, c := range cases {
@@ -634,15 +557,15 @@ func leanExplainNotWF(t *testing.T, cases []*leanCase, sources map[string]string
 	t.Logf("not well formed: %d, all of them incoherent or with a dead check", notWF)
 }
 
-// leanFloors fails the test when a shape that must be generated was not, and
+// leanPairingFloors fails the test when a shape that must be generated was not, and
 // logs how many there were of each.
-func leanFloors(t *testing.T, cases []*leanCase, skipped map[string]int) {
+func leanPairingFloors(t *testing.T, cases []*leanPairingCase, skipped map[string]int) {
 	t.Helper()
 	counts := make(map[string]int)
 	perFunc := make(map[string]int)
 	for _, c := range cases {
 		perFunc[c.pkg+"."+c.fn]++
-		for _, s := range leanShapes {
+		for _, s := range leanPairingShapes {
 			if s.has(c) {
 				counts[s.name]++
 			}
@@ -661,11 +584,11 @@ func leanFloors(t *testing.T, cases []*leanCase, skipped map[string]int) {
 	}
 	total := len(cases) + skippedTotal
 	t.Logf("compared %d of %d programs, skipped %d", len(cases), total, skippedTotal)
-	if len(cases) < leanMinCompared {
-		t.Errorf("compared %d programs, want at least %d", len(cases), leanMinCompared)
+	if len(cases) < leanPairingMinCompared {
+		t.Errorf("compared %d programs, want at least %d", len(cases), leanPairingMinCompared)
 	}
-	if skippedTotal*100 > total*leanMaxSkippedPercent {
-		t.Errorf("skipped %d of %d programs, want at most %d%%", skippedTotal, total, leanMaxSkippedPercent)
+	if skippedTotal*100 > total*leanPairingMaxSkippedPercent {
+		t.Errorf("skipped %d of %d programs, want at most %d%%", skippedTotal, total, leanPairingMaxSkippedPercent)
 	}
 	floor := func(name string, n, min int) {
 		t.Logf("shape %-66s %5d (floor %d)", name, n, min)
@@ -673,87 +596,87 @@ func leanFloors(t *testing.T, cases []*leanCase, skipped map[string]int) {
 			t.Errorf("shape %q: %d programs, want at least %d", name, n, min)
 		}
 	}
-	for _, s := range leanShapes {
+	for _, s := range leanPairingShapes {
 		floor(s.name, counts[s.name], s.min)
 	}
-	floor("function with several returns", several, leanMinSeveralReturns)
+	floor("function with several returns", several, leanPairingMinSeveralReturns)
 }
 
-// leanMinSeveralReturns is how many functions must have more than one return
+// leanPairingMinSeveralReturns is how many functions must have more than one return
 // compared. Observed: 5149.
-const leanMinSeveralReturns = 1280
+const leanPairingMinSeveralReturns = 1280
 
-// leanShape is a kind of program the test must have compared, and how many
+// leanPairingShape is a kind of program the test must have compared, and how many
 // times at least.
-type leanShape struct {
+type leanPairingShape struct {
 	name string
 	min  int
-	has  func(c *leanCase) bool
+	has  func(c *leanPairingCase) bool
 }
 
-var leanShapes = []leanShape{
+var leanPairingShapes = []leanPairingShape{
 	// observed 10682
-	{"error results", 2600, func(c *leanCase) bool { return !c.boolS }},
+	{"error results", 2600, func(c *leanPairingCase) bool { return !c.boolS }},
 	// observed 10854
-	{"bool results", 2700, func(c *leanCase) bool { return c.boolS }},
+	{"bool results", 2700, func(c *leanPairingCase) bool { return c.boolS }},
 	// observed 6827
-	{"reported", 1700, func(c *leanCase) bool { return c.reports }},
+	{"reported", 1700, func(c *leanPairingCase) bool { return c.reports }},
 	// observed 14709
-	{"silent", 3600, func(c *leanCase) bool { return !c.reports }},
+	{"silent", 3600, func(c *leanPairingCase) bool { return !c.reports }},
 	// observed 963
-	{"reported, a loop header φ takes a φ of another block", 240, func(c *leanCase) bool {
+	{"reported, a loop header φ takes a φ of another block", 240, func(c *leanPairingCase) bool {
 		return c.reports && c.loopPhiOfPhi()
 	}},
 	// observed 224
-	{"reported, the nil and the bad value come from different arms or rounds", 56, func(c *leanCase) bool {
+	{"reported, the nil and the bad value come from different arms or rounds", 56, func(c *leanPairingCase) bool {
 		return c.reports && c.twoRounds()
 	}},
 	// observed 370
-	{"reported, the return is checked nil", 92, func(c *leanCase) bool {
+	{"reported, the return is checked nil", 92, func(c *leanPairingCase) bool {
 		return c.reports && c.prog.RetCheck == "isNil"
 	}},
 	// observed 912
-	{"the return is checked non-nil", 228, func(c *leanCase) bool { return c.prog.RetCheck == "notNil" }},
+	{"the return is checked non-nil", 228, func(c *leanPairingCase) bool { return c.prog.RetCheck == "notNil" }},
 	// observed 44
-	{"an edge is checked nil, reported", 11, func(c *leanCase) bool {
-		return c.reports && c.anyU(func(e leanEdge) bool { return e.Ucheck == "isNil" })
+	{"an edge is checked nil, reported", 11, func(c *leanPairingCase) bool {
+		return c.reports && c.anyU(func(e leanPairingEdge) bool { return e.Ucheck == "isNil" })
 	}},
 	// observed 85
-	{"an edge is checked nil, silent", 21, func(c *leanCase) bool {
-		return !c.reports && c.anyU(func(e leanEdge) bool { return e.Ucheck == "isNil" })
+	{"an edge is checked nil, silent", 21, func(c *leanPairingCase) bool {
+		return !c.reports && c.anyU(func(e leanPairingEdge) bool { return e.Ucheck == "isNil" })
 	}},
 	// observed 52
-	{"an edge is checked non-nil, reported", 13, func(c *leanCase) bool {
-		return c.reports && c.anyU(func(e leanEdge) bool { return e.Ucheck == "notNil" })
+	{"an edge is checked non-nil, reported", 13, func(c *leanPairingCase) bool {
+		return c.reports && c.anyU(func(e leanPairingEdge) bool { return e.Ucheck == "notNil" })
 	}},
 	// observed 132
-	{"an edge is checked non-nil, silent", 33, func(c *leanCase) bool {
-		return !c.reports && c.anyU(func(e leanEdge) bool { return e.Ucheck == "notNil" })
+	{"an edge is checked non-nil, silent", 33, func(c *leanPairingCase) bool {
+		return !c.reports && c.anyU(func(e leanPairingEdge) bool { return e.Ucheck == "notNil" })
 	}},
 	// observed 27
-	{"reported, a value from outside is checked nil on its edge", 6, func(c *leanCase) bool {
-		return c.reports && c.anyU(func(e leanEdge) bool { return e.Uop.name == "out" && e.Ucheck == "isNil" })
+	{"reported, a value from outside is checked nil on its edge", 6, func(c *leanPairingCase) bool {
+		return c.reports && c.anyU(func(e leanPairingEdge) bool { return e.Uop.name == "out" && e.Ucheck == "isNil" })
 	}},
 	// observed 50
-	{"silent, an &T{} is checked non-nil or a φ is checked nil on its edge", 12, func(c *leanCase) bool {
-		return !c.reports && c.anyU(func(e leanEdge) bool {
+	{"silent, an &T{} is checked non-nil or a φ is checked nil on its edge", 12, func(c *leanPairingCase) bool {
+		return !c.reports && c.anyU(func(e leanPairingEdge) bool {
 			return e.Uop.name == "lit" && e.Ucheck == "notNil" || e.Uop.isPhi() && e.Ucheck == "isNil"
 		})
 	}},
 	// observed 267
-	{"silent, a nil and a bad value can both reach the return, with no checks", 66, func(c *leanCase) bool {
+	{"silent, a nil and a bad value can both reach the return, with no checks", 66, func(c *leanPairingCase) bool {
 		return !c.reports && c.wf && c.independent()
 	}},
 	// observed 207
-	{"reported, not well formed", 51, func(c *leanCase) bool { return c.reports && !c.wf }},
+	{"reported, not well formed", 51, func(c *leanPairingCase) bool { return c.reports && !c.wf }},
 	// observed 126
-	{"reported, u and s are φs of different blocks", 31, func(c *leanCase) bool {
+	{"reported, u and s are φs of different blocks", 31, func(c *leanPairingCase) bool {
 		return c.reports && c.incoherent()
 	}},
 }
 
 // anyU reports whether an edge into a block with a φ of u satisfies ok.
-func (c *leanCase) anyU(ok func(leanEdge) bool) bool {
+func (c *leanPairingCase) anyU(ok func(leanPairingEdge) bool) bool {
 	for _, blk := range c.prog.Blocks {
 		if blk.U && slices.ContainsFunc(blk.Edges, ok) {
 			return true
@@ -765,7 +688,7 @@ func (c *leanCase) anyU(ok func(leanEdge) bool) bool {
 
 // loopPhiOfPhi reports whether a loop header has a φ that takes a φ of
 // another block.
-func (c *leanCase) loopPhiOfPhi() bool {
+func (c *leanPairingCase) loopPhiOfPhi() bool {
 	for i, blk := range c.prog.Blocks {
 		for _, e := range blk.Edges {
 			if blk.header && (blk.U && e.Uop.isPhi() && e.Uop.phi != i || blk.S && e.Sop.isPhi() && e.Sop.phi != i) {
@@ -781,7 +704,7 @@ func (c *leanCase) loopPhiOfPhi() bool {
 // nil, or a value checked nil, and a bad value together. A pair that is
 // reported then comes from more than one edge, as in a loop that goes round
 // twice.
-func (c *leanCase) twoRounds() bool {
+func (c *leanPairingCase) twoRounds() bool {
 	p := c.prog
 	if !p.RetP.isPhi() || !p.RetS.isPhi() || p.RetCheck == "isNil" {
 		return false
@@ -800,16 +723,16 @@ func (c *leanCase) twoRounds() bool {
 // independent reports whether the program has no check, and a nil and a bad
 // value each reach the return along some path, where a rule that did not
 // pair them would report it.
-func (c *leanCase) independent() bool {
+func (c *leanPairingCase) independent() bool {
 	p := c.prog
-	if p.RetCheck != "none" || c.anyU(func(e leanEdge) bool { return e.Ucheck != "none" }) {
+	if p.RetCheck != "none" || c.anyU(func(e leanPairingEdge) bool { return e.Ucheck != "none" }) {
 		return false
 	}
 
 	return p.mayBeNil(p.RetP, make(map[int]bool)) && p.mayBeBad(p.RetS, make(map[int]bool))
 }
 
-func (p *leanProg) mayBeNil(r leanRef, seen map[int]bool) bool {
+func (p *leanPairingProg) mayBeNil(r leanRef, seen map[int]bool) bool {
 	if r.name == "nil" {
 		return true
 	}
@@ -826,7 +749,7 @@ func (p *leanProg) mayBeNil(r leanRef, seen map[int]bool) bool {
 	return false
 }
 
-func (p *leanProg) mayBeBad(r leanRef, seen map[int]bool) bool {
+func (p *leanPairingProg) mayBeBad(r leanRef, seen map[int]bool) bool {
 	if r.name == "bad" {
 		return true
 	}
@@ -845,18 +768,18 @@ func (p *leanProg) mayBeBad(r leanRef, seen map[int]bool) bool {
 
 // deadCheck reports whether an &T{} is checked nil, on an edge or at the
 // return. The model calls that a path no run takes.
-func (c *leanCase) deadCheck() bool {
+func (c *leanPairingCase) deadCheck() bool {
 	p := c.prog
 	if p.RetP.name == "lit" && p.RetCheck == "isNil" {
 		return true
 	}
 
-	return c.anyU(func(e leanEdge) bool { return e.Uop.name == "lit" && e.Ucheck == "isNil" })
+	return c.anyU(func(e leanPairingEdge) bool { return e.Uop.name == "lit" && e.Ucheck == "isNil" })
 }
 
 // incoherent reports whether two φs that the rule pairs are of different
 // blocks: the returned ones, or the two on one edge.
-func (c *leanCase) incoherent() bool {
+func (c *leanPairingCase) incoherent() bool {
 	p := c.prog
 	if p.RetP.isPhi() && p.RetS.isPhi() && p.RetP.phi != p.RetS.phi {
 		return true
