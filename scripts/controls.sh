@@ -3,20 +3,20 @@
 # A check that still passes with its bug seeded proves nothing, so this
 # fails when one does, or when a bug no longer applies to the code.
 #
-# It needs the Lean model built: cd proof && lake build. Each control edits
-# a file in place, so run it in a checkout of your own, and keep the tree
-# clean: the file is restored from a backup, not from git.
+# It needs the Lean model built: cd proof && lake build. A bug in a Go file
+# is never written to the checkout. A bug in any other file is written in
+# place and restored from a backup, not from git, so keep the tree clean.
 
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 export MOLINT_LEAN_MODEL="$PWD/proof/.lake/build/bin/molintmodel"
-failed=0
 
 # MOLINT_CONTROLS_SHARD=k/n runs only the controls whose place in this file
 # is k modulo n, counting from 1, so n runs, one per k, run each control
-# once. Each control edits a file in place, so shards run in parallel only
-# in checkouts of their own, as CI's jobs are. Unset, all run.
+# once. Controls on files other than Go files edit them in place, so shards
+# run in parallel only in checkouts of their own, as CI's jobs are. Unset,
+# all run.
 shard=${MOLINT_CONTROLS_SHARD:-1/1}
 if ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
     echo "MOLINT_CONTROLS_SHARD is $shard, not k/n with 1 <= k <= n, such as 2/4" >&2
@@ -24,9 +24,28 @@ if ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt
 fi
 shard_k=${BASH_REMATCH[1]} shard_n=${BASH_REMATCH[2]}
 place=0 ran=0
-baselined=""
+# MOLINT_CONTROLS_JOBS is how many controls on Go files run at once. The
+# default is the number of CPUs.
+jobs_max=${MOLINT_CONTROLS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
+if ! [[ $jobs_max =~ ^[1-9][0-9]*$ ]]; then
+    echo "MOLINT_CONTROLS_JOBS is $jobs_max, not a positive number" >&2
+    exit 2
+fi
+
+# Each control writes its outcome to a file named by its place, and the
+# outcomes are printed in the order of this file once all have run.
+work=$(mktemp -d)
 
 # control [--lean] <name> <file> <perl substitution> <command that must fail>
+#
+# A bug in a Go file is never written to the checkout. The edited copy reaches
+# the go command through -overlay, set in GOFLAGS so that the go commands the
+# tests start build it too. So controls on Go files run in parallel. The
+# oracle's nested go build clears GOFLAGS, but it reads the runtime from
+# leanmodel.RuntimeSource, which go:embed takes through the overlay.
+#
+# A bug in any other file is written in place, so it runs alone: the running
+# controls finish first, and later ones wait for it.
 #
 # With --lean, the bug is in the Lean model. molintmodel is built with it,
 # and the bug must still build, so that the command catches it, not lake
@@ -44,62 +63,131 @@ control() {
         lean=true
         shift
     fi
-    local name="$1" file="$2" subst="$3"
-    shift 3
     # MOLINT_CONTROLS_FILTER is an extended regular expression: only the
     # controls whose name matches run. A shard still counts every control, so
     # the filter does not move a control to another shard.
-    if [ -n "${MOLINT_CONTROLS_FILTER:-}" ] && ! [[ $name =~ $MOLINT_CONTROLS_FILTER ]]; then
+    if [ -n "${MOLINT_CONTROLS_FILTER:-}" ] && ! [[ $1 =~ $MOLINT_CONTROLS_FILTER ]]; then
         return
     fi
     ran=$((ran + 1))
+    if ! $lean && [[ $2 == *.go ]]; then
+        while [ "$(jobs -rp | wc -l)" -ge "$jobs_max" ]; do
+            sleep 0.2
+        done
+        overlay_control "$@" >"$work/$place" 2>&1 &
+    else
+        wait
+        in_place_control "$lean" "$@" >"$work/$place" 2>&1
+    fi
+}
+
+# baseline <name> <command> runs the command with no bug seeded. A command
+# that fails on the unmodified tree would catch every bug, so each distinct
+# command must pass first. It runs once: the first control to make its folder
+# runs it, and the others wait for its result. No bug is in the checkout while
+# it runs, since a control that edits in place waits for the others first.
+baseline() {
+    local name="$1"
+    shift
+    local dir out
+    dir="$work/baseline.$(printf '%s' "$*" | cksum | tr ' ' _)"
+    if mkdir "$dir" 2>/dev/null; then
+        if out=$("$@" 2>&1); then
+            echo ok >"$dir/result.tmp"
+        else
+            { echo failed; tail -n 20 <<<"$out" | sed 's/^/    /'; } >"$dir/result.tmp"
+        fi
+        mv "$dir/result.tmp" "$dir/result"
+    fi
+    while [ ! -f "$dir/result" ]; do
+        sleep 0.2
+    done
+    if [ "$(head -n 1 "$dir/result")" != ok ]; then
+        echo "BROKEN $name: the check fails with no bug seeded"
+        tail -n +2 "$dir/result"
+        return 1
+    fi
+}
+
+# seed <name> <file> <perl substitution> <copy> writes the file with the bug to
+# copy. It prints why the control proves nothing when the bug does not apply.
+seed() {
+    local name="$1" file="$2" subst="$3" copy="$4"
     if [ ! -f "$file" ]; then
         echo "BROKEN $name: no file $file"
-        failed=1
-        return
+        return 1
     fi
-    # A command that fails on the unmodified tree would catch every bug, so
-    # each distinct command must first pass with none seeded.
-    if ! grep -qxF -- "$*" <<<"$baselined"; then
-        local out
-        if ! out=$("$@" 2>&1); then
-            echo "BROKEN $name: the check fails with no bug seeded"
-            tail -n 20 <<<"$out" | sed 's/^/    /'
-            failed=1
-            return
-        fi
-        baselined+="$*"$'\n'
-    fi
-    local backup
-    backup=$(mktemp)
-    cp "$file" "$backup"
-    perl -0pi -e "$subst" "$file"
-    if cmp -s "$file" "$backup"; then
+    cp "$file" "$copy"
+    perl -0pi -e "$subst" "$copy"
+    if cmp -s "$file" "$copy"; then
         echo "INCONCLUSIVE $name: the bug no longer applies to $file"
-        failed=1
-    elif $lean && ! rebuild_lean; then
-        echo "BROKEN $name: the Lean model doesn't build with the bug, so lake build catches it, not the check"
-        failed=1
-    elif [[ $file == *.go ]] && ! go test -tags leanmodel -c -o /dev/null ./internal >/dev/null 2>&1; then
+        return 1
+    fi
+}
+
+overlay_control() {
+    local name="$1" file="$2" subst="$3"
+    shift 3
+    local dir copy
+    dir=$(mktemp -d "$work/overlay.XXXXXX")
+    copy="$dir/$(basename "$file")"
+    seed "$name" "$file" "$subst" "$copy" || return
+    baseline "$name" "$@" || return
+    printf '{"Replace":{"%s":"%s"}}\n' "$PWD/$file" "$copy" >"$dir/overlay.json"
+    export GOFLAGS="${GOFLAGS:+$GOFLAGS }-overlay=$dir/overlay.json"
+    if ! go test -tags leanmodel -c -o /dev/null ./internal >/dev/null 2>&1; then
         echo "BROKEN $name: the code doesn't compile with the bug, so the compiler catches it, not the check"
-        failed=1
     elif "$@" >/dev/null 2>&1; then
         echo "MISSED $name: the check passed with the bug seeded"
-        failed=1
     else
         echo "caught $name"
     fi
-    cp "$backup" "$file"
-    rm -f "$backup"
+}
+
+in_place_control() {
+    local lean="$1" name="$2" file="$3" subst="$4"
+    shift 4
+    local seeded
+    seeded=$(mktemp "$work/seeded.XXXXXX")
+    seed "$name" "$file" "$subst" "$seeded" || return
+    baseline "$name" "$@" || return
+    pending_file=$file pending_backup=$(mktemp "$work/backup.XXXXXX")
+    cp "$file" "$pending_backup"
+    cp "$seeded" "$file"
+    if $lean && ! rebuild_lean; then
+        echo "BROKEN $name: the Lean model doesn't build with the bug, so lake build catches it, not the check"
+    elif "$@" >/dev/null 2>&1; then
+        echo "MISSED $name: the check passed with the bug seeded"
+    else
+        echo "caught $name"
+    fi
+    restore_pending
     # verify.sh builds molintmodel too, so a bug seeded in proof/ for it is
     # in the model until it is built again, and the next check would run it.
     if { $lean || [[ $file == proof/* ]]; } && ! rebuild_lean; then
         echo "BROKEN $name: the Lean model doesn't build once $file is restored"
-        failed=1
     fi
 }
 
 rebuild_lean() { (cd proof && lake build molintmodel >/dev/null 2>&1); }
+
+# restore_pending puts back the file a control edits in place. The trap runs it
+# when the script stops, so an interrupted run leaves no bug seeded.
+pending_file= pending_backup=
+restore_pending() {
+    if [ -n "$pending_file" ]; then
+        cp "$pending_backup" "$pending_file"
+        pending_file= pending_backup=
+    fi
+}
+cleanup() {
+    restore_pending
+    if [ -n "$work" ] && [ -d "$work" ]; then
+        rm -r -- "$work"
+    fi
+}
+trap cleanup EXIT
+trap 'kill $(jobs -p) 2>/dev/null; wait; cleanup; exit 130' INT TERM
 
 leandiff=(go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal)
 lsdiff=(go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal)
@@ -767,9 +855,19 @@ control "the generator draws no map operation, so the floor of its kind fails" i
     's/\{"mapop", 1\}/{"mapop", 0}/' \
     "${rzorc[@]}"
 
+wait
+
 # The proofs were rebuilt with each bug above. Leave molintmodel built from
 # the real files.
 rebuild_lean
 
+failed=0
+for ((p = 1; p <= place; p++)); do
+    [ -f "$work/$p" ] || continue
+    cat "$work/$p"
+    if [ ! -s "$work/$p" ] || grep -qv '^caught ' "$work/$p"; then
+        failed=1
+    fi
+done
 echo "ran $ran of $place controls (shard $shard)"
 exit $failed

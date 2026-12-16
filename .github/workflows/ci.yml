@@ -85,7 +85,8 @@ jobs:
 
   # The proofs, the differential test that holds the Go rule to their Lean
   # port, and the controls, as parallel jobs, since each needs only the Lean
-  # model, which builds in a few minutes. Each control edits a file in
+  # model, which builds in a few minutes. Within a shard, controls on Go
+  # files run in parallel through go's -overlay. The others edit a file in
   # place, so a shard needs a checkout of its own, which a job is.
   proof:
     name: ${{ matrix.name }}
