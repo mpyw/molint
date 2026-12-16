@@ -90,7 +90,7 @@ control() {
         running+=("$place")
     else
         if [ ${#running[@]} -gt 0 ]; then
-            progress "${c_dim}waiting${c_off}" "for $(jobs -rp | wc -l | tr -d " ") running controls, to run $1 alone"
+            progress "${c_dim}$(printf "%-12s" waiting)${c_off}" "for $(jobs -rp | wc -l | tr -d " ") running controls, to run $1 alone"
             while [ ${#running[@]} -gt 0 ]; do
                 print_finished
                 sleep 0.2
