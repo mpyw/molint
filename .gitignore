@@ -32,3 +32,6 @@ TASKS.md
 
 # Lean build output
 proof/.lake/
+
+# Failing cases rapid saves
+**/testdata/rapid/

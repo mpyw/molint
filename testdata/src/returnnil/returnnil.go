@@ -439,6 +439,45 @@ func ForUntilNil() *T {
 	return p // want `^ForUntilNil returns a nil \*T; return mo\.Option\[\*T\] instead \[return-nil\]$`
 }
 
+// Not reported: the check leads straight into the second loop, and the edge
+// that comes back to the loop does not undo it.
+func ForUntilNonNilThenFor() *T {
+	var p *T
+	for p == nil {
+		p = get()
+	}
+	for cond() {
+		cleanup()
+	}
+	return p
+}
+
+// Not reported: the same with an if before the loop.
+func GuardThenFor(c bool) *T {
+	var p *T
+	if c {
+		p = get()
+	}
+	if p != nil {
+		for cond() {
+			cleanup()
+		}
+		return p
+	}
+	return &T{}
+}
+
+// The loop sets p again, so the check before it says nothing of the return.
+func GuardThenForSetsNil(p *T) *T {
+	if p != nil {
+		for cond() {
+			p = nil
+		}
+		return p // want `^GuardThenForSetsNil returns a nil \*T; return mo\.Option\[\*T\] instead \[return-nil\]$`
+	}
+	return &T{}
+}
+
 // ===== goto and labeled break =====
 
 func Goto(c bool) *T {

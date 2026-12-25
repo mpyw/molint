@@ -8,6 +8,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | --- | --- |
 | Lean | A theorem in `proof/Molint/Pairing` or `proof/Molint/Memory` states it |
 | Lean + diff | A theorem states it, and `TestPairingAgreesWithLean` holds the Go code to the Lean port on generated functions |
+| Property | A property test on generated functions checks it, with no Lean (`internal/property_test.go`) |
 | Diff | Only the differential test checks it: the extractor reads each generated function's real SSA and skips or fails what is outside the model |
 | Out of scope | Not checked here, for the reason given |
 | Open | Nothing checks it. The row says what would |
@@ -29,7 +30,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | S4 | A value that is not a φ has one check, wherever the analyzer meets it | Diff | `hold` skips "a value is checked differently in two slots" |
 | S5 | The trailing `error` is never checked | Diff | `checkedError` skips it. The analyzer's bool tracer counts no check |
 | S6 | `Prog.wf`: every block is reached from the entry, every φ operand names a φ that some run visits first, the two results are φs of one block, no check is dead | Lean + diff | `Prog.wf` is decidable. The test asks the model for it on every program. Soundness needs every clause. Completeness reads the coherence and placement clauses, and not the other two. `incoherent_unsound` and `incoherent_incomplete` show the coherence clause is needed for both. `dead_check_unsound` shows the dead-check clause is needed for soundness |
-| S7 | The extractor reads checks through `nilcheck.OnEdge` and `nilcheck.At`, the code the analyzer reads them with | Open | A bug in `internal/nilcheck` is invisible to this test. An independent reader of the branch conditions would close it |
+| S7 | The extractor reads checks through `nilcheck.OnEdge` and `nilcheck.At`, the code the analyzer reads them with | Property | This test does not see a bug in `internal/nilcheck`. `TestPropertyBranchesReadAsPaths` holds both functions to a second reader: `At` says something exactly when every path to the block takes one edge that says it. `TestPropertyBranchesHoldOnRuns` holds them to runs of generated functions |
 
 ## What is proved
 
@@ -82,7 +83,7 @@ This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/N
 | --- | --- | --- | --- |
 | NS1 | A φ operand and the returned value are the nil constant, an allocation (`&T{}`), a call result, a parameter, or a φ | Diff | `leanNilValueRef` skips any other kind, by name, and the test counts the skips (none are generated) |
 | NS2 | A φ has one operand per incoming edge, in the order of the block's predecessors. A block may have any number of φs | Diff | The extractor reads `Phi.Edges` and `Block.Preds` as they are |
-| NS3 | The checks the rule reads are those of `nilcheck.OnEdge` (on a φ edge, about its operand) and `nilcheck.At` (at the use). It reads no other | Diff | The extractor reads them through the same functions. S7 applies: a bug in `internal/nilcheck` is invisible to this test |
+| NS3 | The checks the rule reads are those of `nilcheck.OnEdge` (on a φ edge, about its operand) and `nilcheck.At` (at the use). It reads no other | Diff | The extractor reads them through the same functions. S7 holds the two functions |
 | NS4 | `Prog.wf`: every block is reached from the entry, every φ operand is placed (its block reaches the edge it comes in on), no check `v == nil` is dead | Lean + diff | `Prog.wf` is decidable. The Go test holds the model's answer to its own oracle: `wf` is false exactly when a program has a dead check. `dead_check_unsound` and `dead_check_phi_unsound` show that the last clause is needed |
 | NS5 | The function has no conversion between pointer types, and no load or store of a variable that SSA does not lift | Out of scope | The extractor skips both. Loads and stores are the memory model of another slice (roadmap #53). A conversion is seen through by the Go tracer and not modelled |
 
@@ -105,7 +106,7 @@ This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/N
 | id | statement | status | evidence |
 | --- | --- | --- | --- |
 | NG1 | Branches are independent: a check on one value says nothing of another (`ASSUME-1`, the former `nil_value_correlated.fsl`) | Lean | `correlated_unsound` proves the rule reports a program, and the independent-run model has a run that returns, and no run whose branch conditions agree returns (`Consistent`). The rule stays as it is: the accepted gap |
-| NG2 | `Tracer.decided` and `Tracer.assumed`, the memo that avoids judging a φ twice, are not in the proofs | Diff | The port leaves them out, since they only skip repeated work. The test holds the real tracer to the port on random functions with several returns, and on `Memo3`, a fixed program: a seeded bug that keeps a not-bad answer after a cycle was assumed is caught by it, and by one of 28373 random programs besides |
+| NG2 | `Tracer.decided` and `Tracer.assumed`, the memo that avoids judging a φ twice, are not in the proofs | Diff | The port leaves them out, since they only skip repeated work. The test holds the real tracer to the port on random functions with several returns, and on `Memo3`, a fixed program: a seeded bug that keeps a not-bad answer after a cycle was assumed is caught by it, and by one of 28373 random programs besides. `TestPropertyTracerMemo` asks one tracer about every judged value of a generated function in a random order, and holds each answer to a new tracer's |
 | NG3 | A conversion between pointer types (`ssa.ChangeType`) is seen through, and the loads of a variable that SSA does not lift are followed through its stores | Out of scope | Not modelled. The memory model of a later slice covers loads (roadmap #53) |
 | NG4 | A program with a dead check is reported although no run returns it | Lean | `dead_check_unsound` and `dead_check_phi_unsound`. The Go rule counts `v == nil` as nil whatever `v` is, by design. 15% of the generated programs have a dead check, and the test holds the port to the Go rule on them as on the rest |
 | NG5 | `go/ssa` builds the graph and the φs as the model reads them | Out of scope | G5 applies. The extractor reads the builder's output on every generated program |

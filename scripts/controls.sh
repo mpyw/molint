@@ -557,6 +557,34 @@ control --lean "the Lean port lets an escape before the allocation reach other b
     's/\|\| \(prog\.noAlloc e\.1 \(e\.2 \+ 1\) \(prog\.len e\.1\) && /|| (/' \
     "${rzescape[@]}"
 
+# What no theorem and no differential test covers, on generated functions
+# (internal/property_test.go).
+property=(go test -count=1 -run '^TestProperty' ./internal)
+control "a check right before a loop is lost, as before #79" internal/nilcheck/nilcheck.go \
+    's/if b\.Dominates\(p\) \{/if false {/' \
+    "${property[@]}"
+control "one way into a block is taken for all of them" internal/nilcheck/nilcheck.go \
+    's/\t\tif in != nil \{\n\t\t\treturn nil\n\t\t\}\n//' \
+    "${property[@]}"
+control "a comparison is read the other way round" internal/nilcheck/nilcheck.go \
+    's/if \(cmp\.Op == token\.EQL\) == \(to == from\.Succs\[0\]\) \{/if (cmp.Op == token.EQL) != (to == from.Succs[0]) {/' \
+    "${property[@]}"
+control "a comparison with nil on the left is not read" internal/nilcheck/nilcheck.go \
+    's/ && \(cmp\.Y != v \|\| !isNil\(cmp\.X\)\) \{/ {/' \
+    "${property[@]}"
+control "the memo keeps an answer that rests on a cycle" internal/flow/tracer.go \
+    's/if bad \|\| t\.assumed == before \{/if bad || t.assumed == before || true {/' \
+    go test -count=1 -run '^TestPropertyTracerMemo$' ./internal -rapid.checks=20000
+control "wrap-nil judges its value with no point" internal/wrapnil.go \
+    's/nils\.Is\(cc\.Args\[0\], at\) \{\n\t\t\tmsg/nils.Is(cc.Args[0]) {\n\t\t\tmsg/' \
+    "${property[@]}"
+control "field-nil-store judges its value with no point" internal/fieldnil.go \
+    's/nils\.Is\(in\.Val, at\)/nils.Is(in.Val)/; s/at := flow\.SiteAt\(b\)/_ = flow.SiteAt(b)/' \
+    "${property[@]}"
+control "unwrap-nil judges its value with no point" internal/unwrapnil.go \
+    's/nils\.Is\(cc\.Args\[1\], flow\.SiteAt\(call\.Block\(\)\)\)/nils.Is(cc.Args[1])/' \
+    "${property[@]}"
+
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
 control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \

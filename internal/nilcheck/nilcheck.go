@@ -30,16 +30,35 @@ const (
 
 // At is what the checks on every path to the start of b say about v.
 func At(v ssa.Value, b *ssa.BasicBlock) State {
-	// A block with one predecessor is entered by one edge, so a block that
-	// dominates b and has one predecessor puts that edge on every path to b.
+	// Every path to b enters each block that dominates b, and first enters
+	// it by its one way in.
 	for s := b; s != nil; s = s.Idom() {
-		if len(s.Preds) == 1 {
-			if st := branch(v, s.Preds[0], s); st != Unknown {
+		if from := wayIn(s); from != nil {
+			if st := branch(v, from, s); st != Unknown {
 				return st
 			}
 		}
 	}
 	return Unknown
+}
+
+// wayIn is the predecessor that every path to b first enters b from, or nil
+// when there are several. An edge from a block that b dominates is not
+// counted: a path takes it only after it was in b. Such an edge comes back to
+// the header of a loop. A check right before a loop leads straight to the
+// header, since go/ssa drops the empty block between them (#79).
+func wayIn(b *ssa.BasicBlock) *ssa.BasicBlock {
+	var in *ssa.BasicBlock
+	for _, p := range b.Preds {
+		if b.Dominates(p) {
+			continue
+		}
+		if in != nil {
+			return nil
+		}
+		in = p
+	}
+	return in
 }
 
 // OnEdge is what is known about v on the edge from `from` to `to`: what the

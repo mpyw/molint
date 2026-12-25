@@ -97,7 +97,7 @@ The sample is small. Run both over a real application before relying on these ro
 | A load of an `Alloc` whose address is only loaded and stored | The stores that reach the load, and the `Alloc` itself as a store of the zero value |
 | Anything else | Nothing. It is not a constant |
 
-A nil check that dominates a site settles a value there. `nilcheck` reads a comparison with any zero constant, so a comparison of a struct with its zero value counts too. That is how `result-zero` stops at `if r == (mo.Result[int]{})`.
+A nil check that dominates a site settles a value there. `nilcheck` reads a comparison with any zero constant, so a comparison of a struct with its zero value counts too. That is how `result-zero` stops at `if r == (mo.Result[int]{})`. A check counts where every path to the site takes one edge of its `if`. That edge may lead into a loop's header, which also has the edge that comes back from the body (#79).
 
 A function literal that captures a variable and only loads it keeps the variable followed. One that stores into it, or any other use of its address, stops the following.
 
