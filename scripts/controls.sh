@@ -573,7 +573,7 @@ control "a comparison with nil on the left is not read" internal/nilcheck/nilche
     's/ && \(cmp\.Y != v \|\| !isNil\(cmp\.X\)\) \{/ {/' \
     "${property[@]}"
 control "the memo keeps an answer that rests on a cycle" internal/flow/tracer.go \
-    's/if bad \|\| t\.assumed == before \{/if true {/' \
+    's/if bad \|\| t\.assumed == before \{/if bad || t.assumed == before || true {/' \
     go test -count=1 -run '^TestPropertyTracerMemo$' ./internal -rapid.checks=20000
 control "wrap-nil judges its value with no point" internal/wrapnil.go \
     's/nils\.Is\(cc\.Args\[0\], at\) \{\n\t\t\tmsg/nils.Is(cc.Args[0]) {\n\t\t\tmsg/' \
