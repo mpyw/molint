@@ -6,6 +6,7 @@ to run. The bug builds, and changes what a real run hands back.
 Check: go test -tags leanmodel -count=1 -run TestReturnStoreMatchesRuns ./internal
 
 diff --git a/internal/oracle_returnstore_lean_test.go b/internal/oracle_returnstore_lean_test.go
+index 3f9fa7c5641c..2eec71e9dad1 100644
 --- a/internal/oracle_returnstore_lean_test.go
 +++ b/internal/oracle_returnstore_lean_test.go
 @@ -55,7 +55,7 @@

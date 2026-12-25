@@ -6,6 +6,7 @@ to run. The bug builds, and changes what a real run hands back.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
 
 diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..b1ec1f9bf53d 100644
 --- a/internal/leanmodel/rt/rt.go
 +++ b/internal/leanmodel/rt/rt.go
 @@ -248,7 +248,7 @@

@@ -6,6 +6,7 @@ must see it on some generated function.
 Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
 
 diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..9d46cb8daf3f 100644
 --- a/internal/flow/pair.go
 +++ b/internal/flow/pair.go
 @@ -95,7 +95,7 @@

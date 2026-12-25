@@ -6,6 +6,7 @@ them. The differential test must see it.
 Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
 
 diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..ef1d29246047 100644
 --- a/proof/Molint/Memory/Rule.lean
 +++ b/proof/Molint/Memory/Rule.lean
 @@ -176,7 +176,7 @@

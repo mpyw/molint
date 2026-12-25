@@ -6,6 +6,7 @@ nothing can fail proves nothing, so each seeded generator is held to it.
 Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
 
 diff --git a/internal/localstore_lean_gen_test.go b/internal/localstore_lean_gen_test.go
+index 1d5b26041e88..d31bd84de71d 100644
 --- a/internal/localstore_lean_gen_test.go
 +++ b/internal/localstore_lean_gen_test.go
 @@ -221,7 +221,7 @@

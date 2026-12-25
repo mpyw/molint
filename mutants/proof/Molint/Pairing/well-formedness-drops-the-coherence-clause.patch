@@ -6,6 +6,7 @@ Check: ./proof/verify.sh
 Build: cd proof && lake build molintmodel
 
 diff --git a/proof/Molint/Pairing/Model.lean b/proof/Molint/Pairing/Model.lean
+index f10a059bdd82..877630b7913b 100644
 --- a/proof/Molint/Pairing/Model.lean
 +++ b/proof/Molint/Pairing/Model.lean
 @@ -171,6 +171,5 @@

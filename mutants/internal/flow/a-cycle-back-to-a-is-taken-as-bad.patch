@@ -6,6 +6,7 @@ to proof/Molint/NilValue on generated functions.
 Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
 
 diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..4b7aa96fed15 100644
 --- a/internal/flow/tracer.go
 +++ b/internal/flow/tracer.go
 @@ -110,7 +110,7 @@

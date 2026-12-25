@@ -7,6 +7,7 @@ Check: ./proof/verify.sh
 Build: cd proof && lake build molintmodel
 
 diff --git a/proof/Molint/LocalStore/Runs.lean b/proof/Molint/LocalStore/Runs.lean
+index 5d6475b3428f..cbf795958949 100644
 --- a/proof/Molint/LocalStore/Runs.lean
 +++ b/proof/Molint/LocalStore/Runs.lean
 @@ -28,7 +28,7 @@

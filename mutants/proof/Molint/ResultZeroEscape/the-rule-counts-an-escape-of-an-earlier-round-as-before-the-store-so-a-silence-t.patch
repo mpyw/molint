@@ -6,6 +6,7 @@ Check: ./proof/verify.sh
 Build: cd proof && lake build molintmodel
 
 diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+index ccbc1f3f196c..77fff8e4f5e3 100644
 --- a/proof/Molint/ResultZeroEscape/Rule.lean
 +++ b/proof/Molint/ResultZeroEscape/Rule.lean
 @@ -83,7 +83,7 @@

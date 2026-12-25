@@ -10,6 +10,7 @@ escape of an earlier round is not before the store.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
 
 diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..39f6ce1aa765 100644
 --- a/internal/flow/escape.go
 +++ b/internal/flow/escape.go
 @@ -77,7 +77,7 @@

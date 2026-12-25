@@ -7,6 +7,7 @@ TestLocalStoreAgreesWithLean.
 Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
 
 diff --git a/internal/flow/store.go b/internal/flow/store.go
+index 5e027da2f8cd..468492881d91 100644
 --- a/internal/flow/store.go
 +++ b/internal/flow/store.go
 @@ -52,7 +52,7 @@

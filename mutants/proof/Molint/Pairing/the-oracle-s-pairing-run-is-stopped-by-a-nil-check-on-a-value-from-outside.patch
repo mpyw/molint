@@ -7,6 +7,7 @@ and the model does not list, or the other way round.
 Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
 
 diff --git a/proof/Molint/Pairing/Run.lean b/proof/Molint/Pairing/Run.lean
+index 379b432ecd2e..b5f95e0b41f5 100644
 --- a/proof/Molint/Pairing/Run.lean
 +++ b/proof/Molint/Pairing/Run.lean
 @@ -61,7 +61,7 @@

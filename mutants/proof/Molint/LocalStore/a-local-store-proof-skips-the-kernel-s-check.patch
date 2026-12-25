@@ -7,6 +7,7 @@ Check: ./proof/verify.sh
 Build: cd proof && lake build Molint.LocalStore.Counter
 
 diff --git a/proof/Molint/LocalStore/Counter.lean b/proof/Molint/LocalStore/Counter.lean
+index 9c933a6054f4..2989e1c03696 100644
 --- a/proof/Molint/LocalStore/Counter.lean
 +++ b/proof/Molint/LocalStore/Counter.lean
 @@ -25,6 +25,8 @@

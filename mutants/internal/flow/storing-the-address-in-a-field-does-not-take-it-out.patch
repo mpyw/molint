@@ -7,6 +7,7 @@ must see it on some generated function.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
 
 diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..59ab4849998e 100644
 --- a/internal/flow/tracer.go
 +++ b/internal/flow/tracer.go
 @@ -206,7 +206,7 @@

@@ -6,6 +6,7 @@ nothing can fail proves nothing, so each seeded generator is held to it.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
 
 diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..bc3a49f59f0d 100644
 --- a/internal/resultzero_escape_lean_gen_test.go
 +++ b/internal/resultzero_escape_lean_gen_test.go
 @@ -351,7 +351,7 @@

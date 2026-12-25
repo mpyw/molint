@@ -6,6 +6,7 @@ them. The differential test must see it.
 Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
 
 diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+index 01efe4fa6143..93efffb06664 100644
 --- a/proof/Molint/Pairing/Rule.lean
 +++ b/proof/Molint/Pairing/Rule.lean
 @@ -69,10 +69,10 @@

@@ -6,6 +6,7 @@ functions in internal/property_test.go must see it.
 Check: go test -count=1 -run '^TestPropertyTracerMemo$' ./internal -rapid.checks=20000
 
 diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..072db4f0ebfa 100644
 --- a/internal/flow/tracer.go
 +++ b/internal/flow/tracer.go
 @@ -123,7 +123,7 @@

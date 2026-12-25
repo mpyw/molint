@@ -8,6 +8,7 @@ a program that passes Prog.wf and is not exact.
 Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
 
 diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..7c0f268c08dd 100644
 --- a/internal/flow/pair.go
 +++ b/internal/flow/pair.go
 @@ -186,7 +186,7 @@

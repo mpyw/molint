@@ -6,6 +6,7 @@ them. The differential test must see it.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
 
 diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+index ccbc1f3f196c..8b796217c723 100644
 --- a/proof/Molint/ResultZeroEscape/Rule.lean
 +++ b/proof/Molint/ResultZeroEscape/Rule.lean
 @@ -74,7 +74,7 @@

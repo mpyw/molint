@@ -3,10 +3,14 @@ the search follows a visit that is over the budget
 A bug in the search itself, or in the statement that ties it to the runs,
 breaks a theorem, which verify.sh must see.
 
+The theorem is in the same file, so the file does not build with the bug, and
+there is no Build here. Expect is what Lean prints where the proof breaks.
+
 Check: ./proof/verify.sh
-Build: cd proof && lake build molintmodel
+Expect: List\.filter \(fun v => true\)
 
 diff --git a/proof/Molint/Oracle/Runs.lean b/proof/Molint/Oracle/Runs.lean
+index f4a61615d14f..66accbb58a84 100644
 --- a/proof/Molint/Oracle/Runs.lean
 +++ b/proof/Molint/Oracle/Runs.lean
 @@ -42,7 +42,7 @@

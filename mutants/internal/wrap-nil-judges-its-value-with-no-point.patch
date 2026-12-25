@@ -6,6 +6,7 @@ functions in internal/property_test.go must see it.
 Check: go test -count=1 -run '^TestProperty' ./internal
 
 diff --git a/internal/wrapnil.go b/internal/wrapnil.go
+index e07c09c661a6..f36eaa923523 100644
 --- a/internal/wrapnil.go
 +++ b/internal/wrapnil.go
 @@ -20,7 +20,7 @@

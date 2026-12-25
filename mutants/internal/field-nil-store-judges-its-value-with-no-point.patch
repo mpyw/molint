@@ -6,6 +6,7 @@ functions in internal/property_test.go must see it.
 Check: go test -count=1 -run '^TestProperty' ./internal
 
 diff --git a/internal/fieldnil.go b/internal/fieldnil.go
+index 1f74f55c05c9..a2b19b107a17 100644
 --- a/internal/fieldnil.go
 +++ b/internal/fieldnil.go
 @@ -21,7 +21,7 @@

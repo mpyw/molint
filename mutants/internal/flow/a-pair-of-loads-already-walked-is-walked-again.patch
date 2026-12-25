@@ -5,11 +5,14 @@ store.go (proof/Molint/Memory). The differential test must see it on some
 generated function, either as a verdict that differs from the Lean port or as
 a program that passes Prog.wf and is not exact.
 
-Issue #61: a load stored back in a loop brings the pair of loads back.
+Issue #61: a load stored back in a loop brings the pair of loads back. With the
+bug the walk never ends, and the test binary dies of it.
 
 Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+Expect: goroutine stack exceeds
 
 diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..de4c18c9e6ef 100644
 --- a/internal/flow/pair.go
 +++ b/internal/flow/pair.go
 @@ -63,7 +63,7 @@

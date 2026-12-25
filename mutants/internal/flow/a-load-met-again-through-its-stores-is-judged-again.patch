@@ -8,6 +8,7 @@ Check: go test -count=1 -run 'TestAnalyzer$' .
 Expect: goroutine stack exceeds
 
 diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..f8552dc592d3 100644
 --- a/internal/flow/tracer.go
 +++ b/internal/flow/tracer.go
 @@ -141,10 +141,6 @@

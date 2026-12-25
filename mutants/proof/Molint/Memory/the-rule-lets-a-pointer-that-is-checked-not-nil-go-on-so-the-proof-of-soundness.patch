@@ -6,6 +6,7 @@ Check: ./proof/verify.sh
 Build: cd proof && lake build molintmodel
 
 diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..213e3f3886b1 100644
 --- a/proof/Molint/Memory/Rule.lean
 +++ b/proof/Molint/Memory/Rule.lean
 @@ -111,7 +111,7 @@

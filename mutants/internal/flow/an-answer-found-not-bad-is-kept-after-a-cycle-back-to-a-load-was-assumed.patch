@@ -6,6 +6,7 @@ fixtures of testdata/src/returnnilpair and returnnil hold it.
 Check: go test -count=1 -run 'TestAnalyzer$' .
 
 diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..7c7440d2ffb6 100644
 --- a/internal/flow/tracer.go
 +++ b/internal/flow/tracer.go
 @@ -142,7 +142,6 @@

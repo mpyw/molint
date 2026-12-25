@@ -6,6 +6,7 @@ functions in internal/property_test.go must see it.
 Check: go test -count=1 -run '^TestProperty' ./internal
 
 diff --git a/internal/nilcheck/nilcheck.go b/internal/nilcheck/nilcheck.go
+index fb989dccac08..28d14ce0c003 100644
 --- a/internal/nilcheck/nilcheck.go
 +++ b/internal/nilcheck/nilcheck.go
 @@ -53,9 +53,6 @@

@@ -6,6 +6,7 @@ place of nil. The test holds checkResultZero to the same model.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroAgreesWithLean ./internal
 
 diff --git a/internal/resultzero.go b/internal/resultzero.go
+index 2f84a7cb951a..819f7df23e88 100644
 --- a/internal/resultzero.go
 +++ b/internal/resultzero.go
 @@ -115,5 +115,5 @@

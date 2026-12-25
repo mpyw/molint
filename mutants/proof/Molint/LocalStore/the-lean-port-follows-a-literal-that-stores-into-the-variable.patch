@@ -6,6 +6,7 @@ them. The differential test must see it.
 Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
 
 diff --git a/proof/Molint/LocalStore/Model.lean b/proof/Molint/LocalStore/Model.lean
+index 821573fd5489..e3ae07c64b26 100644
 --- a/proof/Molint/LocalStore/Model.lean
 +++ b/proof/Molint/LocalStore/Model.lean
 @@ -156,7 +156,7 @@

@@ -11,6 +11,7 @@ escape before the allocation in its own block.
 Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
 
 diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..a062973e5763 100644
 --- a/internal/flow/escape.go
 +++ b/internal/flow/escape.go
 @@ -83,7 +83,7 @@
