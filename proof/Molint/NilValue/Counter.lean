@@ -195,23 +195,6 @@ theorem dead_check_phi_unsound :
     subst this
     simp [hv, Check.apply] at hw'
 
-/-! ## A value from outside that no check tests -/
-
-/-- `p := f(); if p == nil { return p }`. -/
-def checkedOutside : Prog where
-  preds := [[]]
-  phis := []
-  ret := 0
-  retV := .out
-  retCheck := .isBad
-
-/-- A value from outside is reported when a check says it is nil, and the
-run that passes the check exists. -/
-theorem checked_outside_reported :
-    checkedOutside.wf = true ∧ checkedOutside.reports = true ∧
-      ∃ path, checkedOutside.Returns path :=
-  ⟨by decide, by decide, checkedOutside.reports_sound (by decide) (by decide)⟩
-
 /-! ## Branches that correlate -/
 
 /-- A branch condition of an edge: the block entered, the index of its edge,

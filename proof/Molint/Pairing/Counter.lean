@@ -285,31 +285,4 @@ theorem dead_check_unsound :
   rintro ⟨path, -, -, ⟨v, hv, -⟩, -⟩
   simp [Alt.eval, evalP, deadCheck, Check.apply] at hv
 
-/-! ## That the theorem is about something -/
-
-/-- A loop that needs two rounds to return the pair.
-```go
-u, err := &T{}, error(good)
-for cond() { if b { u = nil } else { err = nil } }
-return u, err
-```
-Blocks: 0 entry, 1 header, 2 and 3 the arms, 4 their join, 5 the exit. -/
-def twoRounds : Prog where
-  blocks := [⟨false, false, []⟩,
-    ⟨true, true, [⟨0, .lit, .absent, .good⟩, ⟨4, .phi 4, .absent, .phi 4⟩]⟩,
-    ⟨false, false, [⟨1, .out, .absent, .out⟩]⟩,
-    ⟨false, false, [⟨1, .out, .absent, .out⟩]⟩,
-    ⟨true, true, [⟨2, .nilC, .absent, .phi 1⟩, ⟨3, .phi 1, .absent, .bad⟩]⟩,
-    ⟨false, false, [⟨1, .out, .absent, .out⟩]⟩]
-  ret := 5
-  retP := .phi 1
-  retCheck := .absent
-  retS := .phi 1
-
-/-- A program with a loop, that passes `Prog.wf` and that the rule reports.
-Soundness then gives its run, which goes round twice. -/
-theorem two_rounds :
-    twoRounds.wf = true ∧ twoRounds.reports = true ∧ ∃ path, twoRounds.Returns path :=
-  ⟨by decide, by decide, twoRounds.reports_sound (by decide) (by decide)⟩
-
 end Molint.Pairing

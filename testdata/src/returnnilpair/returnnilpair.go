@@ -458,6 +458,19 @@ func PairDeferLoopNil(n int) (u *T, err error) {
 	return // want `^PairDeferLoopNil returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
 }
 
+// One round sets the pointer to nil, and another the error.
+func PairTwoRounds(b bool) (*T, error) {
+	u, err := &T{}, errX
+	for cond() {
+		if b {
+			u = nil
+		} else {
+			err = nil
+		}
+	}
+	return u, err // want `^PairTwoRounds returns a nil \*T with a nil error; return an error, or mo\.Option\[\*T\] \[return-nil\]$`
+}
+
 type C struct{ m map[string]*T }
 
 func (*C) lock() {}

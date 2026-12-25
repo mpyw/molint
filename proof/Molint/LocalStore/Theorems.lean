@@ -14,8 +14,8 @@ from outside that passed a nil check.
   into it;
 * `Prog.reports_iff`: both.
 
-A variable that is not followed is never reported (`Prog.silent_unfollowed`),
-and a run can still load nil there (`escaped_nil_missed` in `Counter.lean`).
+A variable that is not followed is never reported, by the definition of
+`Prog.reports`, and a run can still load nil there (`escaped_nil_missed` in `Counter.lean`).
 
 The proofs use two facts about the model and nothing about the generator:
 `Prog.wf` (`Model.lean`), and the walk's own correctness

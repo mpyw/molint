@@ -16,22 +16,6 @@ theorem, not only a fixture. They hold for every program, with no `Prog.wf`.
 
 namespace Molint.NilValue
 
-/-- **A built value or one from outside is not reported**, whatever the rest
-of the program is, so long as no `v == bad` check is on it. -/
-theorem Prog.silent_value_outside {prog : Prog}
-    (hv : prog.retV = .built ∨ prog.retV = .out) (hc : prog.retCheck ≠ .isBad) :
-    prog.reports = false := by
-  unfold Prog.reports
-  cases hrc : prog.retCheck with
-  | isBad => exact absurd hrc hc
-  | notBad => simp [Prog.fuel, Prog.isBadGo]
-  | absent => rcases hv with h | h <;> simp [Prog.fuel, Prog.isBadGo, h]
-
-/-- **A value checked `!= bad` at the use is not reported**, whatever it is. -/
-theorem Prog.silent_checked_notBad {prog : Prog} (hc : prog.retCheck = .notBad) :
-    prog.reports = false := by
-  simp [Prog.reports, Prog.fuel, Prog.isBadGo, hc]
-
 /-- No value of the program is the bad constant, and no `v == bad` check is
 in it: the only bad values the rule reports. -/
 def Prog.NoBad (prog : Prog) : Prop :=

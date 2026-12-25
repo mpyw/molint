@@ -2,8 +2,6 @@ import Lean.Data.Json
 import Molint.Pairing.Rule
 import Molint.Pairing.Runs
 import Molint.LocalStore.Json
-import Molint.ReturnStore.Run
-import Molint.ReturnStore.Runs
 import Molint.NilValue.Json
 import Molint.Memory.Json
 import Molint.ResultZeroEscape.Rule
@@ -79,38 +77,6 @@ def pairingRuns (j : Json) : Except String Json := do
   let (found, cut) := prog.runs cost budget fuel
   return Json.mkObj [("cut", toJson cut), ("pairs", toJson (found.map fun (p, s) => [p.name, s.name]))]
 
-def operandOf : String → Except String Molint.ReturnStore.Operand
-  | "nil" => .ok .nilC
-  | "lit" => .ok .lit
-  | "out" => .ok .out
-  | other => .error s!"unknown stored operand {other}"
-
-def effectOf : String → Except String Molint.ReturnStore.Effect
-  | "keeps" => .ok .keeps
-  | "setsNil" => .ok .setsNil
-  | "setsLit" => .ok .setsLit
-  | "setsOut" => .ok .setsOut
-  | other => .error s!"unknown deferred effect {other}"
-
-/-- `returnstore`: whether the rule reports `return V` in a function whose
-deferred literals run in the given order, and whether some run returns the
-nil constant. -/
-def returnStore (j : Json) : Except String Json := do
-  let stored ← operandOf (← j.getObjValAs? String "stored")
-  let deferred ← (← j.getObjValAs? (List String) "deferred").mapM effectOf
-  let prog : Molint.ReturnStore.Prog := { stored, deferred }
-  return Json.mkObj [("reports", toJson prog.reports),
-    ("returnsNil", toJson (decide (prog.Returns .nilC)))]
-
-/-- `returnstoreruns`: every value that some run of the function loads as its
-result (`Prog.mem_vals`). A function of this shape has no loop and no branch,
-so the list is the whole set. -/
-def returnStoreRuns (j : Json) : Except String Json := do
-  let stored ← operandOf (← j.getObjValAs? String "stored")
-  let deferred ← (← j.getObjValAs? (List String) "deferred").mapM effectOf
-  let prog : Molint.ReturnStore.Prog := { stored, deferred }
-  return Json.mkObj [("values", toJson (prog.vals.map Molint.ReturnStore.Val.name))]
-
 namespace RZEscape
 
 abbrev Op := Molint.ResultZeroEscape.Op
@@ -164,8 +130,6 @@ def answer (line : String) : Json :=
     | "pairing" => pairing j
     | "localstore" => Molint.LocalStore.answer j
     | "localstoreruns" => Molint.LocalStore.runsAnswer j
-    | "returnstore" => returnStore j
-    | "returnstoreruns" => returnStoreRuns j
     | "nilvalue" => Molint.NilValue.answer j
     | "nilvalueruns" => Molint.NilValue.runsAnswer j
     | "pairingruns" => pairingRuns j

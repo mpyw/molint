@@ -12,15 +12,10 @@ import Molint.LocalStore.Walk
 import Molint.LocalStore.Theorems
 import Molint.LocalStore.Silent
 import Molint.LocalStore.Counter
-import Molint.LocalStore.Witness
 import Molint.LocalStore.Json
 import Molint.LocalStore.Runs
 import Molint.LocalStore.RunsTheorems
 import Molint.Pairing.Complete
-import Molint.ReturnStore.Rule
-import Molint.ReturnStore.Run
-import Molint.ReturnStore.Runs
-import Molint.ReturnStore.Theorems
 import Molint.NilValue.Model
 import Molint.NilValue.Rule
 import Molint.NilValue.Run

@@ -3,11 +3,6 @@ import Molint.LocalStore.Theorems
 /-!
 # What the rule says, and what it is silent on
 
-* A variable whose address is used by code that may store into it is not
-  followed, and the rule is silent on its loads (`silent_unfollowed`). That a
-  function literal that only loads it keeps it followed is
-  `load_only_capture_followed` (`Witness.lean`), a program and a run, not a
-  restatement of `Escape.followed`.
 * A report has a cause: the `Alloc`, a store of the nil constant, or a store
   of a value checked nil. A value from outside, or an `&T{}`, with no check
   that says nil, is never what is reported (`reports_cause`,
@@ -21,13 +16,6 @@ import Molint.LocalStore.Theorems
 namespace Molint.LocalStore
 
 open Molint.Pairing (Check PV)
-
-/-! ## Followed -/
-
-/-- **A variable that is not followed is never reported.** -/
-theorem Prog.silent_unfollowed {prog : Prog} (h : prog.followed = false) :
-    prog.reports = false := by
-  simp [Prog.reports, h]
 
 /-! ## The cause of a report -/
 

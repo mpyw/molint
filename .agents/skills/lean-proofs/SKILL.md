@@ -52,12 +52,12 @@ Another slice, `proof/Molint/ResultZeroEscape/`, proves `result-zero` after the 
 | `Walk.lean` | The walk finds the stores that reach the load, and only them (`mem_storesReaching`) |
 | `Theorems.lean` | `Prog.reports_sound`, `Prog.reports_complete`, `Prog.reports_iff` |
 | `Silent.lean` | What the rule never reports, and the rule with no walk and no fuel |
-| `Counter.lean`, `Witness.lean` | A program for each rejected rule and each clause of `Prog.wf`, and one for each shape of the former specs |
+| `Counter.lean` | A program for each rejected rule and each clause of `Prog.wf` |
 | `Json.lean` | What `proof/Main.lean` answers for `"fn": "localstore"` |
 
 The rule reads SSA, which `go/ssa` builds. This project does not prove the builder. The model states what it assumes of the builder in `Model.lean`'s header, and `internal/pair_lean_test.go` reads each generated function's real SSA into the model, so the assumptions are held to the real SSA on every generated program.
 
-`proof/Molint/ReturnStore/` is the return store (`flow.Returns`), in three files: `Rule.lean` (the program and the rule), `Run.lean` (what a run returns), `Theorems.lean` (the comparison). `proof/Main.lean` imports the first two only, so a bug seeded in the rule still builds `molintmodel` and is caught by the differential test, while the theorems, which fail on it, are in a file the model does not import.
+The return store (`flow.Returns`) has no Lean: the rule reads the stored operand and nothing else. `internal/returnstore_test.go` lists every function of the shape. A verdict on one program goes in a fixture or in the fixed programs of a differential test, not in a theorem. A theorem on one program stays only when it says that a rejected rule, or a rule without a clause of `Prog.wf`, is wrong.
 
 The loads and stores of a variable SSA does not lift (a result of a function with a `defer`, a local that a function literal captures) are in `proof/Molint/Memory/`, which extends the model of the pairing rule with one pointer variable and one second-result variable. It is proved in part. The rest is checked by the differential test only, and `proof/INVARIANTS.md` says which is which (family M).
 

@@ -646,9 +646,9 @@ func PhiChain(c bool) (*T, error) {
 	return y, s
 }
 
-// SplitRounds: φ-nodes of two blocks stored in different rounds of a loop
-// (split_reported). A run stores the true of the first round into s, and the
-// nil of the second round into u. A fix of issue #65 must still report it.
+// SplitRounds: φ-nodes of two blocks stored in different rounds of a loop.
+// A run stores the true of the first round into s, and the nil of the second
+// round into u. A fix of issue #65 must still report it.
 func SplitRounds() (u *T, s bool) {
 	defer func() { _, _ = u, s }()
 	u, s = &T{}, false

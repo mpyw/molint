@@ -526,10 +526,9 @@ func (s leanLocalStoreSpecProg) text(name string) string {
 	return sb.String()
 }
 
-// leanLocalStoreFixedSource holds the programs of proof/Molint/LocalStore/Counter.lean
-// and Witness.lean, each as the Go function the theorem is about, with what
-// the analyzer must say. The test holds the analyzer to what the theorem says
-// the rule does.
+// leanLocalStoreFixedSource holds the programs of proof/Molint/LocalStore/Counter.lean,
+// each as the Go function the theorem is about, and one for each other shape
+// that must be reported or kept silent on, with what the analyzer must say.
 var leanLocalStoreFixed = []struct {
 	name     string
 	text     string
@@ -593,7 +592,7 @@ var leanLocalStoreFixed = []struct {
 	return
 }
 `, true},
-	// load_only_capture_followed.
+	// A literal that only loads the variable keeps it followed.
 	{"LoadOnlyCapture", `func LoadOnlyCapture(c bool, x *T) (p *T) {
 	defer func() { sink(p) }()
 	if c {
@@ -602,7 +601,7 @@ var leanLocalStoreFixed = []struct {
 	return
 }
 `, true},
-	// arms_kill_entry.
+	// Every arm stores, so the first nil does not reach the load.
 	{"ArmsKillEntry", `func ArmsKillEntry() (p *T) {
 	defer cleanup()
 	switch {
@@ -616,7 +615,7 @@ var leanLocalStoreFixed = []struct {
 	return
 }
 `, false},
-	// loop_lets_entry_reach.
+	// The same arms in a loop that may run no round.
 	{"LoopLetsEntryReach", `func LoopLetsEntryReach() (p *T) {
 	defer cleanup()
 	for cond() {
@@ -632,7 +631,7 @@ var leanLocalStoreFixed = []struct {
 	return
 }
 `, true},
-	// overwrite_before_load.
+	// A store before the load kills the nil that reaches it.
 	{"OverwriteBeforeLoad", `func OverwriteBeforeLoad() (p *T) {
 	defer func() { sink(p) }()
 	for cond() {
