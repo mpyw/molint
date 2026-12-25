@@ -7,6 +7,7 @@ require (
 	github.com/mpyw/go-skill-embed v0.2.1
 	golang.org/x/tools v0.54.0
 	gopkg.in/yaml.v3 v3.0.1
+	pgregory.net/rapid v1.3.0
 )
 
 require (
