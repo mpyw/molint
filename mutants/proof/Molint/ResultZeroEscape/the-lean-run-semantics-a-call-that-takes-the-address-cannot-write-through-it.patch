@@ -1,0 +1,20 @@
+the Lean run semantics: a call that takes the address cannot write through it
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -63,7 +63,7 @@
+       else [])
+   | .pass, s =>
+     { s with out := true, quiet := false } ::
+-      [true, false].map fun z => { s with out := true, zero := z, src := none, quiet := false }
++      []
+ 
+ /-- The slots that follow `p` (`Next`). -/
+ def Prog.nexts (prog : Prog) (p : Slot) : List Slot :=

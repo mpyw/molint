@@ -1,0 +1,28 @@
+field-nil-store judges its value with no point
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/fieldnil.go b/internal/fieldnil.go
+--- a/internal/fieldnil.go
++++ b/internal/fieldnil.go
+@@ -21,7 +21,7 @@
+ func (c *checker) checkFieldNil(fn *ssa.Function) {
+ 	nils := flow.NilTracer()
+ 	for _, b := range fn.Blocks {
+-		at := flow.SiteAt(b)
++		_ = flow.SiteAt(b)
+ 		for _, in := range b.Instrs {
+ 			switch in := in.(type) {
+ 			case *ssa.Store:
+@@ -29,7 +29,7 @@
+ 				if !ok {
+ 					continue
+ 				}
+-				if f, name := c.fieldNilTarget(fa.X.Type(), fa.Field); f != nil && nils.Is(in.Val, at) {
++				if f, name := c.fieldNilTarget(fa.X.Type(), fa.Field); f != nil && nils.Is(in.Val) {
+ 					c.report(in.Pos(), rule.FieldNilStore, fmt.Sprintf("%s is set to nil; make it mo.Option[%s]", name, typeutil.TypeString(f.Type(), c.pass.Pkg)))
+ 				}
+ 			case *ssa.BinOp:

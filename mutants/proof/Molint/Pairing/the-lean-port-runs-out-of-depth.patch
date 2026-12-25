@@ -1,0 +1,19 @@
+the Lean port runs out of depth
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+--- a/proof/Molint/Pairing/Rule.lean
++++ b/proof/Molint/Pairing/Rule.lean
+@@ -130,7 +130,7 @@
+ 
+ /-- Enough depth: each call that recurses adds a key that is new, and there
+ are at most `2 (n + 3)²` of them. -/
+-def Prog.fuel (prog : Prog) : Nat := 2 * (prog.n + 3) * (prog.n + 3) + 2
++def Prog.fuel (prog : Prog) : Nat := 2
+ 
+ /-- What `return-nil` says of the return of `prog`: the return judged at
+ its own site, where `retCheck` is what the branches on the way say. -/

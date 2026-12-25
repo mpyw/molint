@@ -1,0 +1,20 @@
+a proof skips the kernel's check
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint.Pairing.Counter
+
+diff --git a/proof/Molint/Pairing/Counter.lean b/proof/Molint/Pairing/Counter.lean
+--- a/proof/Molint/Pairing/Counter.lean
++++ b/proof/Molint/Pairing/Counter.lean
+@@ -20,6 +20,8 @@
+ These theorems replace the former specs `pairing_naive`, `pairing_nonrecursive`
+ and `nil_value_dead_check`, written in FSL and removed from the repository.
+ -/
++
++set_option debug.skipKernelTC true
+ 
+ namespace Molint.Pairing
+ 

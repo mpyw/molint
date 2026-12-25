@@ -1,0 +1,20 @@
+a function literal that only loads the variable takes its address out
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -212,7 +212,7 @@
+ 		case *ssa.MakeClosure:
+ 			fn := r.Fn.(*ssa.Function)
+ 			for i, b := range r.Bindings {
+-				if b == addr && !tracerFollows(fn.FreeVars[i], fn.FreeVars[i].Referrers(), true) {
++				if b == addr && (!tracerFollows(fn.FreeVars[i], fn.FreeVars[i].Referrers(), true) || true) {
+ 					return false
+ 				}
+ 			}

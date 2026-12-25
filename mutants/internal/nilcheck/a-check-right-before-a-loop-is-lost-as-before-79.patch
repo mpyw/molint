@@ -1,0 +1,19 @@
+a check right before a loop is lost, as before #79
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/nilcheck/nilcheck.go b/internal/nilcheck/nilcheck.go
+--- a/internal/nilcheck/nilcheck.go
++++ b/internal/nilcheck/nilcheck.go
+@@ -50,7 +50,7 @@
+ func wayIn(b *ssa.BasicBlock) *ssa.BasicBlock {
+ 	var in *ssa.BasicBlock
+ 	for _, p := range b.Preds {
+-		if b.Dominates(p) {
++		if false {
+ 			continue
+ 		}
+ 		if in != nil {

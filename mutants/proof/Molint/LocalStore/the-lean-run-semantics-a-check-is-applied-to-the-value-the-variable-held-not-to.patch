@@ -1,0 +1,20 @@
+the Lean run semantics: a check is applied to the value the variable held, not to the stored operand
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
+
+diff --git a/proof/Molint/LocalStore/Run.lean b/proof/Molint/LocalStore/Run.lean
+--- a/proof/Molint/LocalStore/Run.lean
++++ b/proof/Molint/LocalStore/Run.lean
+@@ -52,7 +52,7 @@
+ stops the run. -/
+ def Event.exec : Event → PV → Option PV
+   | .alloc, _ => some .nilC
+-  | .store op chk, _ => chk.apply op.val
++  | .store op chk, v => chk.apply v
+   | .hold eff, v => some (eff.apply v)
+ 
+ /-- The value of the variable after the first `k` events of block `b`, from

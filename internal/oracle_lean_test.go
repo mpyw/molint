@@ -333,7 +333,7 @@ func leanOracleRunShards(t *testing.T, bin string, names []string, budget int) m
 			defer wg.Done()
 			var stderr bytes.Buffer
 			// A generated program that never ends would hold the test, and a
-			// control, until the CI job's limit. Fail it here, naming the
+			// mutant, until the CI job's limit. Fail it here, naming the
 			// packages, so that a hang shows up as a failure.
 			ctx, cancel := context.WithTimeout(context.Background(), leanOracleRunLimit)
 			defer cancel()

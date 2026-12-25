@@ -1,0 +1,20 @@
+storing the address in a field does not take it out
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -206,7 +206,7 @@
+ 		switch r := r.(type) {
+ 		case *ssa.UnOp:
+ 		case *ssa.Store:
+-			if onlyLoads || r.Val == addr {
++			if onlyLoads {
+ 				return false
+ 			}
+ 		case *ssa.MakeClosure:

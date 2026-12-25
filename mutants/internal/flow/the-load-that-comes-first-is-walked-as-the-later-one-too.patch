@@ -1,0 +1,21 @@
+the load that comes first is walked as the later one too
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -205,7 +205,7 @@
+ 	judge := func(pd, gd storeDef) bool {
+ 		return pair(pt, gt, pairAlt{pd.value, []Site{SiteAt(pd.block)}, pNil}, pairAlt{gd.value, []Site{SiteAt(gd.block)}, gNil}, pairSeen)
+ 	}
+-	if !pairLoadBefore(pl, gl) && pairStoresFrom(pa, pl, ga, gl, judge) {
++	if pairStoresFrom(pa, pl, ga, gl, judge) {
+ 		return true
+ 	}
+ 	return !pairLoadBefore(gl, pl) && pairStoresFrom(ga, gl, pa, pl, func(gd, pd storeDef) bool {

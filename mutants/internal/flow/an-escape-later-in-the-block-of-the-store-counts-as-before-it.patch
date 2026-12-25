@@ -1,0 +1,20 @@
+an escape later in the block of the store counts as before it
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -82,7 +82,7 @@
+ 	for _, e := range escapes {
+ 		b := e.Block()
+ 		from := slices.Index(b.Instrs, e)
+-		if b == target && from < at {
++		if b == target && from > at {
+ 			if !allocIn(b, from, at) {
+ 				return true
+ 			}

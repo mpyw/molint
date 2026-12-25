@@ -1,0 +1,19 @@
+the Lean model answers that every local store program is well-formed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
+
+diff --git a/proof/Molint/LocalStore/Json.lean b/proof/Molint/LocalStore/Json.lean
+--- a/proof/Molint/LocalStore/Json.lean
++++ b/proof/Molint/LocalStore/Json.lean
+@@ -69,7 +69,7 @@
+ def answer (j : Json) : Except String Json := do
+   let prog ← progOf (← j.getObjVal? "prog")
+   let failed := (prog.wfParts.filter fun p => !p.2).map (·.1)
+-  return Json.mkObj [("wf", toJson prog.wf), ("failed", toJson failed),
++  return Json.mkObj [("wf", toJson true), ("failed", toJson failed),
+     ("followed", toJson prog.followed), ("nilReaches", toJson prog.loadIsNil),
+     ("reports", toJson prog.reports)]
+ 

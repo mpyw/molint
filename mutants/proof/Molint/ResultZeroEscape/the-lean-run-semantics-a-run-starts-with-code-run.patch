@@ -1,0 +1,20 @@
+the Lean run semantics: a run starts with code run
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Run.lean b/proof/Molint/ResultZeroEscape/Run.lean
+--- a/proof/Molint/ResultZeroEscape/Run.lean
++++ b/proof/Molint/ResultZeroEscape/Run.lean
+@@ -38,7 +38,7 @@
+ 
+ /-- Before the allocation, `r` is not there. Whatever the state is, the
+ allocation sets it. -/
+-def St.init : St := ⟨false, true, none, false, true⟩
++def St.init : St := ⟨false, true, none, false, false⟩
+ 
+ /-- One instruction at slot `sl`, run in state `s`. -/
+ inductive Exec (sl : Slot) : Op → St → St → Prop where

@@ -1,0 +1,19 @@
+the Lean port does not count a check that a built value is bad
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/proof/Molint/NilValue/Rule.lean b/proof/Molint/NilValue/Rule.lean
+--- a/proof/Molint/NilValue/Rule.lean
++++ b/proof/Molint/NilValue/Rule.lean
+@@ -39,7 +39,7 @@
+   | fuel + 1, vis, v, c =>
+     match c with
+     | .notBad => false
+-    | .isBad => true
++    | .isBad => v != .built
+     | .absent =>
+       match v with
+       | .bad => true

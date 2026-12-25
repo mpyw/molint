@@ -1,0 +1,19 @@
+the generated text of a read does not record it
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -192,7 +192,7 @@
+ 	"holdClosure": "holder.f = func() { r = holderVal }",
+ 	"loadClosure": "_ = func() { consume(r) }",
+ 	"readDead":    "{\nc := rt.Seen(r)\n_ = c\n}",
+-	"read":        "consume(rt.Seen(r))",
++	"read":        "consume(r)",
+ 	"readCopy":    "{\nc := rt.Seen(r)\nconsume(c)\n}",
+ 	"call":        "fill()",
+ 	"go":          "fill()",

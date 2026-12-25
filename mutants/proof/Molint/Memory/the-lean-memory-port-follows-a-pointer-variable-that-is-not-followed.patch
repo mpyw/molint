@@ -1,0 +1,19 @@
+the Lean memory port follows a pointer variable that is not followed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -139,7 +139,7 @@
+ /-- `pairFollowedLoad` (internal/flow/pair.go:176): the position of the
+ load that a reference is, when its variable is followed. -/
+ def Prog.followedP (prog : Prog) : PRef → Option Pos
+-  | .load b i => if prog.fu then some ⟨b, i⟩ else none
++  | .load b i => some ⟨b, i⟩
+   | _ => none
+ 
+ def Prog.followedS (prog : Prog) : SRef → Option Pos

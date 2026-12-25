@@ -1,0 +1,20 @@
+the oracle's memory run reads the store before the last one
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingMatchesRuns ./internal
+
+diff --git a/proof/Molint/Memory/Run.lean b/proof/Molint/Memory/Run.lean
+--- a/proof/Molint/Memory/Run.lean
++++ b/proof/Molint/Memory/Run.lean
+@@ -93,7 +93,7 @@
+ def Prog.memU (prog : Prog) : List TEv → Option PV
+   | [] => none
+   | .allocU :: _ => some .nilC
+-  | .storeU op chk :: rest => (prog.evalP rest op).bind chk.apply
++  | .storeU _ _ :: rest => prog.memU rest
+   | _ :: rest => prog.memU rest
+ end
+ 

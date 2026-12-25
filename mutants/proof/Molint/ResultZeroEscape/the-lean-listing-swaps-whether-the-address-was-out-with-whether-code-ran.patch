@@ -1,0 +1,20 @@
+the Lean listing swaps whether the address was out with whether code ran
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -90,7 +90,7 @@
+ /-- What the reads in the states found see, each once. -/
+ def readAll (prog : Prog) (states : List State) : List Seen :=
+   (states.filterMap fun (p, s, _) =>
+-    if prog.opAt p = .read then some (p, s.zero, s.src, s.srcOut, s.quiet) else none).eraseDups
++    if prog.opAt p = .read then some (p, s.zero, s.src, s.quiet, s.srcOut) else none).eraseDups
+ 
+ /-- What the runs within the budget see at the reads of the program, and
+ whether the search was cut by its fuel with states still to follow. A cut

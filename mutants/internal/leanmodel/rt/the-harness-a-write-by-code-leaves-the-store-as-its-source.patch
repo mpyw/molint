@@ -1,0 +1,19 @@
+the harness: a write by code leaves the store as its source
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -245,7 +245,7 @@
+ }
+ 
+ // Wrote is code writing r through its address.
+-func Wrote() { cur.src = 0 }
++func Wrote() {}
+ 
+ // Code is code that may run other code, and so may write r.
+ func Code() { cur.quiet = false }

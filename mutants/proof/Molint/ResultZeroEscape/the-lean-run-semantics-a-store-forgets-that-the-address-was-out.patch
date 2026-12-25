@@ -1,0 +1,20 @@
+the Lean run semantics: a store forgets that the address was out
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -55,7 +55,7 @@
+   | .read, s => [s]
+   | .hold, s => [{ s with out := true }]
+   | .alloc, _ => [St.init]
+-  | .store z, s => [⟨s.out, z, some sl, s.out, true⟩]
++  | .store z, s => [⟨s.out, z, some sl, false, true⟩]
+   | .call, s =>
+     { s with quiet := false } ::
+       (if s.out then

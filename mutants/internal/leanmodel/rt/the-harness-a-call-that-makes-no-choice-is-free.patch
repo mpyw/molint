@@ -1,0 +1,18 @@
+the harness: a call that makes no choice is free
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -254,7 +254,6 @@
+ // counts against the budget as a choice does.
+ func Tick() {
+ 	r := cur
+-	r.calls++
+ 	if r.calls > r.limit {
+ 		panic(budget{})
+ 	}

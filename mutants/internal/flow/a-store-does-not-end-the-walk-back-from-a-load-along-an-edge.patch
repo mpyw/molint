@@ -1,0 +1,20 @@
+a store does not end the walk back from a load along an edge
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -148,7 +148,6 @@
+ 	walk = func(b *ssa.BasicBlock, end int) {
+ 		if d, ok := storeLast(a, b, end); ok {
+ 			out = append(out, d)
+-			return
+ 		}
+ 		if b == blk {
+ 			entry = true

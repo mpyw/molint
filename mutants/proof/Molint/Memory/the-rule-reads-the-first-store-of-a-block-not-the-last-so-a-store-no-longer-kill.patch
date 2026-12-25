@@ -1,0 +1,19 @@
+the rule reads the first store of a block, not the last, so a store no longer kills the zero
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -38,7 +38,7 @@
+ /-- `storeScan` with no stop (internal/flow/store.go:77): the index of the
+ last store into `v` in block `b` before event `end`. -/
+ def Prog.lastStore (prog : Prog) (v : Var) (b end_ : Nat) : Option Nat :=
+-  ((List.range end_).reverse).find? fun i => prog.stores v ⟨b, i⟩
++  (List.range end_).find? fun i => prog.stores v ⟨b, i⟩
+ 
+ /-- The `walk` of `storesUntil` (internal/flow/store.go:46), with no stop:
+ the stores into `v` that reach event `end_` of block `b`. A path is cut at

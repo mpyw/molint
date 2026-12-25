@@ -1,0 +1,21 @@
+the walk never passes the earlier load
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -237,7 +237,7 @@
+ 		for i := end - 1; i >= 0 && (!s.lok || !s.eok); i-- {
+ 			in := s.b.Instrs[i]
+ 			if in == ssa.Instruction(el) {
+-				s.passed = true
++				s.passed = false
+ 				continue
+ 			}
+ 			if !s.lok {

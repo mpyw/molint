@@ -1,0 +1,19 @@
+an allocation may be nil
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -109,7 +109,7 @@
+ func pairMayBeNil(v ssa.Value) bool {
+ 	switch v.(type) {
+ 	case *ssa.Alloc, *ssa.MakeInterface:
+-		return false
++		return true
+ 	}
+ 	return true
+ }

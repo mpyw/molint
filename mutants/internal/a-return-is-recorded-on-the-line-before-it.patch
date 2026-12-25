@@ -1,0 +1,19 @@
+a return is recorded on the line before it
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
+
+diff --git a/internal/oracle_lean_test.go b/internal/oracle_lean_test.go
+--- a/internal/oracle_lean_test.go
++++ b/internal/oracle_lean_test.go
+@@ -160,7 +160,7 @@
+ 		edits = append(edits, leanOracleEdit{at, at, fmt.Sprintf("retLine := 0; defer func() { %s(retLine, %s) }(); ", rec, strings.Join(names, ", "))})
+ 	}
+ 	for _, r := range rets {
+-		line := fset.Position(r.Pos()).Line - 2
++		line := fset.Position(r.Pos()).Line - 1
+ 		out.rets = append(out.rets, line)
+ 		off := func(p token.Pos) int { return fset.Position(p).Offset - len(prefix) }
+ 		switch {

@@ -1,0 +1,19 @@
+the memo keeps an answer that rests on a cycle
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestPropertyTracerMemo$' ./internal -rapid.checks=20000
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -123,7 +123,7 @@
+ 		}
+ 	}
+ 	delete(t.visiting, phi)
+-	if bad || t.assumed == before {
++	if bad || t.assumed == before || true {
+ 		t.decided[phi] = bad
+ 	}
+ 	return bad

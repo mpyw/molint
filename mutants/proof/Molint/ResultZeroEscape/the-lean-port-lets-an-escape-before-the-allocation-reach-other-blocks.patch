@@ -1,0 +1,19 @@
+the Lean port lets an escape before the allocation reach other blocks
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+--- a/proof/Molint/ResultZeroEscape/Rule.lean
++++ b/proof/Molint/ResultZeroEscape/Rule.lean
+@@ -101,7 +101,7 @@
+ def Prog.escapeBefore (prog : Prog) (b i : Nat) : Bool :=
+   (prog.slotsWhere Op.escapes).any fun e =>
+     (e.1 == b && decide (e.2 < i) && prog.noAlloc b (e.2 + 1) i)
+-    || (prog.noAlloc e.1 (e.2 + 1) (prog.len e.1) && prog.noAlloc b 0 i
++    || (prog.noAlloc b 0 i
+         && (prog.search prog.clearSuccs (prog.succs e.1)).contains b)
+ 
+ /-- What `checkResultZero` says of the store at slot `(b, i)`: it stores the

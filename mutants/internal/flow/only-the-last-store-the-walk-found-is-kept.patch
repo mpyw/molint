@@ -1,0 +1,20 @@
+only the last store the walk found is kept
+
+A slip in how the loads of a variable that SSA does not lift are followed:
+Tracer.followed and storesReaching, held to proof/Molint/LocalStore by
+TestLocalStoreAgreesWithLean.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
+
+diff --git a/internal/flow/store.go b/internal/flow/store.go
+--- a/internal/flow/store.go
++++ b/internal/flow/store.go
+@@ -46,7 +46,7 @@
+ 	walk = func(b *ssa.BasicBlock, end int) {
+ 		d, ok, stopped := storeScan(a, b, end, stop)
+ 		if ok {
+-			out = append(out, d)
++			out = append(out[:0], d)
+ 			return
+ 		}
+ 		if stopped {

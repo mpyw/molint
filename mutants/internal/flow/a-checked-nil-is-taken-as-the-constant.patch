@@ -1,0 +1,19 @@
+a φ checked nil is taken as the constant
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -89,7 +89,7 @@
+ func pairSettle(t *Tracer, a pairAlt) (pairAlt, bool) {
+ 	isNil, nonNil := t.checked(a.v, a.sites...)
+ 	if isNil {
+-		if _, ok := a.v.(*ssa.Phi); ok {
++		if _, ok := a.v.(*ssa.Phi); ok && false {
+ 			a.checkedNil = true
+ 		} else {
+ 			a.v = ssa.NewConst(nil, a.v.Type())

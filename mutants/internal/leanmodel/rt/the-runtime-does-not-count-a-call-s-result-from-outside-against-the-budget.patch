@@ -1,0 +1,19 @@
+the runtime does not count a call's result from outside against the budget
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -138,7 +138,7 @@
+ 
+ // Out is a call's result that the analyzer cannot see into. It is the bad
+ // value when it returns true. It counts against the budget.
+-func Out(k Kind) bool { return cur.choose(true, k) }
++func Out(k Kind) bool { return cur.choose(false, k) }
+ 
+ // In is an argument. It is the bad value when it returns true. It does not
+ // count against the budget.

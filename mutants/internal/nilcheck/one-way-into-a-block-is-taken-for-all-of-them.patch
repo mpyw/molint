@@ -1,0 +1,20 @@
+one way into a block is taken for all of them
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/nilcheck/nilcheck.go b/internal/nilcheck/nilcheck.go
+--- a/internal/nilcheck/nilcheck.go
++++ b/internal/nilcheck/nilcheck.go
+@@ -53,9 +53,6 @@
+ 		if b.Dominates(p) {
+ 			continue
+ 		}
+-		if in != nil {
+-			return nil
+-		}
+ 		in = p
+ 	}
+ 	return in

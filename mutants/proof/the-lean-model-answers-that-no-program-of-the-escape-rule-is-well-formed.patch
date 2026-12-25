@@ -1,0 +1,22 @@
+the Lean model answers that no program of the escape rule is well-formed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Every generated function is well-formed, a variable declared in a loop too, so
+the test sees an answer of false only.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/proof/Main.lean b/proof/Main.lean
+--- a/proof/Main.lean
++++ b/proof/Main.lean
+@@ -109,7 +109,7 @@
+ port must still be Go's. -/
+ def run (j : Json) : Except String Json := do
+   let prog ← progOf (← j.getObjVal? "prog")
+-  return Json.mkObj [("wf", toJson prog.wf),
++  return Json.mkObj [("wf", toJson false),
+     ("reported", toJson (prog.reported.map fun s => [s.1, s.2]))]
+ 
+ /-- `resultzeroescaperuns`: what the runs of the program within `budget`

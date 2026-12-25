@@ -1,0 +1,19 @@
+a bare return is not recorded
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingMatchesRuns ./internal
+
+diff --git a/internal/oracle_lean_test.go b/internal/oracle_lean_test.go
+--- a/internal/oracle_lean_test.go
++++ b/internal/oracle_lean_test.go
+@@ -172,7 +172,7 @@
+ 				leanOracleEdit{off(r.Results[len(r.Results)-1].End()), off(r.Results[len(r.Results)-1].End()), ")"})
+ 		case len(names) > 0:
+ 			edits = append(edits, leanOracleEdit{off(r.Pos()), off(r.Pos()),
+-				fmt.Sprintf("%s(%d, %s); ", rec, line, strings.Join(names, ", "))})
++				""})
+ 		default:
+ 			return nil, fmt.Errorf("%s: a bare return and no named results", decl.Name.Name)
+ 		}

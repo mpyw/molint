@@ -1,0 +1,20 @@
+the Lean run semantics: a use of the address that runs no code leaves it in
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -53,7 +53,7 @@
+ def Op.exec (sl : Slot) : Op → St → List St
+   | .plain, s => [s]
+   | .read, s => [s]
+-  | .hold, s => [{ s with out := true }]
++  | .hold, s => [s]
+   | .alloc, _ => [St.init]
+   | .store z, s => [⟨s.out, z, some sl, s.out, true⟩]
+   | .call, s =>

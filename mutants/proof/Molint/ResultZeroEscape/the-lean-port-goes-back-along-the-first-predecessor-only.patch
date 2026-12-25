@@ -1,0 +1,19 @@
+the Lean port goes back along the first predecessor only
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+--- a/proof/Molint/ResultZeroEscape/Rule.lean
++++ b/proof/Molint/ResultZeroEscape/Rule.lean
+@@ -48,7 +48,7 @@
+ those before a block that neither stored nor stopped. -/
+ def Prog.openPreds (prog : Prog) (q : Nat) : List Nat :=
+   match scan (prog.ops q) (prog.len q) with
+-  | .opened => prog.preds q
++  | .opened => (prog.preds q).take 1
+   | _ => []
+ 
+ /-- The store a block gives when it is entered at its end. -/

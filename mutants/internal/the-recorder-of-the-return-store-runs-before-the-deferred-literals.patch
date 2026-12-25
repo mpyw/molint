@@ -1,0 +1,19 @@
+the recorder of the return store runs before the deferred literals
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestReturnStoreMatchesRuns ./internal
+
+diff --git a/internal/oracle_returnstore_lean_test.go b/internal/oracle_returnstore_lean_test.go
+--- a/internal/oracle_returnstore_lean_test.go
++++ b/internal/oracle_returnstore_lean_test.go
+@@ -55,7 +55,7 @@
+ // what the caller gets is what `p` holds when the last deferred call is done.
+ func returnStoreOracleRecorded(src string) string {
+ 	const open = "(p *T) {\n"
+-	return strings.Replace(src, open, open+fmt.Sprintf("\tdefer func() { rt.Observe(%d, p == nil, false) }()\n", returnStoreOracleLine), 1)
++	return strings.Replace(src, "\treturn ", fmt.Sprintf("\tdefer func() { rt.Observe(%d, p == nil, false) }()\n\treturn ", returnStoreOracleLine), 1)
+ }
+ 
+ // returnStoreOracleValues is what the caller gets, over the runs of a program, as

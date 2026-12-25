@@ -1,0 +1,19 @@
+the rule takes a call that passes the address for a read
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+--- a/proof/Molint/ResultZeroEscape/Rule.lean
++++ b/proof/Molint/ResultZeroEscape/Rule.lean
+@@ -74,7 +74,7 @@
+ 
+ /-- The direct reads: the loads of `r` that are not skipped by
+ `escapeSelfCopy`. The extractor marks those `plain`. -/
+-def Prog.reads (prog : Prog) : List Slot := prog.slotsWhere (· == .read)
++def Prog.reads (prog : Prog) : List Slot := prog.slotsWhere fun o => o == .read || o == .pass
+ 
+ /-- The stores a direct read reaches (`out` of `EscapedStoresRead`). -/
+ def Prog.readStores (prog : Prog) : List Slot :=

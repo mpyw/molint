@@ -1,0 +1,23 @@
+a pair of loads already walked is walked again
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Issue #61: a load stored back in a loop brings the pair of loads back.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -63,7 +63,7 @@
+ 			// A store back of a load in a loop brings the pair of loads
+ 			// back, as a loop brings a pair of φs back.
+ 			key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
+-			if seen[key] {
++			if false && seen[key] {
+ 				return false
+ 			}
+ 			seen[key] = true

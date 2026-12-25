@@ -1,0 +1,19 @@
+the exploration tries no other choice than the first
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run 'TestNilValueMatchesRuns|TestResultZeroMatchesRuns' ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -188,7 +188,7 @@
+ 		cutShort := runOne(body)
+ 		cur = nil
+ 		// Every choice past the script has the other value to try.
+-		for i := len(script); i < len(r.taken); i++ {
++		for i := len(r.taken); i < len(r.taken); i++ {
+ 			next := append(append([]byte(nil), r.taken[:i]...), 1)
+ 			stack = append(stack, next)
+ 		}

@@ -1,0 +1,19 @@
+the Lean port keeps a u == nil on a non-φ value as it was
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+--- a/proof/Molint/Pairing/Rule.lean
++++ b/proof/Molint/Pairing/Rule.lean
+@@ -49,7 +49,7 @@
+   | .isNil =>
+     match a.ref with
+     | .phi _ => ({ a with check := .absent, flag := true }, false)
+-    | _ => ({ ref := .nilC, check := .absent, flag := a.flag }, false)
++    | _ => ({ a with check := .absent }, false)
+ 
+ /-- `pairMayBeNil`: an allocation is never nil. -/
+ def PRef.mayBeNil : PRef → Bool

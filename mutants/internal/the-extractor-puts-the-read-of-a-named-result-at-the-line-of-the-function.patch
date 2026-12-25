@@ -1,0 +1,19 @@
+the extractor puts the read of a named result at the line of the function
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_test.go b/internal/resultzero_escape_lean_test.go
+--- a/internal/resultzero_escape_lean_test.go
++++ b/internal/resultzero_escape_lean_test.go
+@@ -246,7 +246,7 @@
+ 	if load.Pos().IsValid() {
+ 		return line(load.Pos())
+ 	}
+-	if last := b.Instrs[len(b.Instrs)-1]; last.Pos().IsValid() {
++	if last := b.Instrs[len(b.Instrs)-1]; false && last.Pos().IsValid() {
+ 		return line(last.Pos())
+ 	}
+ 

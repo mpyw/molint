@@ -3,3 +3,4 @@
 go = "1.27.0"
 golangci-lint = "2.13.1"
 "github:mpyw/declscope" = "0.28.0"
+"github:mpyw/mutpatch" = "0.1.1"

@@ -1,0 +1,20 @@
+the oracle's pairing run is stopped by a nil check on a value from outside
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
+
+diff --git a/proof/Molint/Pairing/Run.lean b/proof/Molint/Pairing/Run.lean
+--- a/proof/Molint/Pairing/Run.lean
++++ b/proof/Molint/Pairing/Run.lean
+@@ -61,7 +61,7 @@
+   | .notNil, .nilChecked => Option.none
+   | .notNil, _ => some .nonNil
+   | .isNil, .nonNil => Option.none
+-  | .isNil, .unknown => some .nilChecked
++  | .isNil, .unknown => Option.none
+   | .isNil, v => some v
+ 
+ /-- One step of a run: block `blk`, entered by its `k`-th edge. -/

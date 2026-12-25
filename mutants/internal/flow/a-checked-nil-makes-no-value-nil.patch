@@ -1,0 +1,19 @@
+a φ checked nil makes no value nil
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -101,7 +101,7 @@
+ // pairBad reports whether a is bad for t, where neither value of the pair is
+ // a φ any more. A value read from a φ checked to be nil is nil when it can be.
+ func pairBad(t *Tracer, a pairAlt) bool {
+-	return t.Is(a.v, a.sites...) || a.checkedNil && pairMayBeNil(a.v)
++	return t.Is(a.v, a.sites...)
+ }
+ 
+ // pairMayBeNil reports whether v may be nil. An allocation, as in &T{}, and a

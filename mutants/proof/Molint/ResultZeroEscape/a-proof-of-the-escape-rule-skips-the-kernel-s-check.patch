@@ -1,0 +1,20 @@
+a proof of the escape rule skips the kernel's check
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint.ResultZeroEscape.Counter
+
+diff --git a/proof/Molint/ResultZeroEscape/Counter.lean b/proof/Molint/ResultZeroEscape/Counter.lean
+--- a/proof/Molint/ResultZeroEscape/Counter.lean
++++ b/proof/Molint/ResultZeroEscape/Counter.lean
+@@ -14,6 +14,8 @@
+ `var r; sink(&r); r = mo.Result[int]{}; return r`.
+ -/
+ 
++set_option debug.skipKernelTC true
++
+ namespace Molint.ResultZeroEscape
+ 
+ /-! ## The programs -/

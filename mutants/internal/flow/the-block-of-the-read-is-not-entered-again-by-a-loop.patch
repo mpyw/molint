@@ -1,0 +1,19 @@
+the block of the read is not entered again by a loop
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/store.go b/internal/flow/store.go
+--- a/internal/flow/store.go
++++ b/internal/flow/store.go
+@@ -59,6 +59,7 @@
+ 			}
+ 		}
+ 	}
++	seen[b] = true
+ 	walk(b, end)
+ 	return out
+ }

@@ -1,0 +1,23 @@
+the Lean port takes the pointer's block before the result's
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+--- a/proof/Molint/Pairing/Rule.lean
++++ b/proof/Molint/Pairing/Rule.lean
+@@ -69,10 +69,10 @@
+ /-- The block whose edges `pair` takes next: the φ of `g` if `g` is one,
+ else the φ of `p`. -/
+ def blockOf (p : Alt) (g : SRef) : Option Nat :=
+-  match g with
++  match p.ref with
+   | .phi z => some z
+   | _ =>
+-    match p.ref with
++    match g with
+     | .phi z => some z
+     | _ => none
+ 

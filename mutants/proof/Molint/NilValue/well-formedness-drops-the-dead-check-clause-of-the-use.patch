@@ -1,0 +1,17 @@
+well-formedness drops the dead-check clause of the use
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/NilValue/Model.lean b/proof/Molint/NilValue/Model.lean
+--- a/proof/Molint/NilValue/Model.lean
++++ b/proof/Molint/NilValue/Model.lean
+@@ -189,6 +189,5 @@
+   && (List.range prog.n).all (fun b => reached.contains b)
+   && prog.phis.all (Phi.wf prog bad)
+   && prog.retV.placed prog prog.ret
+-  && prog.retV.deadFree bad prog.retCheck
+ 
+ end Molint.NilValue

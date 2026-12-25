@@ -1,0 +1,20 @@
+the walk lists what its runs give and not the run it stands on
+
+A bug in the search itself, or in the statement that ties it to the runs,
+breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Oracle/Walk.lean b/proof/Molint/Oracle/Walk.lean
+--- a/proof/Molint/Oracle/Walk.lean
++++ b/proof/Molint/Oracle/Walk.lean
+@@ -28,7 +28,7 @@
+   | 0, path => ((rec path).eraseDups, !(ext path).isEmpty)
+   | fuel + 1, path =>
+     let sub := (ext path).map fun v => walk ext rec fuel (v :: path)
+-    ((rec path ++ (sub.map Prod.fst).flatten).eraseDups, sub.any Prod.snd)
++    (((sub.map Prod.fst).flatten).eraseDups, sub.any Prod.snd)
+ 
+ /-- **A value that the walk lists is read from an ok run**, whatever the
+ fuel, cut or not. -/

@@ -1,0 +1,19 @@
+the Lean port runs out of rounds
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Model.lean b/proof/Molint/ResultZeroEscape/Model.lean
+--- a/proof/Molint/ResultZeroEscape/Model.lean
++++ b/proof/Molint/ResultZeroEscape/Model.lean
+@@ -145,7 +145,7 @@
+ 
+ /-- The blocks that a path of edges from `init` reaches, `init` included. -/
+ def Prog.search (prog : Prog) (step : Nat → List Nat) (init : List Nat) : List Nat :=
+-  close prog.n step (prog.n + 1) (closeStep prog.n step init)
++  close prog.n step 1 (closeStep prog.n step init)
+ 
+ /-- The model's well-formedness check. The generator tests it on every
+ program of the shape the theorems cover, and every theorem that reads a

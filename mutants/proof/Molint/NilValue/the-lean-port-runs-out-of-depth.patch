@@ -1,0 +1,19 @@
+the Lean port runs out of depth
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/proof/Molint/NilValue/Rule.lean b/proof/Molint/NilValue/Rule.lean
+--- a/proof/Molint/NilValue/Rule.lean
++++ b/proof/Molint/NilValue/Rule.lean
+@@ -53,7 +53,7 @@
+           | some ph => ph.ops.any fun op => prog.isBadGo fuel (id :: vis) op.val op.check
+ 
+ /-- Enough depth: each φ-node judged on the way down is a new one. -/
+-def Prog.fuel (prog : Prog) : Nat := prog.phis.length + 2
++def Prog.fuel (prog : Prog) : Nat := 2
+ 
+ /-- What a rule that reads a bad value says of the use of `prog`: the value
+ judged at the site, where `retCheck` is what the branches on the way say. -/

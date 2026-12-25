@@ -1,0 +1,22 @@
+the block is the pointer's before the result's
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -35,9 +35,9 @@
+ 		return false
+ 	}
+ 	var blk *ssa.BasicBlock
+-	if phi, ok := g.v.(*ssa.Phi); ok {
++	if phi, ok := p.v.(*ssa.Phi); ok {
+ 		blk = phi.Block()
+-	} else if phi, ok := p.v.(*ssa.Phi); ok {
++	} else if phi, ok := g.v.(*ssa.Phi); ok {
+ 		blk = phi.Block()
+ 	}
+ 	if blk != nil {

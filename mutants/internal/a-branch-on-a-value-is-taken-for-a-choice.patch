@@ -1,0 +1,19 @@
+a branch on a value is taken for a choice
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
+
+diff --git a/internal/oracle_family_lean_test.go b/internal/oracle_family_lean_test.go
+--- a/internal/oracle_family_lean_test.go
++++ b/internal/oracle_family_lean_test.go
+@@ -172,7 +172,7 @@
+ 				// A branch on anything but the choice sources `cond()` may relate
+ 				// to another branch or to a value, which the model leaves free.
+ 				if call, ok := in.Cond.(*ssa.Call); !ok || call.Call.StaticCallee() == nil || call.Call.StaticCallee().Name() != "cond" {
+-					info.checked = true
++					info.checked = false
+ 				}
+ 			}
+ 		}

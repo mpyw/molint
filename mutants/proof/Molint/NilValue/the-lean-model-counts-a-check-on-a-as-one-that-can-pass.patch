@@ -1,0 +1,19 @@
+the Lean model counts a check on a φ as one that can pass
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/proof/Molint/NilValue/Model.lean b/proof/Molint/NilValue/Model.lean
+--- a/proof/Molint/NilValue/Model.lean
++++ b/proof/Molint/NilValue/Model.lean
+@@ -158,7 +158,7 @@
+   | .bad => true
+   | .out => true
+   | .built => false
+-  | .phi j => bad.contains j
++  | .phi _ => true
+ 
+ /-- A check that `v == bad` held, on a value that no run makes bad, cannot
+ pass. The rule does not read that (the gap `dead_check_unsound` shows). -/

@@ -1,0 +1,20 @@
+the search follows a visit that is over the budget
+
+A bug in the search itself, or in the statement that ties it to the runs,
+breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Oracle/Runs.lean b/proof/Molint/Oracle/Runs.lean
+--- a/proof/Molint/Oracle/Runs.lean
++++ b/proof/Molint/Oracle/Runs.lean
+@@ -42,7 +42,7 @@
+ def runs (here : List V → Nat) (blk : V → Nat) (leaving : Nat → List V) (cost : List Nat)
+     (budget : Nat) (rec : List V → List O) (fuel : Nat) : List O × Bool :=
+   if spent blk cost [] ≤ budget then
+-    walk (fun path => (leaving (here path)).filter fun v => decide (spent blk cost (v :: path) ≤ budget))
++    walk (fun path => (leaving (here path)).filter fun v => true)
+       rec fuel []
+   else ([], false)
+ 

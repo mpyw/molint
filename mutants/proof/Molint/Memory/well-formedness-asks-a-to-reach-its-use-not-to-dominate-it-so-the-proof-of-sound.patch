@@ -1,0 +1,19 @@
+well-formedness asks a φ to reach its use, not to dominate it, so the proof of soundness breaks
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Memory/Wf.lean b/proof/Molint/Memory/Wf.lean
+--- a/proof/Molint/Memory/Wf.lean
++++ b/proof/Molint/Memory/Wf.lean
+@@ -82,7 +82,7 @@
+ 
+ /-- A pointer operand read at event `j` of block `b0` is placed. -/
+ def PRef.placedAt (prog : Prog) (b0 j : Nat) : PRef → Bool
+-  | .phi z => prog.hasU z && prog.dominates z b0
++  | .phi z => prog.hasU z && prog.reaches z b0
+   | .load b i =>
+     prog.eventAt ⟨b, i⟩ == some .loadU && prog.dominates b b0 && (b != b0 || decide (i < j))
+   | _ => true

@@ -1,0 +1,19 @@
+a comparison with nil on the left is not read
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/nilcheck/nilcheck.go b/internal/nilcheck/nilcheck.go
+--- a/internal/nilcheck/nilcheck.go
++++ b/internal/nilcheck/nilcheck.go
+@@ -81,7 +81,7 @@
+ 	if !ok || (cmp.Op != token.EQL && cmp.Op != token.NEQ) {
+ 		return Unknown
+ 	}
+-	if (cmp.X != v || !isNil(cmp.Y)) && (cmp.Y != v || !isNil(cmp.X)) {
++	if (cmp.X != v || !isNil(cmp.Y)) {
+ 		return Unknown
+ 	}
+ 	if (cmp.Op == token.EQL) == (to == from.Succs[0]) {

@@ -1,0 +1,19 @@
+the rule's bad operand takes a value from outside for nil
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/LocalStore/Rule.lean b/proof/Molint/LocalStore/Rule.lean
+--- a/proof/Molint/LocalStore/Rule.lean
++++ b/proof/Molint/LocalStore/Rule.lean
+@@ -81,7 +81,7 @@
+ def Op.isBad (op : Op) : Check → Bool
+   | .notNil => false
+   | .isNil => true
+-  | .absent => op == .nilC
++  | .absent => op != .built
+ 
+ /-- A store that brings a nil value: the `Alloc`, whose zero is the nil
+ constant, or a store whose operand `Is` calls nil. -/

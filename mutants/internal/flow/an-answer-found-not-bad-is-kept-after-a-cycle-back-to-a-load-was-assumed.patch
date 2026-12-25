@@ -1,0 +1,18 @@
+an answer found not bad is kept after a cycle back to a load was assumed
+
+Issue #61: a load stored back in a loop reaches itself through its stores. The
+fixtures of testdata/src/returnnilpair and returnnil hold it.
+
+Check: go test -count=1 -run 'TestAnalyzer$' .
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -142,7 +142,6 @@
+ func (t *Tracer) load(a *ssa.Alloc, load ssa.Instruction) bool {
+ 	key := tracerLoad{a, load}
+ 	if t.loading[key] {
+-		t.assumed++
+ 		return false
+ 	}
+ 	if t.loading == nil {

@@ -1,0 +1,21 @@
+a path that enters the φ's block brings nothing
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -163,7 +163,7 @@
+ 	}
+ 	b := load.Block()
+ 	walk(b, slices.Index(b.Instrs, ssa.Instruction(load)))
+-	if entry {
++	if entry && false {
+ 		pred := blk.Preds[k]
+ 		out = append(out, storesBefore(a, pred, len(pred.Instrs))...)
+ 	}

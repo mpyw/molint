@@ -1,0 +1,19 @@
+a φ is not followed
+
+The nil value rule. internal/flow/tracer.go is the rule, and the test holds it
+to proof/Molint/NilValue on generated functions.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -116,7 +116,7 @@
+ 	before := t.assumed
+ 	bad := false
+ 	b := phi.Block()
+-	for i, e := range phi.Edges {
++	for i, e := range phi.Edges[:0] {
+ 		if t.Is(e, siteEdge(b.Preds[i], b)) {
+ 			bad = true
+ 			break

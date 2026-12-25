@@ -1,0 +1,20 @@
+the Lean search lets a run make one choice more than the budget
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -75,7 +75,7 @@
+ the run goes on to a slot that follows. -/
+ def Prog.succ (prog : Prog) (cost : List (List Nat)) (budget : Nat) : State → List State
+   | (p, s, k) =>
+-    if k + costAt cost p ≤ budget then
++    if k ≤ budget then
+       ((prog.opAt p).exec p s).flatMap fun t =>
+         (prog.nexts p).map fun q => (q, t, k + costAt cost p)
+     else []

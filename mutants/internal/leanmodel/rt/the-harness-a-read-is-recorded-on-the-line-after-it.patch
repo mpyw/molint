@@ -1,0 +1,19 @@
+the harness: a read is recorded on the line after it
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -265,7 +265,7 @@
+ func Seen[T comparable](v T) T {
+ 	r := cur
+ 	var zero T
+-	r.reads[Read{Line: line(2) - r.base, Zero: v == zero, Src: r.src, SrcOut: r.srcOut, Quiet: r.quiet}] = true
++	r.reads[Read{Line: line(2) - r.base + 1, Zero: v == zero, Src: r.src, SrcOut: r.srcOut, Quiet: r.quiet}] = true
+ 
+ 	return v
+ }

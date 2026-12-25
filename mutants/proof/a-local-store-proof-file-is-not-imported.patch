@@ -1,0 +1,19 @@
+a local store proof file is not imported
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint
+
+diff --git a/proof/Molint.lean b/proof/Molint.lean
+--- a/proof/Molint.lean
++++ b/proof/Molint.lean
+@@ -11,7 +11,6 @@
+ import Molint.LocalStore.Walk
+ import Molint.LocalStore.Theorems
+ import Molint.LocalStore.Silent
+-import Molint.LocalStore.Counter
+ import Molint.LocalStore.Json
+ import Molint.LocalStore.Runs
+ import Molint.LocalStore.RunsTheorems

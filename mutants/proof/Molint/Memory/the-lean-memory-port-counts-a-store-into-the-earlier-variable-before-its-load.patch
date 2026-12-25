@@ -1,0 +1,19 @@
+the Lean memory port counts a store into the earlier variable before its load
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -210,7 +210,7 @@
+     else if (⟨b, i⟩ : Pos) = el then prog.scanState la ea el b { s with passed := true } i
+     else
+       let s1 := if s.ld.isNone && prog.stores la ⟨b, i⟩ then { s with ld := some ⟨b, i⟩ } else s
+-      let s2 := if s1.passed && s1.ed.isNone && prog.stores ea ⟨b, i⟩
++      let s2 := if s1.ed.isNone && prog.stores ea ⟨b, i⟩
+         then { s1 with ed := some ⟨b, i⟩ } else s1
+       prog.scanState la ea el b s2 i
+ 
