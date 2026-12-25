@@ -78,7 +78,7 @@ theorem escape_unsound (esc : Escape) (h : esc.followed = false) :
   refine ⟨by cases esc <;> simp_all [escProg, Prog.followAllReports, Prog.loadIsNil,
     Prog.storesReaching, Prog.storesWalk, Prog.lastStore, Prog.badAt, Prog.eventAt, Prog.events,
     Event.stores, Op.isBad, Escape.followed],
-    Prog.silent_unfollowed (by cases esc <;> simp_all [Prog.followed, escProg, Escape.followed]), ?_⟩
+    by cases esc <;> simp_all [Prog.reports, Prog.followed, escProg, Escape.followed], ?_⟩
   intro path hr
   rw [Prog.returns_single (by simp [escProg, Prog.preds]) rfl] at hr
   obtain ⟨-, v, hv, hrep⟩ := hr
@@ -103,7 +103,7 @@ theorem escaped_nil_missed (esc : Escape) (h : esc.followed = false) :
       ∃ path, (missedProg esc).Returns path := by
   have hf : (missedProg esc).followed = false := by
     cases esc <;> simp_all [Prog.followed, missedProg, Escape.followed]
-  refine ⟨?_, Prog.silent_unfollowed hf, [0], .start, rfl, .nilC, ?_, rfl⟩
+  refine ⟨?_, by simp [Prog.reports, hf], [0], .start, rfl, .nilC, ?_, rfl⟩
   · cases esc with
     | noEscape => simp [Escape.followed] at h
     | loadsOnly => simp [Escape.followed] at h

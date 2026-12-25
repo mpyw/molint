@@ -438,14 +438,11 @@ control --lean "the Lean model answers that every local store program is well-fo
     's/\("wf", toJson prog\.wf\)/("wf", toJson true)/' \
     "${lsdiff[@]}"
 # The return store: a return is judged on the value it stores.
-retstorediff=(go test -tags leanmodel -count=1 -run TestReturnStoreAgreesWithLean ./internal)
+retstore=(go test -count=1 -run TestReturnStoreJudgesTheStoredValue ./internal)
 
 control "a return is judged on the value it loads, not the one it stores" internal/flow/return.go \
     's/return in\.Val/return v/' \
-    "${retstorediff[@]}"
-control --lean "the Lean rule reports a stored value from outside" proof/Molint/ReturnStore/Rule.lean \
-    's/prog\.stored == \.nilC/prog.stored != .lit/' \
-    "${retstorediff[@]}"
+    "${retstore[@]}"
 
 # The rule over loads and stores (proof/Molint/Memory). Each bug is a slip in
 # the walks of internal/flow/pair.go and store.go, and the differential test
@@ -587,9 +584,6 @@ control "unwrap-nil judges its value with no point" internal/unwrapnil.go \
 
 # The proofs. Each bug builds the model but breaks a theorem, which
 # verify.sh must see.
-control "the return store's rule reports a value from outside" proof/Molint/ReturnStore/Rule.lean \
-    's/prog\.stored == \.nilC/prog.stored != .lit/' \
-    ./proof/verify.sh
 control "the rule's bad pointer drops the allocation test" proof/Molint/Pairing/Rule.lean \
     's/a\.ref == \.nilC \|\| \(a\.flag && a\.ref\.mayBeNil\)/a.ref == .nilC || a.flag/' \
     ./proof/verify.sh
@@ -765,12 +759,6 @@ pairorc=(go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
 memorc=(go test -tags leanmodel -count=1 -run TestMemoryPairingMatchesRuns ./internal)
 nvorc=(go test -tags leanmodel -count=1 -run 'TestNilValueMatchesRuns|TestResultZeroMatchesRuns' ./internal)
 
-control --lean "the oracle's return store never returns a nil that a deferred literal took from outside" proof/Molint/ReturnStore/Run.lean \
-    's/\| \.setsOut, _ => \[\.nilOut, \.nonNil\]/| .setsOut, _ => [.nonNil]/' \
-    "${rsorc[@]}"
-control --lean "the oracle's return store runs the deferred literals in reverse" proof/Molint/ReturnStore/Run.lean \
-    's/\| e :: es, v => \(e\.apply v\)\.flatMap \(applyAll es\)/| e :: es, v => (applyAll es v).flatMap e.apply/' \
-    "${rsorc[@]}"
 control --lean "the oracle's pairing run is stopped by a nil check on a value from outside" proof/Molint/Pairing/Run.lean \
     's/\| \.isNil, \.unknown => some \.nilChecked/| .isNil, .unknown => Option.none/' \
     "${pairorc[@]}"
@@ -798,9 +786,6 @@ control "the walk lists what its runs give and not the run it stands on" proof/M
 control "the search follows a visit that is over the budget" proof/Molint/Oracle/Runs.lean \
     's/\.filter fun v => decide \(spent blk cost \(v :: path\) ≤ budget\)/.filter fun v => true/' \
     ./proof/verify.sh
-control "the values of the return store leave out the deferred literals" proof/Molint/ReturnStore/Runs.lean \
-    's/prog\.stored\.vals\.flatMap \(applyAll prog\.deferred\)/prog.stored.vals/' \
-    ./proof/verify.sh
 
 # The harness: the runtime and the code that makes a generated function
 # ready to run. Each bug builds, and changes what a real run hands back.
@@ -823,7 +808,7 @@ control "a branch on a value is taken for a choice" internal/oracle_family_lean_
     's/\t\t\t\t\tinfo\.checked = true/\t\t\t\t\tinfo.checked = false/' \
     "${pairorc[@]}"
 control "the recorder of the return store runs before the deferred literals" internal/oracle_returnstore_lean_test.go \
-    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", leanReturnStoreOracleLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", leanReturnStoreOracleLine), 1)/' \
+    's/return strings\.Replace\(src, open, open\+fmt\.Sprintf\("\\tdefer func\(\) \{ rt\.Observe\(%d, p == nil, false\) \}\(\)\\n", returnStoreOracleLine\), 1\)/return strings.Replace(src, "\\treturn ", fmt.Sprintf("\\tdefer func() { rt.Observe(%d, p == nil, false) }()\\n\\treturn ", returnStoreOracleLine), 1)/' \
     "${rsorc[@]}"
 
 # The oracle of the local store rule (TestLocalStoreMatchesRuns). The run

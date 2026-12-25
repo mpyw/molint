@@ -1,12 +1,11 @@
 import Molint.ResultZeroEscape.Theorems
 
 /-!
-# Examples, and the rules that were rejected
+# The rules that were rejected
 
-Each documented row of "After the address escapes" in design/rules.md is a
-program here, and a theorem says what the rule reports on it. The three
-rules that design/implementation.md rejects are rules of their own, and each
-has a program that breaks a claim. They are the reason a claim is worded as
+The three rules that design/implementation.md rejects are rules of their own
+here, and each has a program that breaks a claim. The documented rows of "After
+the address escapes" in design/rules.md are fixtures in testdata/src/resultzero. They are the reason a claim is worded as
 it is: a rule that reports more, or stops less, is wrong in a way a theorem
 shows.
 
@@ -17,43 +16,15 @@ predecessors. `[alloc, pass, store true, read, plain]` is
 
 namespace Molint.ResultZeroEscape
 
-/-! ## The documented rows -/
-
-/-- `var r mo.Result[int]; sink(&r); r = mo.Result[int]{}; return r` -/
-def sinkThenZero : Prog := ⟨[⟨[.alloc, .pass, .store true, .read, .plain], []⟩]⟩
-
-theorem sinkThenZero_reported : sinkThenZero.reported = [(0, 2)] := by decide
-
-/-- `sink(&r); r = mo.Result[int]{}; x := 1; _ = x; return r` -/
-def zeroThenArithmetic : Prog :=
-  ⟨[⟨[.alloc, .pass, .store true, .plain, .plain, .read, .plain], []⟩]⟩
-
-theorem zeroThenArithmetic_reported : zeroThenArithmetic.reported = [(0, 2)] := by decide
+/-! ## The programs -/
 
 /-- `r := mo.Result[int]{}; json.Unmarshal(data, &r); return r`: the store
 comes before the escape. -/
 def initThenDecode : Prog := ⟨[⟨[.alloc, .store true, .pass, .read, .plain], []⟩]⟩
 
-theorem initThenDecode_silent : initThenDecode.reported = [] := by decide
-
-/-- `r = mo.Result[int]{}; holder.p = &r; return r`: nothing runs on the way
-to the read, and the store still comes before the escape. -/
-def zeroThenHold : Prog := ⟨[⟨[.alloc, .store true, .hold, .read, .plain], []⟩]⟩
-
-theorem zeroThenHold_silent : zeroThenHold.reported = [] := by decide
-
 /-- `holder.p = &r; r = mo.Result[int]{}; fill(); return r`: `fill` may write
 `r` through `holder.p`. -/
 def heldThenCall : Prog := ⟨[⟨[.alloc, .hold, .store true, .call, .read, .plain], []⟩]⟩
-
-theorem heldThenCall_silent : heldThenCall.reported = [] := by decide
-
-/-- `sink(&r); r = mo.Result[int]{}; r = mo.Ok(1); return r`: the second
-store replaces the zero. -/
-def zeroThenOverwrite : Prog :=
-  ⟨[⟨[.alloc, .pass, .store true, .store false, .read, .plain], []⟩]⟩
-
-theorem zeroThenOverwrite_silent : zeroThenOverwrite.reported = [] := by decide
 
 /-- One path that reaches the read with no call is enough:
 `sink(&r); r = zero; if c { fill() }; return r`. -/
@@ -61,40 +32,6 @@ def onePathIsEnough : Prog :=
   ⟨[⟨[.alloc, .pass, .store true, .plain], []⟩,
     ⟨[.call, .plain], [0]⟩,
     ⟨[.read, .plain], [0, 1]⟩]⟩
-
-theorem onePathIsEnough_reported : onePathIsEnough.reported = [(0, 2)] := by decide
-
-/-- The escape on one path before the store is enough:
-`if c { sink(&r) }; r = zero; return r`. -/
-def escapeOnOnePath : Prog :=
-  ⟨[⟨[.alloc, .plain], []⟩,
-    ⟨[.pass, .plain], [0]⟩,
-    ⟨[.store true, .read, .plain], [0, 1]⟩]⟩
-
-theorem escapeOnOnePath_reported : escapeOnOnePath.reported = [(2, 0)] := by decide
-
-/-- `for _, d := range ds { r = zero; json.Unmarshal(d, &r); use(r) }`: the
-call is on the way, in each round. -/
-def resetInLoop : Prog :=
-  ⟨[⟨[.alloc, .plain], []⟩,
-    ⟨[.store true, .pass, .read, .plain], [0, 1]⟩]⟩
-
-theorem resetInLoop_silent : resetInLoop.reported = [] := by decide
-
-/-- The deferred literal case: `defer func() { r = mo.Ok(1) }(); r = zero;
-return r`, with `r` a named result. The closure holds `&r`, the `defer`
-runs code, and `return r` loads `r` (a load that only feeds the store back
-is no read), stores it back, runs the deferred calls, and loads again. -/
-def deferRewrites : Prog :=
-  ⟨[⟨[.alloc, .hold, .call, .store true, .plain, .store false, .call, .read, .plain], []⟩]⟩
-
-theorem deferRewrites_silent : deferRewrites.reported = [] := by decide
-
-/-- Two stores: only the second one reaches the read, and it is the zero. -/
-def twoZeroes : Prog :=
-  ⟨[⟨[.alloc, .pass, .store true, .store true, .read, .plain], []⟩]⟩
-
-theorem twoZeroes_reported : twoZeroes.reported = [(0, 3)] := by decide
 
 /-! ## Rule 1: report every zero stored into a variable whose address escapes
 
@@ -203,16 +140,6 @@ def declaredInLoop : Prog :=
     ⟨[.alloc, .store true, .hold, .read], [0, 1]⟩]⟩
 
 theorem declaredInLoop_wf : declaredInLoop.wf = true := by decide
-
-theorem declaredInLoop_silent : declaredInLoop.reported = [] := by decide
-
-/-- `for { var r; holder.p = &r; r = zero; use(r) }`: the round's own escape
-comes before the store. -/
-def holdThenZeroInLoop : Prog :=
-  ⟨[⟨[.plain], []⟩,
-    ⟨[.alloc, .hold, .store true, .read], [0, 1]⟩]⟩
-
-theorem holdThenZeroInLoop_reported : holdThenZeroInLoop.reported = [(1, 2)] := by decide
 
 /-- The former `escapeBefore`, which counts an escape from which the store's
 block is reached, whatever allocation is on the way. -/

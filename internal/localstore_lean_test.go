@@ -560,8 +560,8 @@ func leanLocalStoreCollect(t *testing.T, sink *leanLocalStoreSink, sources map[s
 	return cases, skipped
 }
 
-// leanLocalStoreFixedCases holds the analyzer to what the theorems of Counter.lean and
-// Witness.lean say of their programs, as Go functions.
+// leanLocalStoreFixedCases holds the analyzer to what the theorems of Counter.lean
+// say of their programs, as Go functions, and to the verdict on the others.
 func leanLocalStoreFixedCases(t *testing.T, cases []*leanLocalStoreCase) {
 	t.Helper()
 	want := make(map[string]bool)

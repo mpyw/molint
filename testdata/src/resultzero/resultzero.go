@@ -429,6 +429,15 @@ func EscapedThenOverwrite() mo.Result[int] {
 	return r
 }
 
+// Two zeros: only the second one reaches the read.
+func EscapedThenZeroTwice() mo.Result[int] {
+	var r mo.Result[int]
+	sink(&r)
+	r = mo.Result[int]{}
+	r = mo.Result[int]{} // want `^a zero mo\.Result\[int\] is Ok with a zero value; build it with mo\.Ok or mo\.Err \[result-zero\]$`
+	return r
+}
+
 // A known miss: a read through another pointer is not a direct read.
 func EscapedReadThroughPointer() mo.Result[int] {
 	var r mo.Result[int]
