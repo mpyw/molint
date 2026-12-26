@@ -1,0 +1,20 @@
+the generator draws no map operation, so the floor of its kind fails
+
+The generator must keep making each shape that the test names. A floor that
+nothing can fail proves nothing, so each seeded generator is held to it.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..bc3a49f59f0d 100644
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -351,7 +351,7 @@
+ 	name   string
+ 	weight int
+ }{
+-	{"plain", 2}, {"field", 1}, {"len", 1}, {"append", 1}, {"mapop", 1},
++	{"plain", 2}, {"field", 1}, {"len", 1}, {"append", 1}, {"mapop", 0},
+ 	{"hold", 3}, {"holdClosure", 2}, {"loadClosure", 1}, {"readDead", 2},
+ 	{"read", 2}, {"readCopy", 1},
+ 	{"call", 3}, {"go", 1}, {"defer", 1}, {"send", 1}, {"recv", 1}, {"select", 1},

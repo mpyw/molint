@@ -1,0 +1,21 @@
+a local store proof skips the kernel's check
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint.LocalStore.Counter
+
+diff --git a/proof/Molint/LocalStore/Counter.lean b/proof/Molint/LocalStore/Counter.lean
+index 9c933a6054f4..2989e1c03696 100644
+--- a/proof/Molint/LocalStore/Counter.lean
++++ b/proof/Molint/LocalStore/Counter.lean
+@@ -25,6 +25,8 @@
+ These theorems replace the former specs `local_store_escape` and
+ `local_store_last`, written in FSL and removed from the repository.
+ -/
++
++set_option debug.skipKernelTC true
+ 
+ namespace Molint.LocalStore
+ 

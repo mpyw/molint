@@ -1,0 +1,20 @@
+a proof file of the escape rule is not imported
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint
+
+diff --git a/proof/Molint.lean b/proof/Molint.lean
+index a612bde9414f..c5c7764cefac 100644
+--- a/proof/Molint.lean
++++ b/proof/Molint.lean
+@@ -74,7 +74,6 @@
+ import Molint.ResultZeroEscape.Complete
+ import Molint.ResultZeroEscape.Sound
+ import Molint.ResultZeroEscape.Theorems
+-import Molint.ResultZeroEscape.Counter
+ import Molint.ResultZeroEscape.Runs
+ import Molint.ResultZeroEscape.RunsTheorems
+ import Molint.ResultZeroEscape.Json

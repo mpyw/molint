@@ -1,0 +1,21 @@
+the walk goes back along the first predecessor only
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/store.go b/internal/flow/store.go
+index 5e027da2f8cd..468492881d91 100644
+--- a/internal/flow/store.go
++++ b/internal/flow/store.go
+@@ -52,7 +52,7 @@
+ 		if stopped {
+ 			return
+ 		}
+-		for _, p := range b.Preds {
++		for _, p := range b.Preds[:min(1, len(b.Preds))] {
+ 			if !seen[p] {
+ 				seen[p] = true
+ 				walk(p, len(p.Instrs))

@@ -1,0 +1,20 @@
+a bad pointer from outside is not noted
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run 'TestNilValueMatchesRuns|TestResultZeroMatchesRuns' ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..029816748357 100644
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -123,7 +123,7 @@
+ 	}
+ 	switch k {
+ 	case Ptr:
+-		r.taintP = true
++		r.taintP = false
+ 	case Sec:
+ 		r.taintS = true
+ 	case Ctl:

@@ -1,0 +1,21 @@
+the Lean run semantics: the end of a block goes to its first successor only
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Runs.lean b/proof/Molint/ResultZeroEscape/Runs.lean
+index c0e4b5ef0308..91497be96624 100644
+--- a/proof/Molint/ResultZeroEscape/Runs.lean
++++ b/proof/Molint/ResultZeroEscape/Runs.lean
+@@ -68,7 +68,7 @@
+ /-- The slots that follow `p` (`Next`). -/
+ def Prog.nexts (prog : Prog) (p : Slot) : List Slot :=
+   if p.2 < prog.len p.1 then [(p.1, p.2 + 1)]
+-  else if p.2 = prog.len p.1 then (prog.succs p.1).map fun c => (c, 0)
++  else if p.2 = prog.len p.1 then ((prog.succs p.1).take 1).map fun c => (c, 0)
+   else []
+ 
+ /-- The states that follow `s` within the budget: the instruction runs, and

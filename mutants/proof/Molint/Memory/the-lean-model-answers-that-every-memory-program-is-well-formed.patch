@@ -1,0 +1,20 @@
+the Lean model answers that every memory program is well-formed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Memory/Json.lean b/proof/Molint/Memory/Json.lean
+index 358354bc371f..b5be71cd7689 100644
+--- a/proof/Molint/Memory/Json.lean
++++ b/proof/Molint/Memory/Json.lean
+@@ -91,7 +91,7 @@
+ def memory (j : Json) : Except String Json := do
+   let prog ← progOf (← j.getObjVal? "prog")
+   let parts := Json.mkObj (prog.wfParts.map fun (name, ok) => (name, toJson ok))
+-  let base := [("wf", toJson prog.wf), ("parts", parts), ("reports", toJson prog.reports)]
++  let base := [("wf", toJson true), ("parts", parts), ("reports", toJson prog.reports)]
+   match j.getObjValAs? Nat "depth" with
+   | .ok d => return Json.mkObj (base ++ [("found", toJson (prog.search d [] ))])
+   | .error _ => return Json.mkObj base

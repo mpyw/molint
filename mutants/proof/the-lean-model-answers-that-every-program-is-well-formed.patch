@@ -1,0 +1,20 @@
+the Lean model answers that every program is well-formed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/proof/Main.lean b/proof/Main.lean
+index 8a9a1d445eed..86935a3de080 100644
+--- a/proof/Main.lean
++++ b/proof/Main.lean
+@@ -63,7 +63,7 @@
+ the theorems say nothing of it, but the port must still be Go's. -/
+ def pairing (j : Json) : Except String Json := do
+   let prog ← progOf (← j.getObjVal? "prog")
+-  let wf := prog.wf
++  let wf := true
+   return Json.mkObj [("wf", toJson wf), ("reports", toJson prog.reports)]
+ 
+ /-- `pairingruns`: the pairs of values that the runs of the program within

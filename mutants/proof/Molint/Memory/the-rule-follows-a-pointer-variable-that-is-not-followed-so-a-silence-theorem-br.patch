@@ -1,0 +1,20 @@
+the rule follows a pointer variable that is not followed, so a silence theorem breaks
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..04f14db13a28 100644
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -139,7 +139,7 @@
+ /-- `pairFollowedLoad` (internal/flow/pair.go:176): the position of the
+ load that a reference is, when its variable is followed. -/
+ def Prog.followedP (prog : Prog) : PRef → Option Pos
+-  | .load b i => if prog.fu then some ⟨b, i⟩ else none
++  | .load b i => some ⟨b, i⟩
+   | _ => none
+ 
+ def Prog.followedS (prog : Prog) : SRef → Option Pos

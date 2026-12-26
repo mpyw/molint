@@ -1,0 +1,20 @@
+a memory proof file is not imported
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint
+
+diff --git a/proof/Molint.lean b/proof/Molint.lean
+index a612bde9414f..22aab0401bf3 100644
+--- a/proof/Molint.lean
++++ b/proof/Molint.lean
+@@ -39,7 +39,6 @@
+ import Molint.Memory.Json
+ import Molint.Memory.Search
+ import Molint.Memory.Counter
+-import Molint.Memory.Silent
+ import Molint.Memory.CounterLoop
+ import Molint.Memory.Trace
+ import Molint.Memory.CounterWf

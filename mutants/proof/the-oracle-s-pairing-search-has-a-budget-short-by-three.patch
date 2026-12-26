@@ -1,0 +1,21 @@
+the oracle's pairing search has a budget short by three
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
+
+diff --git a/proof/Main.lean b/proof/Main.lean
+index 8a9a1d445eed..0c31beaf2969 100644
+--- a/proof/Main.lean
++++ b/proof/Main.lean
+@@ -74,7 +74,7 @@
+   let cost ← j.getObjValAs? (List Nat) "cost"
+   let budget ← j.getObjValAs? Nat "budget"
+   let fuel ← j.getObjValAs? Nat "fuel"
+-  let (found, cut) := prog.runs cost budget fuel
++  let (found, cut) := prog.runs cost (budget - 3) fuel
+   return Json.mkObj [("cut", toJson cut), ("pairs", toJson (found.map fun (p, s) => [p.name, s.name]))]
+ 
+ namespace RZEscape

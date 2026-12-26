@@ -1,0 +1,21 @@
+a channel receive does not stop the walk
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..78e5c302e73c 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -117,7 +117,7 @@
+ 		b, ok := in.Call.Value.(*ssa.Builtin)
+ 		return !ok || !escapePlainBuiltin(b.Name())
+ 	case *ssa.UnOp:
+-		return in.Op == token.ARROW
++		return in.Op == token.ARROW && false
+ 	case *ssa.Store:
+ 		return escapeMayAlias(a, in.Addr)
+ 	case *ssa.Alloc, *ssa.BinOp, *ssa.ChangeInterface, *ssa.ChangeType,

@@ -1,0 +1,20 @@
+the rule counts a built value as bad
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/NilValue/Rule.lean b/proof/Molint/NilValue/Rule.lean
+index 684950388929..87e89b4e9bea 100644
+--- a/proof/Molint/NilValue/Rule.lean
++++ b/proof/Molint/NilValue/Rule.lean
+@@ -43,7 +43,7 @@
+     | .absent =>
+       match v with
+       | .bad => true
+-      | .built => false
++      | .built => true
+       | .out => false
+       | .phi id =>
+         if id ∈ vis then false

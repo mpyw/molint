@@ -1,0 +1,20 @@
+the generated store does not say whether the address was out
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..dd8a16eca0a2 100644
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -206,7 +206,7 @@
+ 	"pass":        "sink(&r)",
+ 	"goPass":      "sink(&r)",
+ 	"deferPass":   "sink(&r)",
+-	"storeZero":   "r = mo.Result[int]{}; rt.Store(out())",
++	"storeZero":   "r = mo.Result[int]{}; rt.Store(false)",
+ 	"storeOk":     "r = okR(); rt.Store(out())",
+ 	"storeErr":    "r = errR(); rt.Store(out())",
+ 	"storeCall":   "r = compute(); rt.Store(out())",

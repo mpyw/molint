@@ -138,7 +138,7 @@ A case for "maybe" or "can't tell", such as a value from outside, must make the 
 
 The generator varies every input the rule branches on: the shape of the graph, loops, nest depth, each check, each constant, and operands from outside. It has a floor that fails the test when a shape is never generated. Without the floor, a branch no input reaches passes every run.
 
-Seed a bug in `scripts/controls.sh` that each check must catch. A bug in `Rule.lean` that the proofs hold for, because they hold for any rule that passes `wf`, is caught only by the differential test. Don't change a ported definition to make a proof easier. Prove a lemma about it.
+Add a patch to `mutants/` with a bug that each check must catch. A bug in `Rule.lean` that the proofs hold for, because they hold for any rule that passes `wf`, is caught only by the differential test. Don't change a ported definition to make a proof easier. Prove a lemma about it.
 
 ## When the Go code changes
 
@@ -152,7 +152,7 @@ The differential tests hold the Go rule to the Lean port. They do not hold the L
 * A value the rule does not follow (a variable a literal writes) reads as unknown in the model, so the return is `coarse` and only the first holds there. Say so in the test's header.
 * The judged value is the one the model reads. A return records before the deferred calls run. Where a deferred literal can write the judged variable (the return store), the recorder is the first defer, so it runs last.
 * A report with no run within the largest budget must be a program that fails `Prog.wf` (`leanOracleFamily.excused`). Raise `maxUndecided` only for a program that passes it, and say why.
-* A floor is a quarter of the observed count, and never 0 for a shape that is generated. `scripts/controls.sh` seeds a bug in each run semantics (it builds `molintmodel`, since only the theorems about the rule read it), in the search, and in the harness. A bug that only reorders the exploration is not a bug.
+* A floor is a quarter of the observed count, and never 0 for a shape that is generated. `mutants/` seeds a bug in each run semantics (it builds `molintmodel`, since only the theorems about the rule read it), in the search, and in the harness. A bug that only reorders the exploration is not a bug.
 * `TestResultZeroEscapeMatchesRuns` runs P*, a rewrite of the generated function P with the same lines (`leanEscapeStarSteps`), not P. A branch of P whose two arms meet at once has no slot in the model, so P must keep each branch it counts (`continue` writes `n++` in its arm). A read of a function that stores `r` into itself, or that has a `defer`, is not run, and the test logs how many.
 * Generated code only, and under the sandbox: `sandbox-exec -f ~/.claude/hooks/nonet.sb go test -tags leanmodel ...`.
 
@@ -166,7 +166,7 @@ Lean proves facts about the model. Whether the model matches the code is settled
 cd proof && lake build                      # the proofs and molintmodel
 ./proof/verify.sh                           # the escape scan, the build, the axioms
 MOLINT_LEAN_MODEL=$PWD/proof/.lake/build/bin/molintmodel go test -tags leanmodel ./internal
-./scripts/controls.sh                       # each seeded bug must be caught
+mise x -- mutpatch                          # each seeded bug must be caught
 ```
 
 `lean-toolchain` pins the Lean version, which elan installs on first use. `MOLINT_LEAN_SEED=n` moves the seeds of the nil value test's generated packages, to look at more programs than the fixed ones. A new theorem needs a line in `proof/Axioms.lean`: `verify.sh` fails until `./proof/theorems.sh` is run into it, after `import Molint`.

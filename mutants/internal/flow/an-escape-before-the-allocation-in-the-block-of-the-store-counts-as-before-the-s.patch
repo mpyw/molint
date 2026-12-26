@@ -1,0 +1,25 @@
+an escape before the allocation in the block of the store counts as before the store
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+In a loop with no condition, or a goto back over the declaration, a φ-node at
+the top of the block that makes r takes the address of the round before: an
+escape before the allocation in its own block.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..a062973e5763 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -83,7 +83,7 @@
+ 		b := e.Block()
+ 		from := slices.Index(b.Instrs, e)
+ 		if b == target && from < at {
+-			if !allocIn(b, from, at) {
++			if true {
+ 				return true
+ 			}
+ 			continue

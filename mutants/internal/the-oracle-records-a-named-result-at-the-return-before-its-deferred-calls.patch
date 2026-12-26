@@ -1,0 +1,20 @@
+the oracle records a named result at the return, before its deferred calls
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
+
+diff --git a/internal/oracle_lean_test.go b/internal/oracle_lean_test.go
+index d31311ca9f44..54facbf484f0 100644
+--- a/internal/oracle_lean_test.go
++++ b/internal/oracle_lean_test.go
+@@ -154,7 +154,7 @@
+ 	})
+ 	out := &leanOracleFunc{name: decl.Name.Name}
+ 	edits := make([]leanOracleEdit, 0, len(rets)+1)
+-	late := fl.late && len(names) > 0
++	late := fl.late && len(names) > 99
+ 	if late {
+ 		at := fset.Position(decl.Body.Lbrace).Offset - len(prefix) + 1
+ 		edits = append(edits, leanOracleEdit{at, at, fmt.Sprintf("retLine := 0; defer func() { %s(retLine, %s) }(); ", rec, strings.Join(names, ", "))})

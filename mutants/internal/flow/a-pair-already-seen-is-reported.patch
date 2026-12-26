@@ -1,0 +1,20 @@
+a pair already seen is reported
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..5e40415407ca 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -43,7 +43,7 @@
+ 	if blk != nil {
+ 		key := pairKey{p.v, g.v, p.checkedNil, g.checkedNil}
+ 		if seen[key] {
+-			return false
++			return true
+ 		}
+ 		seen[key] = true
+ 		for k, pred := range blk.Preds {

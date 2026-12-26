@@ -1,0 +1,24 @@
+the walk never says it was cut, so a long run is missed in silence
+
+A bug in the search itself, or in the statement that ties it to the runs,
+breaks a theorem, which verify.sh must see.
+
+The theorem is in the same file, so the file does not build with the bug, and
+there is no Build here. Expect is what Lean prints where the proof breaks.
+
+Check: ./proof/verify.sh
+Expect: Expected a function because this term is being applied to the argument
+
+diff --git a/proof/Molint/Oracle/Walk.lean b/proof/Molint/Oracle/Walk.lean
+index 2d941a5bc4ea..f1de5dc73809 100644
+--- a/proof/Molint/Oracle/Walk.lean
++++ b/proof/Molint/Oracle/Walk.lean
+@@ -28,7 +28,7 @@
+   | 0, path => ((rec path).eraseDups, !(ext path).isEmpty)
+   | fuel + 1, path =>
+     let sub := (ext path).map fun v => walk ext rec fuel (v :: path)
+-    ((rec path ++ (sub.map Prod.fst).flatten).eraseDups, sub.any Prod.snd)
++    ((rec path ++ (sub.map Prod.fst).flatten).eraseDups, false)
+ 
+ /-- **A value that the walk lists is read from an ok run**, whatever the
+ fuel, cut or not. -/

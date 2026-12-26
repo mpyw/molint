@@ -1,0 +1,22 @@
+a variable that is not followed is followed
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..7c0f268c08dd 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -186,7 +186,7 @@
+ 		return nil, nil
+ 	}
+ 	a, ok := load.X.(*ssa.Alloc)
+-	if !ok || !t.followed(a) {
++	if !ok {
+ 		return nil, nil
+ 	}
+ 	return a, load

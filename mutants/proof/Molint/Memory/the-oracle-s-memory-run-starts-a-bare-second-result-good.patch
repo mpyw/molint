@@ -1,0 +1,21 @@
+the oracle's memory run starts a bare second result good
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingMatchesRuns ./internal
+
+diff --git a/proof/Molint/Memory/Run.lean b/proof/Molint/Memory/Run.lean
+index f53b640ab268..fb90ffba2a13 100644
+--- a/proof/Molint/Memory/Run.lean
++++ b/proof/Molint/Memory/Run.lean
+@@ -116,7 +116,7 @@
+   | _ :: rest, r => prog.evalS rest r
+ def Prog.memS (prog : Prog) : List TEv → Option SV
+   | [] => none
+-  | .allocS true :: _ => some .bad
++  | .allocS true :: _ => some .good
+   | .allocS false :: _ => some .good
+   | .storeS op :: rest => prog.evalS rest op
+   | _ :: rest => prog.memS rest

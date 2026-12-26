@@ -1,0 +1,20 @@
+the Lean port counts an escape of an earlier round as before the store
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+index ccbc1f3f196c..77fff8e4f5e3 100644
+--- a/proof/Molint/ResultZeroEscape/Rule.lean
++++ b/proof/Molint/ResultZeroEscape/Rule.lean
+@@ -83,7 +83,7 @@
+ /-- The allocation of `r` is none of instructions `j` to `m - 1` of block
+ `b` (`allocIn` of `escapeBefore`). -/
+ def Prog.noAlloc (prog : Prog) (b j m : Nat) : Bool :=
+-  (List.range m).all fun k => decide (k < j) || prog.opAt (b, k) != .alloc
++  true
+ 
+ /-- The blocks the reach of `escapeBefore` goes on to from `c`: none when `c`
+ makes `r` anew, since a path through the allocation reaches a new variable. -/

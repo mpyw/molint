@@ -1,0 +1,21 @@
+the oracle's pairing run takes a second result from outside for good
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingMatchesRuns ./internal
+
+diff --git a/proof/Molint/Pairing/Run.lean b/proof/Molint/Pairing/Run.lean
+index 379b432ecd2e..38f63b63814f 100644
+--- a/proof/Molint/Pairing/Run.lean
++++ b/proof/Molint/Pairing/Run.lean
+@@ -100,7 +100,7 @@
+ def evalS (prog : Prog) : List Visit → SRef → Option SV
+   | _, .bad => some .bad
+   | _, .good => some .good
+-  | _, .out => some .unknown
++  | _, .out => some .good
+   | [], .phi _ => Option.none
+   | v :: rest, .phi z =>
+     if v.blk = z then

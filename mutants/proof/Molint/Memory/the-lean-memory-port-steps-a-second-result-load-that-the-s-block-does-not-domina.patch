@@ -1,0 +1,20 @@
+the Lean memory port steps a second-result load that the φ's block does not dominate
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..ef1d29246047 100644
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -176,7 +176,7 @@
+       | none => [g]
+     else [g]
+   | .load b i =>
+-    if prog.fs && prog.dominates blk b then
++    if prog.fs then
+       (prog.storesOnEdge .s ⟨b, i⟩ blk k).filterMap prog.storedS
+     else [g]
+   | _ => [g]

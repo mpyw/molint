@@ -1,0 +1,66 @@
+name: gomutants
+
+# gomutants makes small changes to the Go code by itself, and shows the ones that
+# no test notices. .github/MUTATION_TESTING.md says how it goes with mutpatch.
+#
+# It fails for no survivor. Some change nothing that a test could see.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['**.go', .github/workflows/gomutants.yml]
+  schedule:
+    - cron: '0 18 * * 6' # each Sunday at 03:00 in Japan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gomutants-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gomutants:
+    name: ${{ github.event_name == 'pull_request' && 'Changed lines' || 'All code' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changed lines are found from where the branch began
+
+      - name: Restore results
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/gomutants.json
+          key: gomutants-none
+          restore-keys: gomutants-
+
+      # --integration also runs the tests of the packages that import the code.
+      # Most of the code is tested from another package.
+      - name: Run gomutants
+        # A run of all code can take hours. What it has done by then is kept, and the
+        # next run goes on from there.
+        timeout-minutes: 330
+        uses: gomutants/gomutants@3d297aa78bb921d222c364bfb4dd1dd8b955010e # v0.8.0
+        with:
+          version: v0.8.0
+          threshold-efficacy: ''
+          cache: ${{ runner.temp }}/gomutants.json
+          args: --integration -o ${{ runner.temp }}/report.json ${{ github.event_name == 'pull_request' && format('--changed-since origin/{0}', github.base_ref) || '' }} ./...
+
+      - name: Save results
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/gomutants.json
+          key: gomutants-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gomutants
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: ignore

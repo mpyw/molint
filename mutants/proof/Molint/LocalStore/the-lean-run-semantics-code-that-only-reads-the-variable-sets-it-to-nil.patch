@@ -1,0 +1,21 @@
+the Lean run semantics: code that only reads the variable sets it to nil
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
+
+diff --git a/proof/Molint/LocalStore/Run.lean b/proof/Molint/LocalStore/Run.lean
+index 41b72bf9afb8..d10f4edc5484 100644
+--- a/proof/Molint/LocalStore/Run.lean
++++ b/proof/Molint/LocalStore/Run.lean
+@@ -36,7 +36,7 @@
+ 
+ /-- What code that holds the address does to the value of the variable. -/
+ def Effect.apply : Effect → PV → PV
+-  | .keeps, v => v
++  | .keeps, _ => .nilC
+   | .setsNil, _ => .nilC
+   | .setsLit, _ => .nonNil
+   | .setsOut, _ => .unknown

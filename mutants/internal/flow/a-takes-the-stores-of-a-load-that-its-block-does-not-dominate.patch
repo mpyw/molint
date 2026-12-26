@@ -1,0 +1,22 @@
+a φ takes the stores of a load that its block does not dominate
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..275dfbd67966 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -123,7 +123,7 @@
+ 	if phi, ok := a.v.(*ssa.Phi); ok && phi.Block() == blk {
+ 		return []pairAlt{{phi.Edges[k], []Site{e}, a.checkedNil}}
+ 	}
+-	if al, load := pairFollowedLoad(t, a.v); al != nil && blk.Dominates(load.Block()) {
++	if al, load := pairFollowedLoad(t, a.v); al != nil {
+ 		var alts []pairAlt
+ 		for _, d := range pairStoresOnEdge(al, load, blk, k) {
+ 			alts = append(alts, pairAlt{d.value, []Site{SiteAt(d.block)}, a.checkedNil})

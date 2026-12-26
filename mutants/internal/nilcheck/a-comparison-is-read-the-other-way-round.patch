@@ -1,0 +1,20 @@
+a comparison is read the other way round
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/nilcheck/nilcheck.go b/internal/nilcheck/nilcheck.go
+index fb989dccac08..38283bcb7060 100644
+--- a/internal/nilcheck/nilcheck.go
++++ b/internal/nilcheck/nilcheck.go
+@@ -84,7 +84,7 @@
+ 	if (cmp.X != v || !isNil(cmp.Y)) && (cmp.Y != v || !isNil(cmp.X)) {
+ 		return Unknown
+ 	}
+-	if (cmp.Op == token.EQL) == (to == from.Succs[0]) {
++	if (cmp.Op == token.EQL) != (to == from.Succs[0]) {
+ 		return Nil
+ 	}
+ 	return NonNil

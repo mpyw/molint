@@ -1,0 +1,20 @@
+the model follows a literal that stores into the variable
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/LocalStore/Model.lean b/proof/Molint/LocalStore/Model.lean
+index 821573fd5489..e3ae07c64b26 100644
+--- a/proof/Molint/LocalStore/Model.lean
++++ b/proof/Molint/LocalStore/Model.lean
+@@ -156,7 +156,7 @@
+ def Escape.followed : Escape → Bool
+   | .noEscape => true
+   | .loadsOnly => true
+-  | .storesInto => false
++  | .storesInto => true
+   | .addrPassed => false
+ 
+ def Prog.followed (prog : Prog) : Bool := prog.escape.followed

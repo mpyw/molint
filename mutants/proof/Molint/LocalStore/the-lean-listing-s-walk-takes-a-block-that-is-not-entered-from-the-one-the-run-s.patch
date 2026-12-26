@@ -1,0 +1,21 @@
+the Lean listing's walk takes a block that is not entered from the one the run stands in
+
+A bug in the search itself, or in the statement that ties it to the runs,
+breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/LocalStore/Runs.lean b/proof/Molint/LocalStore/Runs.lean
+index 5d6475b3428f..e05e9abc2b8d 100644
+--- a/proof/Molint/LocalStore/Runs.lean
++++ b/proof/Molint/LocalStore/Runs.lean
+@@ -33,7 +33,7 @@
+ /-- The visits that leave block `b`: the blocks that list `b` among their
+ predecessors, each once. -/
+ def Prog.leaving (prog : Prog) (b : Nat) : List Nat :=
+-  (List.range prog.n).filter fun c => (prog.preds c).contains b
++  (List.range prog.n).filter fun c => !(prog.preds c).contains b
+ 
+ /-- What a run gives where the load stands: the value it reads, when the run
+ is in the block of the load and no check stopped it. -/

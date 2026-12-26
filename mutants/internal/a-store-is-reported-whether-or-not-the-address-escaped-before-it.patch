@@ -1,0 +1,21 @@
+a store is reported whether or not the address escaped before it
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/resultzero.go b/internal/resultzero.go
+index 2f84a7cb951a..430e2d8334dd 100644
+--- a/internal/resultzero.go
++++ b/internal/resultzero.go
+@@ -62,7 +62,7 @@
+ 			case *ssa.Store:
+ 				switch a := in.Addr.(type) {
+ 				case *ssa.Alloc:
+-					if readAfterEscape(a, in) {
++					if readAfterEscape(a, in) || true {
+ 						check(in.Val, in.Pos(), at)
+ 					}
+ 				case *ssa.FreeVar:

@@ -1,0 +1,20 @@
+the harness: a store is recorded on the line before it
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..a57f2b28b370 100644
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -241,7 +241,7 @@
+ // address of r is out when it runs.
+ func Store(out bool) {
+ 	r := cur
+-	r.src, r.srcOut, r.quiet = line(2)-r.base, out, true
++	r.src, r.srcOut, r.quiet = line(2)-r.base-1, out, true
+ }
+ 
+ // Wrote is code writing r through its address.

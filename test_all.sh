@@ -35,8 +35,8 @@ run_test "coverage" ./coverage.sh
 # port. They need elan: https://github.com/leanprover/elan
 run_test "proof" ./proof/verify.sh
 run_test "lean-diff" env MOLINT_LEAN_MODEL="$PWD/proof/.lake/build/bin/molintmodel" go test -tags leanmodel -count=1 ./...
-# Each seeded bug must make a check fail. It edits files in place.
-run_test "controls" ./scripts/controls.sh
+# Each bug in mutants/ must make its check fail. The Lean ones need elan too.
+run_test "mutants" mutpatch
 
 echo ""
 echo "===== Summary ====="

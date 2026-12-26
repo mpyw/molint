@@ -1,0 +1,21 @@
+the Lean listing counts a block with no cost as one call, so the budget theorem breaks
+
+A bug in the search itself, or in the statement that ties it to the runs,
+breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/LocalStore/Runs.lean b/proof/Molint/LocalStore/Runs.lean
+index 5d6475b3428f..cbf795958949 100644
+--- a/proof/Molint/LocalStore/Runs.lean
++++ b/proof/Molint/LocalStore/Runs.lean
+@@ -28,7 +28,7 @@
+ 
+ /-- The calls the blocks of a run make, counting every visit. `cost b` is how
+ many calls block `b` makes. -/
+-def calls (cost : List Nat) (path : List Nat) : Nat := (path.map fun b => cost.getD b 0).sum
++def calls (cost : List Nat) (path : List Nat) : Nat := (path.map fun b => cost.getD b 1).sum
+ 
+ /-- The visits that leave block `b`: the blocks that list `b` among their
+ predecessors, each once. -/

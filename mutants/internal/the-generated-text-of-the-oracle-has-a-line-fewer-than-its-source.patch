@@ -1,0 +1,20 @@
+the generated text of the oracle has a line fewer than its source
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..b3fcc0663ba9 100644
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -187,7 +187,7 @@
+ 	"field":       "n = t.N",
+ 	"len":         "n = len(xs)",
+ 	"append":      "xs = append(xs, n)",
+-	"mapop":       "m[n] = n\n_ = m[n]",
++	"mapop":       "m[n] = n; _ = m[n]",
+ 	"hold":        "holder.p = &r",
+ 	"holdClosure": "holder.f = func() { r = holderVal }",
+ 	"loadClosure": "_ = func() { consume(r) }",

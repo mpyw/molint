@@ -1,0 +1,21 @@
+only a call that takes the address stops the walk
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..6ead6ecbd36a 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -115,7 +115,7 @@
+ 	switch in := in.(type) {
+ 	case *ssa.Call:
+ 		b, ok := in.Call.Value.(*ssa.Builtin)
+-		return !ok || !escapePlainBuiltin(b.Name())
++		return (!ok || !escapePlainBuiltin(b.Name())) && slices.Contains(in.Call.Args, ssa.Value(a))
+ 	case *ssa.UnOp:
+ 		return in.Op == token.ARROW
+ 	case *ssa.Store:

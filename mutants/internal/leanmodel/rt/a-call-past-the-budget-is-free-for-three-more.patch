@@ -1,0 +1,20 @@
+a call past the budget is free for three more
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run 'TestNilValueMatchesRuns|TestResultZeroMatchesRuns' ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..63b29b0b15dd 100644
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -109,7 +109,7 @@
+ 	}
+ 	if counted {
+ 		r.calls++
+-		if r.calls > r.limit {
++		if r.calls > r.limit+3 {
+ 			panic(budget{})
+ 		}
+ 	}

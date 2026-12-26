@@ -1,0 +1,21 @@
+no instruction stops the walk
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..fbfe28a4fa23 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -29,7 +29,7 @@
+ 	if len(escapes) == 0 {
+ 		return nil
+ 	}
+-	stop := func(in ssa.Instruction) bool { return escapeInterrupts(a, in) }
++	stop := func(in ssa.Instruction) bool { return escapeInterrupts(a, in) && false }
+ 	var out []*ssa.Store
+ 	for _, r := range *a.Referrers() {
+ 		load, ok := r.(*ssa.UnOp)

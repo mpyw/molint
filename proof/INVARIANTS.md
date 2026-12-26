@@ -19,7 +19,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 1. **Lean proves the rule.** `Prog.reports_sound` says a report means some run returns the nil pointer with the bad second result, and `Prog.reports_complete` says every such run is reported. `proof/verify.sh` builds every file and fails when a theorem rests on an axiom beyond Lean's standard three.
 2. **The diff test ties the port to Go.** `internal/pair_lean_test.go` generates functions, reads each return's SSA into the model, and asks `proof/Main.lean` whether it reports. The answer must be the analyzer's, for every return compared. A shape that is never generated fails the test.
 3. **The extractor ties the model to `go/ssa`.** It fails or skips a function that leaves the model, and counts what it skips. Nothing here proves `go/ssa`.
-4. **Controls show each check can fail.** `scripts/controls.sh` seeds a bug, runs the check, and fails if the check still passes.
+4. **Mutants show each check can fail.** Each patch in `mutants/` is a bug. `mutpatch` seeds it, runs the check that the patch names, and fails if the check still passes.
 
 ## What each theorem assumes
 
@@ -47,7 +47,7 @@ This file lists what the pairing rule of `return-nil` relies on, and how each it
 | P8 | `u == nil` on `&T{}` is reported, and no run takes the branch (`ASSUME-2`) | Lean | `dead_check_unsound` |
 | P10 | **Completeness.** On a program that passes `Prog.wf`, every run that returns a reported nil pointer with the bad second result is reported, whatever its loops. With P1 the verdict is exactly "some run returns the pair" (`Prog.reports_iff`) | Lean | `Prog.reports_complete`, `reaches_of_run`, `pairGo_complete` |
 | P11 | Without the coherence clause, the rule also misses a run: `u` and `err` are φs of different blocks, one read at the latest visit and one at an earlier visit | Lean | `incoherent_incomplete` |
-| P9 | The Lean port is the Go rule | Diff | `TestPairingAgreesWithLean` compares the verdict for each return. `scripts/controls.sh` seeds six bugs in the port and ten in the Go code |
+| P9 | The Lean port is the Go rule | Diff | `TestPairingAgreesWithLean` compares the verdict for each return. `mutants/` seeds six bugs in the port and ten in the Go code |
 
 ## Gaps
 
@@ -100,7 +100,7 @@ This section covers `Tracer.Is` in `internal/flow/tracer.go` and `proof/Molint/N
 | NP6 | The rule that follows φs to a fixed depth misses a bad value that needs more rounds | Lean | `shallow_incomplete` |
 | NP7 | The rule that ignores the checks on the way reports a program that no run returns | Lean | `nocheck_unsound` |
 | NP8 | `v == bad` on a built value, or on a φ that no run makes bad, is reported although no run takes the branch | Lean | `dead_check_unsound`, `dead_check_phi_unsound`, `deadCheckPhi_value` |
-| NP9 | The Lean port is the Go rule, memo included | Diff | `TestNilValueAgreesWithLean` compares the verdict for each return of every generated function, with one tracer shared by the returns of a function as in `checkReturnNil`. `scripts/controls.sh` seeds six bugs in the Go rule, six in the port and two in the proofs |
+| NP9 | The Lean port is the Go rule, memo included | Diff | `TestNilValueAgreesWithLean` compares the verdict for each return of every generated function, with one tracer shared by the returns of a function as in `checkReturnNil`. `mutants/` seeds six bugs in the Go rule, six in the port and two in the proofs |
 
 ### Gaps (nil value)
 
@@ -134,7 +134,7 @@ The model is `proof/Molint/Memory/`. It extends the program with one pointer var
 | id | statement | status | evidence |
 | --- | --- | --- | --- |
 | M1 | The model reads each generated function the way go/ssa builds it: one `Alloc` per variable in the entry block, loads as operands, and the stores and loads of a return's epilogue (the copy of the results into a function with a `defer`) are not events | Diff | `leanMemoryFn` and `epilogue`. A program that breaks it fails the `shape`, `placed` or `alloc` clause, which the test requires of every program it compares |
-| M2 | The Lean port is the Go rule for the stores: `pairStep`, `pairStoresOnEdge`, `pairFollowedLoad`, `pairStores`, `pairLoadBefore`, `pairStoresFrom` | Diff | The analyzer's verdict equals the port's on every program compared, 19,178 of 21,837 in the last run. `scripts/controls.sh` seeds nine bugs in the Go code and seven in the port |
+| M2 | The Lean port is the Go rule for the stores: `pairStep`, `pairStoresOnEdge`, `pairFollowedLoad`, `pairStores`, `pairLoadBefore`, `pairStoresFrom` | Diff | The analyzer's verdict equals the port's on every program compared, 19,178 of 21,837 in the last run. `mutants/` seeds nine bugs in the Go code and seven in the port |
 | M3 | A load judged whole beside a φ is unsound, a load read along the edge only in the φ's own block is unsound, each load of a bare return judged on its own is unsound, and a rule that counts every store ever made is unsound. They replace the specs `pairing_load_whole`, `pairing_bare_return` and `result_zero_nokill` | Lean | `load_whole_unsound`, `later_block_unsound`, `bare_each_unsound`, `nokill_unsound` |
 | M4 | Each guard of the walks is needed. The earlier load does not see a store after it (`passed`): a rule that reads both variables at the later load misses a run. The load that comes first on every path is not walked as the later one (`pairLoadBefore`): walking it reports a pair no run returns, in a loop. A load is read along the edge only where the φ's block dominates it (`pairStep`): reading it along the edge misses a run, in a loop | Lean | `earlier_load_incomplete`, `loop_loads_unsound`, `loop_load_incomplete`. The guard that walks both orders when neither load comes first is needed only on a program with a load as an operand, which `Prog.wf` leaves out (`loadOperand`), so the differential test holds it (floor "neither dominates") |
 | M5 | **Soundness.** On a program that passes `Memory.Prog.wf`, a report means some run returns the pair | Lean | `Memory.Prog.reports_sound`, by `pairGo_sound` (induction on the fuel of the rule), `sat_of_step_gload` and `sat_of_step_pload` (a φ paired with a load along an edge) and `pairStores_sound` (two loads walked back). Proved on the class that `Prog.wf` now describes: the first version of `wf` was too weak, and the proof found three programs the rule reports with no run (`phi_not_dominating_unsound`, `dead_phi_check_unsound`, `store_phis_incoherent_unsound`), which the differential test never generates. `placed` now asks a φ to dominate its use, and `constOps` asks every store to take a constant |
@@ -180,7 +180,7 @@ This section lists what the rule for a store after the address escapes relies on
 | ZEP7 | Reporting every zero stored into an escaped variable is unsound | Lean | `every_escaped_store_unsound` |
 | ZEP8 | Stopping only at a call that takes `&r` is unsound, and a holder can erase the zero | Lean | `only_addr_calls_stop_unsound`, `heldThenCall_erased` |
 | ZEP9 | Reporting only when every path from the store is clean is incomplete | Lean | `every_path_clean_incomplete` |
-| ZEP10 | The Lean port is the Go rule, on about 4,200 compared functions, and the design's answer for the first store of each hand-written shape is the analyzer's | Diff | `TestResultZeroEscapeAgreesWithLean`, with a floor for each statement kind and each shape. `scripts/controls.sh` seeds sixteen bugs in the Go code, nine in the port and six in the proofs |
+| ZEP10 | The Lean port is the Go rule, on about 4,200 compared functions, and the design's answer for the first store of each hand-written shape is the analyzer's | Diff | `TestResultZeroEscapeAgreesWithLean`, with a floor for each statement kind and each shape. `mutants/` seeds sixteen bugs in the Go code, nine in the port and six in the proofs |
 
 ## Gaps
 
@@ -222,7 +222,7 @@ This section lists what the rule for the load of one variable that SSA does not 
 | LSP7 | Reading the last store in the text is incomplete: `if a { p = nil } else if b { p = &T{} } else { p = &T{} }; return` loads nil on the first arm, and so does an arm that keeps the `Alloc` | Lean | `last_store_incomplete`, `last_keep_incomplete`. The rejected rule is `local_store_last` |
 | LSP8 | Each clause of `Prog.wf` that costs something is needed: a dead check on an `&T{}` is reported and no run passes it, a block that no edge enters is reported, and a literal that stores into a followed variable is both reported with no run and missed | Lean | `dead_check_unsound`, `unreachable_unsound`, `holds_unsound`, `holds_incomplete` |
 | LSP9 | A literal that only loads the variable keeps it followed. Arms that each store `&T{}` kill the `Alloc`'s nil, and the same arms in a loop that may run no round do not. A store before the load kills the nil that reaches its block | Diff | The fixed programs `LoadOnlyCapture`, `ArmsKillEntry`, `LoopLetsEntryReach` and `OverwriteBeforeLoad` of `TestLocalStoreAgreesWithLean` |
-| LSP10 | The Lean port is the Go rule, on about 23,800 compared returns with none skipped, and a floor for each shape | Diff | `TestLocalStoreAgreesWithLean`: no escape, a literal that loads, one that stores, an address passed on, with a loop and without, a nil from an arm, a store before the load, a value from outside checked nil and not nil, a dead check, several returns of one function. `scripts/controls.sh` seeds seven bugs in the Go code, eight in the port and six in the proofs |
+| LSP10 | The Lean port is the Go rule, on about 23,800 compared returns with none skipped, and a floor for each shape | Diff | `TestLocalStoreAgreesWithLean`: no escape, a literal that loads, one that stores, an address passed on, with a loop and without, a nil from an arm, a store before the load, a value from outside checked nil and not nil, a dead check, several returns of one function. `mutants/` seeds seven bugs in the Go code, eight in the port and six in the proofs |
 
 ## Gaps
 
@@ -260,7 +260,7 @@ The values the recorder reads. A return records what it stores or loads, before 
 | LSO3 | What a real load hands back, after the deferred calls of a named result ran, is in what the model lists | Diff | `TestLocalStoreMatchesRuns`. Where a literal stores into the variable on a condition, only the values of any run are compared (the extractor reads the literal as an unconditional store, and the oracle asks with a store from outside) |
 | LSO4 | A function that branches on nothing but `cond()` has exactly the runs the model lists, for a variable that is followed or not | Diff | the same test, "no other branch" shapes |
 | LSO5 | A run of a followed variable that hands back nil from constants is a load the analyzer reports. For a variable that is not followed the analyzer is silent by design, and nothing is claimed | Diff | the same test; shapes "followed ..." and "not followed ..." |
-| LSO6 | The generated `keep(&p)` stores a value from outside and counts one choice, as the model reads a call that takes the address (`setsOut`) | Diff | the header of `oracle_localstore_lean_test.go`, control "the generated program's keep does not store" |
+| LSO6 | The generated `keep(&p)` stores a value from outside and counts one choice, as the model reads a call that takes the address (`setsOut`) | Diff | the header of `oracle_localstore_lean_test.go`, mutant "the generated program's keep does not store" |
 
 ### The oracle of `result-zero` after the address escapes
 

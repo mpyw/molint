@@ -1,0 +1,20 @@
+a check that u is not nil settles nothing
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..9d46cb8daf3f 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -95,7 +95,7 @@
+ 			a.v = ssa.NewConst(nil, a.v.Type())
+ 		}
+ 	}
+-	return a, nonNil
++	return a, nonNil && false
+ }
+ 
+ // pairBad reports whether a is bad for t, where neither value of the pair is

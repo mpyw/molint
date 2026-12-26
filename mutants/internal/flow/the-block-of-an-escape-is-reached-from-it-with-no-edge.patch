@@ -1,0 +1,21 @@
+the block of an escape is reached from it with no edge
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..8af98ef9f697 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -92,7 +92,7 @@
+ 			continue
+ 		}
+ 		seen := make(map[*ssa.BasicBlock]bool)
+-		work := slices.Clone(b.Succs)
++		work := []*ssa.BasicBlock{b}
+ 		for len(work) > 0 {
+ 			n := work[len(work)-1]
+ 			work = work[:len(work)-1]

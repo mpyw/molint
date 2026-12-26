@@ -1,0 +1,20 @@
+wrap-nil judges its value with no point
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/wrapnil.go b/internal/wrapnil.go
+index e07c09c661a6..f36eaa923523 100644
+--- a/internal/wrapnil.go
++++ b/internal/wrapnil.go
+@@ -20,7 +20,7 @@
+ 	at := flow.SiteAt(call.Block())
+ 	switch name := typeutil.MoFunc(callee); name {
+ 	case "Some", "Ok":
+-		if targs := callee.TypeArgs(); len(targs) == 1 && typeutil.CanBeNil(targs[0]) && nils.Is(cc.Args[0], at) {
++		if targs := callee.TypeArgs(); len(targs) == 1 && typeutil.CanBeNil(targs[0]) && nils.Is(cc.Args[0]) {
+ 			msg := "mo.Ok is given nil; pass a non-nil value"
+ 			if name == "Some" {
+ 				msg = "mo.Some is given nil; pass a non-nil value, or use mo.None"

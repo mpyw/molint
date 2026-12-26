@@ -1,0 +1,20 @@
+a pair is bad when either value is
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..9677fb115b53 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -70,7 +70,7 @@
+ 			return pairStores(pt, gt, pa, pl, p.checkedNil, ga, gl, g.checkedNil, seen)
+ 		}
+ 	}
+-	return pairBad(pt, p) && pairBad(gt, g)
++	return pairBad(pt, p) || pairBad(gt, g)
+ }
+ 
+ // pairAlt is one value a pair may hold along an edge, with where it is

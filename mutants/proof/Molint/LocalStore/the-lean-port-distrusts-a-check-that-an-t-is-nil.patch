@@ -1,0 +1,20 @@
+the Lean port distrusts a check that an &T{} is nil
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
+
+diff --git a/proof/Molint/LocalStore/Rule.lean b/proof/Molint/LocalStore/Rule.lean
+index 862a73e2f34c..d8b29e905aee 100644
+--- a/proof/Molint/LocalStore/Rule.lean
++++ b/proof/Molint/LocalStore/Rule.lean
+@@ -80,7 +80,7 @@
+ the nil constant is. -/
+ def Op.isBad (op : Op) : Check → Bool
+   | .notNil => false
+-  | .isNil => true
++  | .isNil => op != .built
+   | .absent => op == .nilC
+ 
+ /-- A store that brings a nil value: the `Alloc`, whose zero is the nil

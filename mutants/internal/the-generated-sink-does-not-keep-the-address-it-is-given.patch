@@ -1,0 +1,20 @@
+the generated sink does not keep the address it is given
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..2b76b82164c0 100644
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -170,7 +170,7 @@
+ func errR() mo.Result[int]    { run(); return mo.Err[int](errX) }
+ 
+ func sink(p *mo.Result[int]) {
+-	holder.p = p
++	_ = p
+ 	run()
+ }
+ 

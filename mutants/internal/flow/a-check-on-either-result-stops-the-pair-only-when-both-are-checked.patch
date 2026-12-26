@@ -1,0 +1,20 @@
+a check on either result stops the pair only when both are checked
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..cb4b0c857065 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -31,7 +31,7 @@
+ 	var pNonNil, gNonNil bool
+ 	p, pNonNil = pairSettle(pt, p)
+ 	g, gNonNil = pairSettle(gt, g)
+-	if pNonNil || gNonNil {
++	if pNonNil && gNonNil {
+ 		return false
+ 	}
+ 	var blk *ssa.BasicBlock

@@ -1,0 +1,20 @@
+a proof file is not imported
+
+The bug builds, and every theorem that is built still holds. Only what
+verify.sh checks before the build can see it.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build Molint
+
+diff --git a/proof/Molint.lean b/proof/Molint.lean
+index a612bde9414f..fdaa21bf745c 100644
+--- a/proof/Molint.lean
++++ b/proof/Molint.lean
+@@ -4,7 +4,6 @@
+ import Molint.Pairing.Graph
+ import Molint.Pairing.Sound
+ import Molint.Pairing.Silent
+-import Molint.Pairing.Counter
+ import Molint.LocalStore.Model
+ import Molint.LocalStore.Rule
+ import Molint.LocalStore.Run

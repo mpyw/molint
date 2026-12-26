@@ -1,0 +1,20 @@
+the harness: an allocation keeps the address that was out
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..23ce04fae499 100644
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -234,7 +234,7 @@
+ // out.
+ func Alloc() {
+ 	r := cur
+-	r.src, r.srcOut, r.quiet = 0, false, true
++	r.src = 0
+ }
+ 
+ // Store is a store into r, at the line of the call. out is whether the

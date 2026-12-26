@@ -1,0 +1,20 @@
+an edge forgets that a φ was checked nil
+
+A plausible slip in the Go rule, internal/flow/pair.go. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..f356256f776d 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -121,7 +121,7 @@
+ // too.
+ func pairStep(t *Tracer, a pairAlt, blk *ssa.BasicBlock, k int, e Site) []pairAlt {
+ 	if phi, ok := a.v.(*ssa.Phi); ok && phi.Block() == blk {
+-		return []pairAlt{{phi.Edges[k], []Site{e}, a.checkedNil}}
++		return []pairAlt{{phi.Edges[k], []Site{e}, false}}
+ 	}
+ 	if al, load := pairFollowedLoad(t, a.v); al != nil && blk.Dominates(load.Block()) {
+ 		var alts []pairAlt

@@ -1,0 +1,20 @@
+the rule's bad pointer drops the allocation test
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+index 01efe4fa6143..0430af05c87c 100644
+--- a/proof/Molint/Pairing/Rule.lean
++++ b/proof/Molint/Pairing/Rule.lean
+@@ -58,7 +58,7 @@
+ 
+ /-- `pairBad` for `u`, where it is no φ any more. -/
+ def Alt.isBad (a : Alt) : Bool :=
+-  a.ref == .nilC || (a.flag && a.ref.mayBeNil)
++  a.ref == .nilC || a.flag
+ 
+ /-- `Is` for the second result: the nil error and `true` are the bad
+ constants. -/

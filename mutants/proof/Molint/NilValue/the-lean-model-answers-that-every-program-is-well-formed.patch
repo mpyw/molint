@@ -1,0 +1,20 @@
+the Lean model answers that every program is well-formed
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/proof/Molint/NilValue/Json.lean b/proof/Molint/NilValue/Json.lean
+index 5df7145e0ffc..ff3027968a6d 100644
+--- a/proof/Molint/NilValue/Json.lean
++++ b/proof/Molint/NilValue/Json.lean
+@@ -50,7 +50,7 @@
+ theorems say nothing of it, but the port must still be Go's. -/
+ def answer (j : Json) : Except String Json := do
+   let prog ← progOfJson (← j.getObjVal? "prog")
+-  return Json.mkObj [("wf", toJson prog.wf), ("reports", toJson prog.reports)]
++  return Json.mkObj [("wf", toJson true), ("reports", toJson prog.reports)]
+ 
+ def pvName : PV → String
+   | .bad => "bad"

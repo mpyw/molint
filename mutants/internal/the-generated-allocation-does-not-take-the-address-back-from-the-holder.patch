@@ -1,0 +1,19 @@
+the generated allocation does not take the address back from the holder
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_gen_test.go b/internal/resultzero_escape_lean_gen_test.go
+index af7ea9a551de..e2e765d6984b 100644
+--- a/internal/resultzero_escape_lean_gen_test.go
++++ b/internal/resultzero_escape_lean_gen_test.go
+@@ -130,7 +130,6 @@
+ 
+ // alloc is the allocation of r: nothing holds its address yet.
+ func alloc() {
+-	holder = holderT{}
+ 	rt.Alloc()
+ }
+ 

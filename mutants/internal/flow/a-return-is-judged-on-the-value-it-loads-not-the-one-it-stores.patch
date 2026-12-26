@@ -1,0 +1,19 @@
+a return is judged on the value it loads, not the one it stores
+
+The return store: a return is judged on the value that it stores.
+
+Check: go test -count=1 -run TestReturnStoreJudgesTheStoredValue ./internal
+
+diff --git a/internal/flow/return.go b/internal/flow/return.go
+index 7eb9b2b81cef..a939e5278ce0 100644
+--- a/internal/flow/return.go
++++ b/internal/flow/return.go
+@@ -61,7 +61,7 @@
+ 				if in.Pos() != ret.Pos() {
+ 					return v
+ 				}
+-				return in.Val
++				return v
+ 			}
+ 		case *ssa.UnOp, *ssa.RunDefers:
+ 		default:

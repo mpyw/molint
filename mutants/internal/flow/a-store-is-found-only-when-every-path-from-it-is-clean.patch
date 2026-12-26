@@ -1,0 +1,38 @@
+a store is found only when every path from it is clean
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/store.go b/internal/flow/store.go
+index 5e027da2f8cd..d2d12ffd78c3 100644
+--- a/internal/flow/store.go
++++ b/internal/flow/store.go
+@@ -41,6 +41,7 @@
+ //declscope:shared // escape.go stops the walk where other code may run
+ func storesUntil(a *ssa.Alloc, b *ssa.BasicBlock, end int, stop func(ssa.Instruction) bool) []storeDef {
+ 	var out []storeDef
++	dead := false
+ 	seen := make(map[*ssa.BasicBlock]bool)
+ 	var walk func(b *ssa.BasicBlock, end int)
+ 	walk = func(b *ssa.BasicBlock, end int) {
+@@ -50,6 +51,7 @@
+ 			return
+ 		}
+ 		if stopped {
++			dead = true
+ 			return
+ 		}
+ 		for _, p := range b.Preds {
+@@ -60,6 +62,9 @@
+ 		}
+ 	}
+ 	walk(b, end)
++	if dead {
++		return nil
++	}
+ 	return out
+ }
+ 

@@ -1,0 +1,20 @@
+the rule counts an escape of an earlier round as before the store, so a silence theorem breaks
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/ResultZeroEscape/Rule.lean b/proof/Molint/ResultZeroEscape/Rule.lean
+index ccbc1f3f196c..77fff8e4f5e3 100644
+--- a/proof/Molint/ResultZeroEscape/Rule.lean
++++ b/proof/Molint/ResultZeroEscape/Rule.lean
+@@ -83,7 +83,7 @@
+ /-- The allocation of `r` is none of instructions `j` to `m - 1` of block
+ `b` (`allocIn` of `escapeBefore`). -/
+ def Prog.noAlloc (prog : Prog) (b j m : Nat) : Bool :=
+-  (List.range m).all fun k => decide (k < j) || prog.opAt (b, k) != .alloc
++  true
+ 
+ /-- The blocks the reach of `escapeBefore` goes on to from `c`: none when `c`
+ makes `r` anew, since a path through the allocation reaches a new variable. -/

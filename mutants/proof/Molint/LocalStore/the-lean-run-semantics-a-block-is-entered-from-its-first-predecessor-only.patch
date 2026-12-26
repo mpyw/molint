@@ -1,0 +1,21 @@
+the Lean run semantics: a block is entered from its first predecessor only
+
+Only the theorems about the rule read a run semantics, so the model builds
+with this bug. The oracle must see it as a value that a real run hands back
+and the model does not list, or the other way round.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreMatchesRuns ./internal
+
+diff --git a/proof/Molint/LocalStore/Runs.lean b/proof/Molint/LocalStore/Runs.lean
+index 5d6475b3428f..6dba2e9ef6ab 100644
+--- a/proof/Molint/LocalStore/Runs.lean
++++ b/proof/Molint/LocalStore/Runs.lean
+@@ -33,7 +33,7 @@
+ /-- The visits that leave block `b`: the blocks that list `b` among their
+ predecessors, each once. -/
+ def Prog.leaving (prog : Prog) (b : Nat) : List Nat :=
+-  (List.range prog.n).filter fun c => (prog.preds c).contains b
++  (List.range prog.n).filter fun c => (prog.preds c).head? == some b
+ 
+ /-- What a run gives where the load stands: the value it reads, when the run
+ is in the block of the load and no check stopped it. -/

@@ -1,0 +1,20 @@
+the Lean port runs out of depth in the walk
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
+
+diff --git a/proof/Molint/LocalStore/Rule.lean b/proof/Molint/LocalStore/Rule.lean
+index 862a73e2f34c..0e109b380f2a 100644
+--- a/proof/Molint/LocalStore/Rule.lean
++++ b/proof/Molint/LocalStore/Rule.lean
+@@ -72,7 +72,7 @@
+ /-- `storesReaching` (internal/flow/store.go:25): the stores that reach the
+ load. -/
+ def Prog.storesReaching (prog : Prog) : List Pos :=
+-  (prog.storesWalk (prog.n + 1) prog.ret prog.pos [] []).2
++  (prog.storesWalk 2 prog.ret prog.pos [] []).2
+ 
+ /-- `Tracer.Is` on a stored operand, at the store's site
+ (internal/flow/tracer.go:55): a check that the operand is nil says it is,

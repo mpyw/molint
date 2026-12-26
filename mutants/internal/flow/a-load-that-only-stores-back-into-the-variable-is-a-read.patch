@@ -1,0 +1,21 @@
+a load that only stores back into the variable is a read
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..373104254968 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -59,7 +59,7 @@
+ 			return false
+ 		}
+ 	}
+-	return len(refs) > 0
++	return false
+ }
+ 
+ // escapeBefore reports whether one of escapes may run before st with the

@@ -1,0 +1,21 @@
+the allocation is no store of the zero value
+
+A slip in how the loads of a variable that SSA does not lift are followed:
+Tracer.followed and storesReaching, held to proof/Molint/LocalStore by
+TestLocalStoreAgreesWithLean.
+
+Check: go test -tags leanmodel -count=1 -run TestLocalStoreAgreesWithLean ./internal
+
+diff --git a/internal/flow/store.go b/internal/flow/store.go
+index 5e027da2f8cd..23f742bf19d0 100644
+--- a/internal/flow/store.go
++++ b/internal/flow/store.go
+@@ -98,7 +98,7 @@
+ 			return storeDef{value: in.Val, block: b, instr: in}, true
+ 		}
+ 	case *ssa.Alloc:
+-		if in == a {
++		if in == a && false {
+ 			return storeDef{value: storeZero(a), block: b, instr: in}, true
+ 		}
+ 	}

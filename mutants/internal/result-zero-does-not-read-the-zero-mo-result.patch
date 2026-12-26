@@ -1,0 +1,18 @@
+result-zero does not read the zero mo.Result
+
+result-zero runs the tracer of the nil value rule with the zero mo.Result in
+place of nil. The test holds checkResultZero to the same model.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroAgreesWithLean ./internal
+
+diff --git a/internal/resultzero.go b/internal/resultzero.go
+index 2f84a7cb951a..819f7df23e88 100644
+--- a/internal/resultzero.go
++++ b/internal/resultzero.go
+@@ -115,5 +115,5 @@
+ // isResultZero reports whether c is the zero value of a mo.Result.
+ func isResultZero(c *ssa.Const) bool {
+ 	m, _ := typeutil.MoOf(c.Type())
+-	return m == typeutil.Result && c.Value == nil
++	return m == typeutil.Result && c.Value != nil
+ }

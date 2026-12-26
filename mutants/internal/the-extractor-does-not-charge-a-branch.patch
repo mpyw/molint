@@ -1,0 +1,20 @@
+the extractor does not charge a branch
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/resultzero_escape_lean_test.go b/internal/resultzero_escape_lean_test.go
+index 2ae1d0094a53..d09768b92ef3 100644
+--- a/internal/resultzero_escape_lean_test.go
++++ b/internal/resultzero_escape_lean_test.go
+@@ -257,7 +257,7 @@
+ // one, and so is each instruction that runs code, since what that code does to
+ // r is a choice once the address is out.
+ func leanEscapeCost(op string, branch bool) int {
+-	if branch || op == "call" || op == "pass" {
++	if op == "call" || op == "pass" {
+ 		return 1
+ 	}
+ 

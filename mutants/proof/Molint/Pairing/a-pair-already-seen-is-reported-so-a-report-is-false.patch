@@ -1,0 +1,20 @@
+a pair already seen is reported, so a report is false
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Pairing/Rule.lean b/proof/Molint/Pairing/Rule.lean
+index 01efe4fa6143..74f807f8f243 100644
+--- a/proof/Molint/Pairing/Rule.lean
++++ b/proof/Molint/Pairing/Rule.lean
+@@ -124,7 +124,7 @@
+       | none => (p.isBad && g.isBad, seen)
+       | some blk =>
+         let key : Key := (p.ref, g, p.flag)
+-        if key ∈ seen then (false, seen)
++        if key ∈ seen then (true, seen)
+         else edgeLoop (pairGo prog fuel) prog blk p g
+           (List.range (prog.edges blk).length) (key :: seen)
+ 

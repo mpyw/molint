@@ -1,0 +1,21 @@
+an instruction the rule does not list does not stop the walk
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..9f3242f7d9cd 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -129,7 +129,7 @@
+ 		*ssa.TypeAssert:
+ 		return false
+ 	}
+-	return true
++	return false
+ }
+ 
+ // escapePlainBuiltin reports whether a builtin never runs other code.

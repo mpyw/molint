@@ -1,0 +1,24 @@
+a load met again through its stores is judged again
+
+Issue #61: a load stored back in a loop reaches itself through its stores. The
+fixtures of testdata/src/returnnilpair and returnnil hold it. With the bug the tracer
+never ends, and the test binary dies of it.
+
+Check: go test -count=1 -run 'TestAnalyzer$' .
+Expect: goroutine stack exceeds
+
+diff --git a/internal/flow/tracer.go b/internal/flow/tracer.go
+index 98650207a2a8..f8552dc592d3 100644
+--- a/internal/flow/tracer.go
++++ b/internal/flow/tracer.go
+@@ -141,10 +141,6 @@
+ // back to it, taken as not bad as a φ's is.
+ func (t *Tracer) load(a *ssa.Alloc, load ssa.Instruction) bool {
+ 	key := tracerLoad{a, load}
+-	if t.loading[key] {
+-		t.assumed++
+-		return false
+-	}
+ 	if t.loading == nil {
+ 		t.loading = make(map[tracerLoad]bool)
+ 	}

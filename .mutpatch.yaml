@@ -1,0 +1,41 @@
+# Each file in mutants/ is a bug that its check must catch.
+# https://github.com/mpyw/mutpatch
+env:
+  # A test that asks the Lean model fails when this is not set.
+  MOLINT_LEAN_MODEL: $MUTPATCH_ROOT/proof/.lake/build/bin/molintmodel
+checks:
+  # The differential tests and the oracle, which run the Lean model. It is built
+  # with the bug first, so that the test catches a bug in Lean, not lake.
+  - match: ^go test -tags leanmodel .* \./internal$
+    packages: [./internal]
+    tags: leanmodel
+    files:
+      - testdata/src/github.com/samber/mo
+      - proof/Main.lean
+      - proof/Molint
+      - proof/lake-manifest.json
+      - proof/lakefile.toml
+      - proof/lean-toolchain
+    build: cd proof && lake build molintmodel
+  # The proofs. The build is there to be copied: it builds all of them once, and
+  # each bug builds again only what it touches. With a bug it may fail, which
+  # verify.sh then has to report. That the bug itself builds is for the Build of
+  # each mutant to say.
+  - match: ^\./proof/verify\.sh$
+    files:
+      - proof/Axioms.lean
+      - proof/Main.lean
+      - proof/Molint
+      - proof/Molint.lean
+      - proof/lake-manifest.json
+      - proof/lakefile.toml
+      - proof/lean-toolchain
+      - proof/theorems.sh
+      - proof/verify.sh
+    build: cd proof && { lake build || true; }
+  # The tests that need no Lean.
+  - match: ^go test .* \./internal( |$)
+    packages: [./internal]
+    files: [testdata/src/github.com/samber/mo]
+  - match: ^go test .* \.$
+    packages: [.]

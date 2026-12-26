@@ -1,0 +1,20 @@
+the harness: code that ran does not end a quiet stretch
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/leanmodel/rt/rt.go b/internal/leanmodel/rt/rt.go
+index 26d32b34c781..b1ec1f9bf53d 100644
+--- a/internal/leanmodel/rt/rt.go
++++ b/internal/leanmodel/rt/rt.go
+@@ -248,7 +248,7 @@
+ func Wrote() { cur.src = 0 }
+ 
+ // Code is code that may run other code, and so may write r.
+-func Code() { cur.quiet = false }
++func Code() { cur.quiet = true }
+ 
+ // Tick is a call that makes no choice, since nothing can write r yet. It
+ // counts against the budget as a choice does.

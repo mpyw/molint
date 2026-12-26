@@ -1,0 +1,20 @@
+the rule lets a pointer that is checked not nil go on, so the proof of soundness breaks
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..213e3f3886b1 100644
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -111,7 +111,7 @@
+ def Alt.settle (a : Alt) : Alt × Bool :=
+   match a.check with
+   | .absent => (a, false)
+-  | .notNil => (a, true)
++  | .notNil => (a, false)
+   | .isNil =>
+     match a.ref with
+     | .phi _ => ({ a with check := .absent, flag := true }, false)

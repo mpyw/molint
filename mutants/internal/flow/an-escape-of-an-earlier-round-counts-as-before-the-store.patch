@@ -1,0 +1,24 @@
+an escape of an earlier round counts as before the store
+
+A plausible slip in the Go rule after the address escapes,
+internal/flow/escape.go, or in the walk that it uses. The differential test
+must see it on some generated function.
+
+Issue #62: a variable declared in a loop is made again each round, so an
+escape of an earlier round is not before the store.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeAgreesWithLean ./internal
+
+diff --git a/internal/flow/escape.go b/internal/flow/escape.go
+index e3381e4ebf4d..39f6ce1aa765 100644
+--- a/internal/flow/escape.go
++++ b/internal/flow/escape.go
+@@ -77,7 +77,7 @@
+ 	// allocIn reports whether a is made in b between from and to.
+ 	allocIn := func(b *ssa.BasicBlock, from, to int) bool {
+ 		i := slices.Index(b.Instrs, ssa.Instruction(a))
+-		return b == a.Block() && from < i && i < to
++		return b == nil && from < i && i < to
+ 	}
+ 	for _, e := range escapes {
+ 		b := e.Block()

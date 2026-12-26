@@ -1,0 +1,20 @@
+the Lean port takes a cycle back to a φ as bad
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestNilValueAgreesWithLean ./internal
+
+diff --git a/proof/Molint/NilValue/Rule.lean b/proof/Molint/NilValue/Rule.lean
+index 684950388929..164420e8cd55 100644
+--- a/proof/Molint/NilValue/Rule.lean
++++ b/proof/Molint/NilValue/Rule.lean
+@@ -46,7 +46,7 @@
+       | .built => false
+       | .out => false
+       | .phi id =>
+-        if id ∈ vis then false
++        if id ∈ vis then true
+         else
+           match prog.phis[id]? with
+           | none => false

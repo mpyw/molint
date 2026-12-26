@@ -1,0 +1,20 @@
+the oracle counts a store that code ran since as read
+
+The harness is the runtime and the code that makes a generated function ready
+to run. The bug builds, and changes what a real run hands back.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroEscapeMatchesRuns ./internal
+
+diff --git a/internal/oracle_resultzero_escape_lean_test.go b/internal/oracle_resultzero_escape_lean_test.go
+index 8d39bbd6dd72..b8419417f313 100644
+--- a/internal/oracle_resultzero_escape_lean_test.go
++++ b/internal/oracle_resultzero_escape_lean_test.go
+@@ -223,7 +223,7 @@
+ func (r *leanEscapeOracleCase) reads(slot [2]int) bool {
+ 	line := r.storeLine[slot] - r.start
+ 	for rd := range r.real {
+-		if rd.Zero && rd.Src == line && rd.SrcOut && rd.Quiet {
++		if rd.Zero && rd.Src == line && rd.SrcOut {
+ 			return true
+ 		}
+ 	}

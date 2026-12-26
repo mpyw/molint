@@ -1,0 +1,20 @@
+a search that finds no run proves nothing, and the search proof sees it
+
+The bug builds, and breaks a theorem, which verify.sh must see.
+
+Check: ./proof/verify.sh
+Build: cd proof && lake build molintmodel
+
+diff --git a/proof/Molint/Memory/Brute.lean b/proof/Molint/Memory/Brute.lean
+index 8845708f9b90..9d0eb3d8542d 100644
+--- a/proof/Molint/Memory/Brute.lean
++++ b/proof/Molint/Memory/Brute.lean
+@@ -19,7 +19,7 @@
+ def Prog.next (prog : Prog) (path : List Visit) : List Visit :=
+   (List.range prog.n).flatMap fun c =>
+     (List.range (prog.edges c).length).filterMap fun k =>
+-      if ((prog.edges c)[k]?.map Edge.pred) == some (here path) then some ⟨c, k⟩ else none
++      if false then some ⟨c, k⟩ else none
+ 
+ /-- `Prog.Returns`, as a `Bool`. The run is valid when it was built by
+ `Prog.next`. -/

@@ -1,0 +1,20 @@
+the Lean memory port walks the load that comes first as the later one too
+
+The proofs are about the rule that they read, so a bug in the port can pass
+them. The differential test must see it.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/proof/Molint/Memory/Rule.lean b/proof/Molint/Memory/Rule.lean
+index 08ca4e2fc68f..237fcc702f80 100644
+--- a/proof/Molint/Memory/Rule.lean
++++ b/proof/Molint/Memory/Rule.lean
+@@ -269,7 +269,7 @@
+ `u` and into `s`. -/
+ def Prog.pairStores (prog : Prog) (judge : List Key → Pos → Pos → Bool × List Key)
+     (pl gl : Pos) (ks : List Key) : Bool × List Key :=
+-  let r1 := if !prog.loadBefore pl gl then prog.storesFrom .u .s pl gl judge ks else (false, ks)
++  let r1 := prog.storesFrom .u .s pl gl judge ks
+   if r1.1 then r1
+   else if !prog.loadBefore gl pl then
+     prog.storesFrom .s .u gl pl (fun ks gd pd => judge ks pd gd) r1.2

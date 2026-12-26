@@ -1,0 +1,22 @@
+a store into the earlier variable counts before the walk has passed its load
+
+A slip in the walks over loads and stores, in internal/flow/pair.go and
+store.go (proof/Molint/Memory). The differential test must see it on some
+generated function, either as a verdict that differs from the Lean port or as
+a program that passes Prog.wf and is not exact.
+
+Check: go test -tags leanmodel -count=1 -run TestMemoryPairingAgreesWithLean ./internal
+
+diff --git a/internal/flow/pair.go b/internal/flow/pair.go
+index 9f282d519404..efbbf3bda8c3 100644
+--- a/internal/flow/pair.go
++++ b/internal/flow/pair.go
+@@ -243,7 +243,7 @@
+ 			if !s.lok {
+ 				s.ld, s.lok = storeInto(la, s.b, in)
+ 			}
+-			if s.passed && !s.eok {
++			if !s.eok {
+ 				s.ed, s.eok = storeInto(ea, s.b, in)
+ 			}
+ 		}

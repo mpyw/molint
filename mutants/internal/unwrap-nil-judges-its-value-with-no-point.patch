@@ -1,0 +1,20 @@
+unwrap-nil judges its value with no point
+
+No theorem and no differential test covers this. The tests on generated
+functions in internal/property_test.go must see it.
+
+Check: go test -count=1 -run '^TestProperty' ./internal
+
+diff --git a/internal/unwrapnil.go b/internal/unwrapnil.go
+index c8962fe64257..07b45ed84bd2 100644
+--- a/internal/unwrapnil.go
++++ b/internal/unwrapnil.go
+@@ -29,7 +29,7 @@
+ 	case "OrEmpty":
+ 		c.report(call.Pos(), rule.UnwrapNil, fmt.Sprintf("OrEmpty on %s gives nil when %s; %s", recv, when, fix))
+ 	case "OrElse":
+-		if len(cc.Args) == 2 && nils.Is(cc.Args[1], flow.SiteAt(call.Block())) {
++		if len(cc.Args) == 2 && nils.Is(cc.Args[1]) {
+ 			c.report(call.Pos(), rule.UnwrapNil, fmt.Sprintf("OrElse(nil) on %s gives nil when %s; pass a non-nil value", recv, when))
+ 		}
+ 	}

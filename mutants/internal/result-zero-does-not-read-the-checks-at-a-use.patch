@@ -1,0 +1,20 @@
+result-zero does not read the checks at a use
+
+result-zero runs the tracer of the nil value rule with the zero mo.Result in
+place of nil. The test holds checkResultZero to the same model.
+
+Check: go test -tags leanmodel -count=1 -run TestResultZeroAgreesWithLean ./internal
+
+diff --git a/internal/resultzero.go b/internal/resultzero.go
+index 2f84a7cb951a..f5e7de589e11 100644
+--- a/internal/resultzero.go
++++ b/internal/resultzero.go
+@@ -26,7 +26,7 @@
+ func (c *checker) checkResultZero(fn *ssa.Function) {
+ 	zeros := flow.CheckingTracer(isResultZero)
+ 	check := func(v ssa.Value, pos token.Pos, at flow.Site) {
+-		if m, _ := typeutil.MoOf(v.Type()); m == typeutil.Result && zeros.Is(v, at) {
++		if m, _ := typeutil.MoOf(v.Type()); m == typeutil.Result && zeros.Is(v) {
+ 			c.report(pos, rule.ResultZero, fmt.Sprintf("a zero %s is Ok with a zero value; build it with mo.Ok or mo.Err", typeutil.TypeString(v.Type(), c.pass.Pkg)))
+ 		}
+ 	}
